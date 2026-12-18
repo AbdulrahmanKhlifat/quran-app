@@ -10,10 +10,10 @@
   <meta name="apple-mobile-web-app-title" content="مقياس الحفظ" />
   <title>مِقياس الحِفظ — متابعة وتثبيت حفظ القرآن الكريم</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%230f5132'/%3E%3Cpath d='M32 34c0-4 3-7 7-7h22c6 0 11 5 11 11v58c-3-4-8-6-13-6H39c-4 0-7-3-7-7V34z' fill='%23f8f4e8' opacity='0.95'/%3E%3Cpath d='M96 34c0-4-3-7-7-7H67c-6 0-11 5-11 11v58c3-4 8-6 13-6h20c4 0 7-3 7-7V34z' fill='%23d4af37' opacity='0.95'/%3E%3C/svg%3E" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%230f5132'/%3E%3Cpath d='M32 34c0-4 3-7 7-7h22c6 0 11 5 11 11v58c-3-4-8-6-13-6H39c-4 0-7-3-7-7V34z' fill='%23f8f4e8'/%3E%3Cpath d='M96 34c0-4-3-7-7-7H67c-6 0-11 5-11 11v58c3-4 8-6 13-6h20c4 0 7-3 7-7V34z' fill='%23d4af37'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%230f5132'/%3E%3Cpath d='M32 34c0-4 3-7 7-7h22c6 0 11 5 11 11v58c-3-4-8-6-13-6H39c-4 0-7-3-7-7V34z' fill='%23f8f4e8' opacity='0.95'/%3E%3Cpath d='M96 34c0-4-3-7-7-7H67c-6 0-11 5-11 11v58c3-4 8-6 13-6h20c4 0 7-3 7-7V34z' fill='%23d4af37' opacity='0.95'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #f4f6f4;
@@ -41,6 +41,10 @@
       --none-border: #cbd5e1;
       --overdue: #7c3aed;
       --overdue-bg: #ede9fe;
+      --blue: #2563eb;
+      --blue-bg: #dbeafe;
+      --mushaf-paper: #fdfbf4;
+      --mushaf-border: #e5d8b8;
       --shadow: 0 2px 10px rgba(15, 40, 26, 0.06);
       --radius: 14px;
       --nav-h: 66px;
@@ -72,6 +76,10 @@
       --none-border: #304239;
       --overdue: #a78bfa;
       --overdue-bg: #271d44;
+      --blue: #60a5fa;
+      --blue-bg: #172554;
+      --mushaf-paper: #19241e;
+      --mushaf-border: #2f4338;
       --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
     }
 
@@ -117,15 +125,15 @@
       display: grid; place-items: center; font-size: 20px;
     }
     .brand h1 { margin: 0; font-size: 1.15rem; font-weight: 800; line-height: 1.2; }
-    .brand p { margin: 0; font-size: 0.76rem; opacity: 0.85; }
-    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .brand p { margin: 0; font-size: 0.74rem; opacity: 0.85; }
+    .top-actions { display: flex; align-items: center; gap: 6px; }
     .btn-top {
       background: rgba(255,255,255,0.15);
       border: 1px solid rgba(255,255,255,0.24);
       color: #fff;
-      padding: 7px 12px;
+      padding: 7px 10px;
       border-radius: 10px;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 700;
       display: inline-flex; align-items: center; gap: 5px;
       transition: background 0.15s;
@@ -283,11 +291,12 @@
       border: 1px solid var(--border);
       border-radius: 11px;
       padding: 3px;
+      flex-wrap: wrap;
     }
     .seg-toggle button {
-      padding: 6px 14px;
+      padding: 6px 12px;
       border-radius: 8px;
-      font-size: 0.84rem;
+      font-size: 0.82rem;
       font-weight: 700;
       color: var(--muted);
     }
@@ -377,11 +386,12 @@
     .tag-s { background: var(--shaky-bg); color: var(--shaky); }
     .tag-o { background: var(--overdue-bg); color: var(--overdue); }
     .tag-m { background: var(--mastered-bg); color: var(--mastered); }
+    .tag-b { background: var(--blue-bg); color: var(--blue); }
 
     /* Modal / Drawer */
     .modal-backdrop {
       position: fixed; inset: 0;
-      background: rgba(8, 18, 12, 0.58);
+      background: rgba(8, 18, 12, 0.6);
       z-index: 100;
       display: none;
       align-items: flex-end;
@@ -393,25 +403,25 @@
     .modal {
       background: var(--surface);
       width: 100%;
-      max-width: 760px;
-      max-height: 92vh;
+      max-width: 780px;
+      max-height: 94vh;
       border-radius: 20px 20px 0 0;
       display: flex; flex-direction: column;
       overflow: hidden;
       box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.28);
     }
-    @media (min-width: 720px) { .modal { border-radius: 18px; max-height: 88vh; } }
+    @media (min-width: 720px) { .modal { border-radius: 18px; max-height: 90vh; } }
     .modal-head {
-      padding: 14px 16px;
+      padding: 13px 16px;
       border-bottom: 1px solid var(--border);
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       background: var(--surface);
     }
-    .modal-head h2 { margin: 0; font-size: 1.08rem; font-weight: 800; }
+    .modal-head h2 { margin: 0; font-size: 1.05rem; font-weight: 800; }
     .close-btn {
       width: 34px; height: 34px; border-radius: 10px;
       background: var(--surface-2); font-size: 1.15rem; font-weight: 800;
-      display: grid; place-items: center;
+      display: grid; place-items: center; flex-shrink: 0;
     }
     .modal-body {
       padding: 14px 16px 22px;
@@ -465,7 +475,7 @@
     .page-tile.st-weak { background: var(--weak-bg); border-color: var(--weak-border); color: var(--weak); }
     .page-tile.selected-detail { outline: 3px solid var(--primary); outline-offset: 1px; }
     .page-num { font-size: 0.95rem; font-weight: 800; line-height: 1.1; }
-    .page-icons { font-size: 0.65rem; min-height: 13px; margin-top: 2px; display: flex; justify-content: center; gap: 2px; }
+    .page-icons { font-size: 0.64rem; min-height: 13px; margin-top: 2px; display: flex; justify-content: center; gap: 2px; }
     .overdue-dot {
       position: absolute; top: 3px; left: 3px;
       width: 7px; height: 7px; border-radius: 50%;
@@ -479,6 +489,106 @@
       border-radius: 13px;
       padding: 13px;
       margin-top: 10px;
+    }
+
+    /* Quran Page Reader */
+    .reader-toolbar {
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between;
+      margin-bottom: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .mushaf-sheet {
+      background: var(--mushaf-paper);
+      border: 2px solid var(--mushaf-border);
+      border-radius: 16px;
+      padding: 16px 14px;
+      font-family: 'Amiri', 'Traditional Arabic', 'Scheherazade New', serif;
+      font-size: 1.48rem;
+      line-height: 2.35;
+      text-align: justify;
+      direction: rtl;
+      min-height: 220px;
+    }
+    @media (min-width: 640px) {
+      .mushaf-sheet { padding: 22px 24px; font-size: 1.62rem; line-height: 2.45; }
+    }
+    .surah-banner {
+      font-family: 'Cairo', sans-serif;
+      background: linear-gradient(135deg, rgba(15,81,50,0.12), rgba(198,151,44,0.16));
+      border: 1px solid var(--mushaf-border);
+      border-radius: 12px;
+      text-align: center;
+      padding: 6px 12px;
+      margin: 12px 0 8px;
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+    .basmala-line {
+      text-align: center;
+      font-size: 1.32rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      line-height: 1.8;
+    }
+    .ayah-span {
+      cursor: pointer;
+      border-radius: 8px;
+      padding: 2px 4px;
+      transition: background 0.15s, filter 0.2s;
+      display: inline;
+    }
+    .ayah-span:hover { background: rgba(15, 81, 50, 0.08); }
+    .ayah-span.bm-forget { background: var(--weak-bg); border-bottom: 2px solid var(--weak); }
+    .ayah-span.bm-mutashabih { background: var(--shaky-bg); border-bottom: 2px solid var(--shaky); }
+    .ayah-span.bm-tajweed { background: var(--overdue-bg); border-bottom: 2px solid var(--overdue); }
+    .ayah-span.bm-start { background: var(--blue-bg); border-bottom: 2px solid var(--blue); }
+    .ayah-span.bm-general { background: var(--gold-soft); border-bottom: 2px solid var(--gold); }
+    .ayah-span.active-ayah { outline: 2px solid var(--primary); }
+    .ayah-span.masked-ayah {
+      color: transparent;
+      text-shadow: 0 0 11px var(--muted);
+      user-select: none;
+    }
+    .ayah-span.masked-ayah .ayah-end { color: var(--primary); text-shadow: none; }
+    .ayah-end {
+      display: inline-block;
+      font-family: 'Cairo', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--gold);
+      margin: 0 3px 0 5px;
+      vertical-align: middle;
+    }
+    .ayah-editor-card {
+      background: var(--surface-2);
+      border: 1.5px solid var(--primary);
+      border-radius: 14px;
+      padding: 13px;
+      margin-top: 12px;
+    }
+    .reason-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .reason-chip {
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      color: var(--text);
+    }
+    .reason-chip.selected { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+
+    .ayah-quote {
+      font-family: 'Amiri', serif;
+      font-size: 1.25rem;
+      line-height: 1.95;
+      background: var(--mushaf-paper);
+      border: 1px solid var(--mushaf-border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin: 4px 0;
     }
 
     /* Review Queue & Mutashabihat Items */
@@ -527,7 +637,7 @@
       opacity: 0;
       pointer-events: none;
       transition: all 0.25s;
-      z-index: 200;
+      z-index: 250;
       box-shadow: 0 6px 20px rgba(0,0,0,0.3);
       white-space: nowrap;
       max-width: 92vw;
@@ -577,11 +687,12 @@
         <div class="brand-icon">📖</div>
         <div>
           <h1>مِقياس الحِفظ</h1>
-          <p>النظام الهجين · 114 سورة · 604 صفحات</p>
+          <p>المصحف · التثبيت · علامات الآيات</p>
         </div>
       </div>
       <div class="top-actions">
-        <button class="btn-top gold" onclick="openQuickFill()">⚡ تعبئة سريعة</button>
+        <button class="btn-top" onclick="openBookmarksView()" title="الآيات المعلّمة">🔖 <span id="topBmCount">0</span></button>
+        <button class="btn-top gold" onclick="openQuickFill()">⚡ تعبئة</button>
         <button class="btn-top" onclick="toggleTheme()" id="themeBtn" title="تبديل المظهر">🌙</button>
       </div>
     </div>
@@ -626,19 +737,31 @@
         <div class="seg-toggle">
           <button id="modeSurahs" class="active" onclick="setMushafMode('surahs')">السور (114)</button>
           <button id="modeJuzs" onclick="setMushafMode('juzs')">الأجزاء (30)</button>
+          <button id="modeBookmarks" onclick="setMushafMode('bookmarks')">🔖 الآيات المعلّمة</button>
         </div>
-        <input type="search" id="searchInput" class="input search-box" placeholder="ابحث باسم السورة أو رقم الصفحة..." oninput="renderMushaf()" />
+        <input type="search" id="searchInput" class="input search-box" placeholder="ابحث باسم السورة، رقم الصفحة، أو آية..." oninput="renderMushaf()" />
       </div>
 
       <div class="pills" id="filterPills">
         <button class="pill active" data-f="all" onclick="setFilter('all')">الكل</button>
         <button class="pill" data-f="needsWork" onclick="setFilter('needsWork')">تحتاج تثبيت (ضعيف/مهزوز)</button>
+        <button class="pill" data-f="bookmarks" onclick="setFilter('bookmarks')">فيها آيات معلّمة 🔖</button>
         <button class="pill" data-f="overdue" onclick="setFilter('overdue')">تحتاج تنشيط زمني ⏰</button>
         <button class="pill" data-f="mastered" onclick="setFilter('mastered')">متقنة 100% ✅</button>
         <button class="pill" data-f="unmemorized" onclick="setFilter('unmemorized')">غير مكتملة الحفظ</button>
       </div>
 
+      <div class="pills" id="bmFilterPills" style="display:none;">
+        <button class="pill active" data-bf="all" onclick="setBmFilter('all')">كل العلامات</button>
+        <button class="pill" data-bf="forget" onclick="setBmFilter('forget')">🔴 نسيان / تردد</button>
+        <button class="pill" data-bf="mutashabih" onclick="setBmFilter('mutashabih')">🟠 متشابه</button>
+        <button class="pill" data-bf="tajweed" onclick="setBmFilter('tajweed')">🟣 تشكيل / لحن</button>
+        <button class="pill" data-bf="start" onclick="setBmFilter('start')">🔵 بداية آية / ربط</button>
+        <button class="pill" data-bf="general" onclick="setBmFilter('general')">🔖 علامة عامة</button>
+      </div>
+
       <div class="items-grid" id="mushafGrid"></div>
+      <div id="bookmarksListContainer" style="display:none;"></div>
     </section>
 
     <!-- TAB 2: SMART REVIEW -->
@@ -671,7 +794,7 @@
     <section class="view-section" id="tab-quiz">
       <div class="card" id="quizSetupCard">
         <div class="card-title">🎯 المُمتحِن الذكي الموزون</div>
-        <p class="help-text" style="margin-bottom:12px;">يختار لك صفحات عشوائية مع تركيز أكبر على الصفحات الضعيفة، المهزوزة، والأقدم مراجعة لتختبر حفظك فعلياً بعيداً عن الترتيب المعتاد.</p>
+        <p class="help-text" style="margin-bottom:12px;">يختار لك صفحات عشوائية مع تركيز أكبر على الصفحات الضعيفة، المهزوزة، والأقدم مراجعة، مع إمكانية فتح نص الصفحة للتحقق وتحديد الآيات التي أخطأت فيها.</p>
         <div class="grid-2" style="margin-bottom:12px;">
           <div>
             <label style="font-size:0.8rem;font-weight:700;">عدد الصفحات في الاختبار:</label>
@@ -686,6 +809,7 @@
             <select id="quizScope" class="select" style="width:100%;margin-top:4px;">
               <option value="weighted">ذكي موزون (يركز على الأضعف والمتأخر)</option>
               <option value="weakShaky">الضعيف والمهزوز فقط</option>
+              <option value="bookmarked">الصفحات التي فيها آيات معلّمة 🔖</option>
               <option value="allMemorized">كل المحفوظ بشكل متساوٍ</option>
             </select>
           </div>
@@ -808,17 +932,17 @@
     <section class="view-section" id="tab-backup">
       <div class="card">
         <div class="card-title">📋 تقرير التحليل الجاهز للنسخ</div>
-        <p class="help-text" style="margin-bottom:10px;">ينشئ ملخصاً منظماً لنسبتك، أضعف السور، والصفحات المهزوزة والضعيفة لتلصقه في المحادثة متى أردت تحديث خطتك.</p>
+        <p class="help-text" style="margin-bottom:10px;">ينشئ ملخصاً منظماً لنسبتك، أضعف السور، والصفحات المهزوزة والضعيفة والآيات المعلّمة لتلصقه في المحادثة متى أردت تحديث خطتك.</p>
         <div class="actions-row" style="margin-bottom:10px;">
           <button class="btn btn-primary" onclick="copyAnalysisReport()">📋 نسخ التقرير الآن</button>
           <button class="btn btn-outline" onclick="refreshReportPreview()">🔄 تحديث المعاينة</button>
         </div>
-        <textarea id="reportPreview" class="textarea" rows="8" style="width:100%;font-size:0.8rem;" readonly></textarea>
+        <textarea id="reportPreview" class="textarea" rows="9" style="width:100%;font-size:0.8rem;" readonly></textarea>
       </div>
 
       <div class="card">
         <div class="card-title">💾 النسخ الاحتياطي (JSON)</div>
-        <p class="help-text" style="margin-bottom:10px;">احتفظ بنسخة من تقييماتك ومتشابهاتك، أو انقلها بسهولة بين الكمبيوتر والهاتف.</p>
+        <p class="help-text" style="margin-bottom:10px;">يشمل جميع تقييمات الصفحات، المتشابهات، وعلامات الآيات (Bookmarks) لنقلها أو حفظها بأمان.</p>
         <div class="actions-row" style="margin-bottom:14px;">
           <button class="btn btn-primary" onclick="exportBackup()">⬇️ تصدير نسخة احتياطية (JSON)</button>
         </div>
@@ -836,7 +960,10 @@
 
       <div class="card">
         <div class="card-title" style="color:var(--weak);">⚠️ منطقة الخطر</div>
-        <button class="btn btn-danger" onclick="resetAllData()">🗑️ تصفير جميع البيانات</button>
+        <div class="actions-row">
+          <button class="btn btn-outline btn-sm" onclick="clearQuranCache()">🧹 مسح ذاكرة صفحات المصحف المؤقتة</button>
+          <button class="btn btn-danger btn-sm" onclick="resetAllData()">🗑️ تصفير جميع البيانات</button>
+        </div>
       </div>
     </section>
   </main>
@@ -864,11 +991,11 @@
         <div class="toolbar" style="justify-content:space-between;">
           <div class="seg-toggle">
             <button id="toolBrushBtn" class="active" onclick="setUnitTool('brush')">🖌️ تلوين سريع</button>
-            <button id="toolDetailBtn" onclick="setUnitTool('detail')">🔍 تفاصيل ومتشابهات</button>
+            <button id="toolDetailBtn" onclick="setUnitTool('detail')">🔍 تفاصيل وقراءة</button>
           </div>
           <div class="actions-row">
             <button class="btn btn-soft btn-sm" onclick="markUnitAllMastered()">✅ الكل متقن</button>
-            <button class="btn btn-outline btn-sm" onclick="markUnitReviewedToday()">📅 راجعت الكل اليوم</button>
+            <button class="btn btn-outline btn-sm" onclick="markUnitReviewedToday()">📅 راجعت الكل</button>
           </div>
         </div>
 
@@ -885,6 +1012,42 @@
         <div class="pages-grid" id="unitPagesGrid"></div>
 
         <div class="detail-box" id="pageDetailBox" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quran Page Reader & Ayah Bookmark Modal -->
+  <div class="modal-backdrop" id="readerModal" style="z-index:130;" onclick="if(event.target===this) closePageReader()">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h2 id="readerTitle">صفحة 1</h2>
+          <div id="readerSub" style="font-size:0.76rem;color:var(--muted);"></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button class="btn btn-outline btn-sm" onclick="navigateReaderPage(-1)" title="الصفحة السابقة">→ السابقة</button>
+          <button class="btn btn-outline btn-sm" onclick="navigateReaderPage(1)" title="الصفحة التالية">التالية ←</button>
+          <button class="close-btn" onclick="closePageReader()">✕</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="reader-toolbar">
+          <div class="actions-row">
+            <button class="btn btn-outline btn-sm" id="btnMaskToggle" onclick="toggleReaderMask()">🙈 وضع الاختبار (إخفاء)</button>
+            <button class="btn btn-outline btn-sm" id="btnRevealAll" style="display:none;" onclick="revealAllMasked()">👁️ إظهار الكل</button>
+          </div>
+          <div class="actions-row" id="readerStatusBtns"></div>
+        </div>
+
+        <div class="help-text" style="margin-bottom:8px;" id="readerHintText">
+          💡 اضغط على <b>أي آية</b> داخل الصفحة لوضع علامة (Bookmark) وتحديد نوع الخطأ أو الملاحظة.
+        </div>
+
+        <div class="mushaf-sheet" id="mushafSheet">
+          <div class="empty-state">⏳ جاري تحميل نص الصفحة...</div>
+        </div>
+
+        <div id="ayahEditorContainer"></div>
       </div>
     </div>
   </div>
@@ -969,39 +1132,40 @@ const JUZS = Array.from({ length: 30 }, (_, i) => {
   return { id, name: `الجزء ${id}`, start, end };
 });
 
-// Built-in 30 Famous Mutashabihat Library
+const BOOKMARK_REASONS = {
+  forget: { label: 'نسيان / تردد', icon: '🔴', tagClass: 'tag-w' },
+  mutashabih: { label: 'متشابه', icon: '🟠', tagClass: 'tag-s' },
+  tajweed: { label: 'تشكيل / لحن', icon: '🟣', tagClass: 'tag-o' },
+  start: { label: 'بداية آية / ربط', icon: '🔵', tagClass: 'tag-b' },
+  general: { label: 'علامة مرجعية', icon: '🔖', tagClass: 'tag-m' }
+};
+
 const MUTASHABIHAT_LIBRARY = [
-  // Category 1: البقرة وآل عمران والمائدة
   { cat: "البقرة وآل عمران والنساء", p1: 9, p2: 53, note: "البقرة (61) وآل عمران (21/112): ضربت عليهم الذلة والمسكنة / ويقتلون النبيين بغير حق" },
   { cat: "البقرة وآل عمران والنساء", p1: 12, p2: 53, note: "البقرة (80): أياماً معدودة — آل عمران (24): أياماً معدودات" },
   { cat: "البقرة وآل عمران والنساء", p1: 20, p2: 60, note: "البقرة (136) وآل عمران (84): قولوا آمنا بالله / قل آمنا بالله وما أنزل إلينا — وما أوتي موسى وعيسى" },
   { cat: "البقرة وآل عمران والنساء", p1: 26, p2: 107, note: "البقرة (173) والمائدة (3) والأنعام (145) والنحل (115): إنما حرم عليكم الميتة والدم ولحم الخنزير" },
   { cat: "البقرة وآل عمران والنساء", p1: 21, p2: 67, note: "البقرة (134/141): تلك أمة قد خلت لها ما كسبت ولكم ما كسبتم" },
-  // Category 2: قصص موسى وفرعون
   { cat: "قصص موسى وبني إسرائيل", p1: 163, p2: 368, note: "الأعراف (104-108) والشعراء (16-33): حوار موسى مع فرعون وإلقاء العصا ونزع اليد" },
   { cat: "قصص موسى وبني إسرائيل", p1: 164, p2: 316, note: "الأعراف (115-122) وطه (65-70) والشعراء (43-48): لقاء السحرة وإيمانهم وسجودهم" },
   { cat: "قصص موسى وبني إسرائيل", p1: 313, p2: 377, note: "طه (10-23) والنمل (7-12) والقصص (29-35): قصة النار بالوادي المقدس ونداء موسى" },
   { cat: "قصص موسى وبني إسرائيل", p1: 168, p2: 218, note: "الأعراف (138) ويونس (90): مجاوزة البحر ببني إسرائيل وغرق فرعون" },
   { cat: "قصص موسى وبني إسرائيل", p1: 169, p2: 8, note: "الأعراف (155-162) والبقرة (58-60): ادخلوا هذه القرية فكلوا منها وقولوا حطة" },
-  // Category 3: الأعراف وهود والشعراء (قصص الأنبياء)
   { cat: "الأعراف وهود والشعراء", p1: 158, p2: 224, note: "الأعراف (59-64) وهود (25-32) والمؤمنون (23): دعوة نوح عليه السلام ورد الملأ" },
   { cat: "الأعراف وهود والشعراء", p1: 159, p2: 227, note: "الأعراف (65-72) وهود (50-58): دعوة هود عليه السلام لقوم عاد" },
   { cat: "الأعراف وهود والشعراء", p1: 160, p2: 228, note: "الأعراف (73-79) وهود (61-68) والشعراء (141-158): صالح عليه السلام وآية الناقة" },
   { cat: "الأعراف وهود والشعراء", p1: 161, p2: 230, note: "الأعراف (80-84) وهود (77-83) والنمل (54-58): قصة لوط عليه السلام وإنجاء أهله إلا امرأته" },
   { cat: "الأعراف وهود والشعراء", p1: 161, p2: 231, note: "الأعراف (85-93) وهود (84-95) والشعراء (176-189): شعيب عليه السلام والوفاء بالكيل والميزان" },
-  // Category 4: إبراهيم والحجر والنحل
   { cat: "إبراهيم والحجر والنحل", p1: 265, p2: 230, note: "الحجر (51-60) وهود (69-76) والذاريات (24-34): ضيف إبراهيم وبشارته بغلام عليم" },
   { cat: "إبراهيم والحجر والنحل", p1: 263, p2: 457, note: "الحجر (28-44) وص (71-85) والأعراف (11-18): خلق آدم وسجود الملائكة واستكبار إبليس" },
   { cat: "إبراهيم والحجر والنحل", p1: 277, p2: 209, note: "النحل (93) والشورى (8) وهود (118): ولو شاء الله لجعلكم أمة واحدة" },
   { cat: "إبراهيم والحجر والنحل", p1: 270, p2: 398, note: "النحل (36) والعنكبوت (18) والنحل (82): فهل على الرسل إلا البلاغ المبين" },
   { cat: "إبراهيم والحجر والنحل", p1: 256, p2: 294, note: "إبراهيم (10-12) وفصلت (14): قالت رسلهم أفي الله شك فاطر السماوات والأرض" },
-  // Category 5: يونس والأنعام وغافر والزمر
   { cat: "آيات العقيدة والقرآن", p1: 129, p2: 210, note: "الأنعام (15) ويونس (15) والزمر (13): قل إني أخاف إن عصيت ربي عذاب يوم عظيم" },
   { cat: "آيات العقيدة والقرآن", p1: 212, p2: 222, note: "يونس (38) وهود (13) والبقرة (23): التحدي بالإتيان بسورة أو عشر سور مثله" },
   { cat: "آيات العقيدة والقرآن", p1: 459, p2: 467, note: "الزمر (2) وغافر (2): تنزيل الكتاب من الله العزيز الحكيم / العزيز العليم" },
   { cat: "آيات العقيدة والقرآن", p1: 465, p2: 472, note: "الزمر (60) وغافر (46) والنحل (29): فادخلوا أبواب جهنم خالدين فيها فلبئس مثوى المتكبرين" },
   { cat: "آيات العقيدة والقرآن", p1: 410, p2: 439, note: "الروم (9) وفاطر (44) وغافر (21/82): أولم يسيروا في الأرض فينظروا كيف كان عاقبة الذين من قبلهم" },
-  // Category 6: مشاهد الآخرة وخواتيم الآيات
   { cat: "مشاهد الآخرة والخواتيم", p1: 448, p2: 523, note: "الصافات (40-49) والطور (17-24) والواقعة (17-24): نعيم أهل الجنة والسرر المتقابلة" },
   { cat: "مشاهد الآخرة والخواتيم", p1: 342, p2: 569, note: "المؤمنون (5-7) والمعارج (29-31): والذين هم لفروجهم حافظون إلا على أزواجهم..." },
   { cat: "مشاهد الآخرة والخواتيم", p1: 394, p2: 429, note: "القصص (82) وسبأ (36/39) والعنكبوت (62): إن الله يبسط الرزق لمن يشاء من عباده ويقدر" },
@@ -1010,30 +1174,41 @@ const MUTASHABIHAT_LIBRARY = [
 ];
 
 // ========================
-// 2. STATE & STORAGE
+// 2. STATE & STORAGE (BACKWARD-COMPATIBLE WITH miqyas_hifz_v3)
 // ========================
 const STORAGE_KEY = 'miqyas_hifz_v3';
 const API_KEY_STORAGE = 'miqyas_gemini_key';
+const QURAN_CACHE_KEY = 'miqyas_quran_page_cache_v1';
 
 function defaultState() {
   return {
-    pages: {}, // { "1": { status: "mastered"|"shaky"|"weak"|"none", note: "", lastReviewed: "YYYY-MM-DD" } }
-    mutashabihat: [], // [ { id, p1, p2, note, createdAt } ]
+    pages: {},
+    mutashabihat: [],
+    ayahBookmarks: {}, // { "surah:ayah": { key, surah, surahName, ayah, page, text, reason, note, updatedAt } }
     settings: { dailyTarget: 10, staleDays: 30, theme: 'light' },
-    dailyLog: {} // { "YYYY-MM-DD": [pageNums] }
+    dailyLog: {}
   };
 }
 
 let state = loadState();
-let mushafMode = 'surahs'; // 'surahs' | 'juzs'
+let mushafMode = 'surahs'; // 'surahs' | 'juzs' | 'bookmarks'
 let currentFilter = 'all';
-let activeUnit = null; // { type: 'surah'|'juz', item }
-let unitTool = 'brush'; // 'brush' | 'detail'
+let currentBmFilter = 'all';
+let activeUnit = null;
+let unitTool = 'brush';
 let currentBrush = 'mastered';
 let selectedDetailPage = null;
 let quizState = null;
-let smartFileData = null; // { base64, mimeType, name }
+let smartFileData = null;
 let previewMutItems = [];
+
+// Reader State
+let readerPage = null;
+let readerAyahs = [];
+let readerSelectedKey = null;
+let readerSelectedReason = 'forget';
+let readerMaskMode = false;
+let readerRevealedKeys = new Set();
 
 function todayStr() {
   const d = new Date();
@@ -1058,6 +1233,7 @@ function loadState() {
       settings: { ...defaultState().settings, ...(parsed.settings || {}) },
       pages: parsed.pages || {},
       mutashabihat: Array.isArray(parsed.mutashabihat) ? parsed.mutashabihat : [],
+      ayahBookmarks: parsed.ayahBookmarks && typeof parsed.ayahBookmarks === 'object' ? parsed.ayahBookmarks : {},
       dailyLog: parsed.dailyLog || {}
     };
   } catch {
@@ -1090,6 +1266,20 @@ function setPageData(p, patch, logToday = false) {
   saveState();
 }
 
+function getBookmarksArray() {
+  return Object.values(state.ayahBookmarks || {});
+}
+
+function getBookmarksForPage(p) {
+  return getBookmarksArray()
+    .filter(b => Number(b.page) === Number(p))
+    .sort((a, b) => (a.surah - b.surah) || (a.ayah - b.ayah));
+}
+
+function countBookmarksInRange(start, end) {
+  return getBookmarksArray().filter(b => b.page >= start && b.page <= end).length;
+}
+
 function isPageOverdue(p) {
   const d = getPage(p);
   if (d.status !== 'mastered') return false;
@@ -1099,6 +1289,11 @@ function isPageOverdue(p) {
 
 function getSurahsForPage(p) {
   return SURAHS.filter(s => p >= s.start && p <= s.end);
+}
+
+function getSurahName(surahNum) {
+  const s = SURAHS.find(x => x.id === Number(surahNum));
+  return s ? s.name : `سورة ${surahNum}`;
 }
 
 function pageLabel(p) {
@@ -1117,7 +1312,6 @@ function getUnitStats(start, end) {
     else if (st === 'weak') weak++;
     else none++;
   }
-  // Weighted mastery score: mastered=100, shaky=55, weak=20, none=0
   const score = Math.round(((mastered * 100) + (shaky * 55) + (weak * 20)) / total);
   return { total, mastered, shaky, weak, none, overdue, memorized: mastered + shaky + weak, score };
 }
@@ -1155,12 +1349,20 @@ function switchTab(tab) {
   if (tab === 'backup') refreshReportPreview();
 }
 
+function openBookmarksView() {
+  switchTab('mushaf');
+  setMushafMode('bookmarks');
+}
+
 // ========================
 // 4. GLOBAL STATS
 // ========================
 function renderGlobalStats() {
   const st = getUnitStats(1, 604);
   const completedSurahs = SURAHS.filter(s => getUnitStats(s.start, s.end).memorized === (s.end - s.start + 1)).length;
+  const bmCount = getBookmarksArray().length;
+  document.getElementById('topBmCount').textContent = bmCount;
+
   const grid = document.getElementById('statsGrid');
   grid.innerHTML = `
     <div class="stat-card c-green">
@@ -1176,7 +1378,7 @@ function renderGlobalStats() {
     <div class="stat-card c-red">
       <div class="lbl">ضعيف (أولوية قصوى)</div>
       <div class="val">${st.weak}</div>
-      <div class="sub">صفحة تحتاج إعادة ربط</div>
+      <div class="sub">🔖 ${bmCount} آية معلّمة</div>
     </div>
     <div class="stat-card c-purple">
       <div class="lbl">تحتاج تنشيط ⏰</div>
@@ -1191,12 +1393,17 @@ function renderGlobalStats() {
 }
 
 // ========================
-// 5. MUSHAF VIEW (SURAHS / JUZS)
+// 5. MUSHAF VIEW (SURAHS / JUZS / BOOKMARKS)
 // ========================
 function setMushafMode(mode) {
   mushafMode = mode;
   document.getElementById('modeSurahs').classList.toggle('active', mode === 'surahs');
   document.getElementById('modeJuzs').classList.toggle('active', mode === 'juzs');
+  document.getElementById('modeBookmarks').classList.toggle('active', mode === 'bookmarks');
+  document.getElementById('filterPills').style.display = mode === 'bookmarks' ? 'none' : 'flex';
+  document.getElementById('bmFilterPills').style.display = mode === 'bookmarks' ? 'flex' : 'none';
+  document.getElementById('mushafGrid').style.display = mode === 'bookmarks' ? 'none' : 'grid';
+  document.getElementById('bookmarksListContainer').style.display = mode === 'bookmarks' ? 'block' : 'none';
   renderMushaf();
 }
 
@@ -1206,11 +1413,21 @@ function setFilter(f) {
   renderMushaf();
 }
 
+function setBmFilter(f) {
+  currentBmFilter = f;
+  document.querySelectorAll('#bmFilterPills .pill').forEach(p => p.classList.toggle('active', p.dataset.bf === f));
+  renderBookmarksList();
+}
+
 function normalizeAr(str) {
-  return (str || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u065F]/g, '').trim();
+  return (str || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u065F\u0670]/g, '').trim();
 }
 
 function renderMushaf() {
+  if (mushafMode === 'bookmarks') {
+    renderBookmarksList();
+    return;
+  }
   const q = normalizeAr(document.getElementById('searchInput').value);
   const qNum = parseInt(q, 10);
   const list = mushafMode === 'surahs' ? SURAHS : JUZS;
@@ -1219,12 +1436,14 @@ function renderMushaf() {
 
   list.forEach(item => {
     const st = getUnitStats(item.start, item.end);
-    // Filter
+    const bmInUnit = countBookmarksInRange(item.start, item.end);
+
     if (currentFilter === 'needsWork' && (st.weak + st.shaky === 0)) return;
+    if (currentFilter === 'bookmarks' && bmInUnit === 0) return;
     if (currentFilter === 'overdue' && st.overdue === 0) return;
     if (currentFilter === 'mastered' && !(st.mastered === st.total)) return;
     if (currentFilter === 'unmemorized' && st.none === 0) return;
-    // Search
+
     if (q) {
       const matchName = normalizeAr(item.name).includes(q);
       const matchId = !isNaN(qNum) && item.id === qNum;
@@ -1240,8 +1459,9 @@ function renderMushaf() {
     let badges = '';
     if (st.weak > 0) badges += `<span class="tag tag-w">ضعيف ${st.weak}</span>`;
     if (st.shaky > 0) badges += `<span class="tag tag-s">مهزوز ${st.shaky}</span>`;
+    if (bmInUnit > 0) badges += `<span class="tag tag-b">🔖 ${bmInUnit}</span>`;
     if (st.overdue > 0) badges += `<span class="tag tag-o">⏰ ${st.overdue}</span>`;
-    if (st.mastered === st.total && st.overdue === 0) badges += `<span class="tag tag-m">متقن ✓</span>`;
+    if (st.mastered === st.total && st.overdue === 0 && bmInUnit === 0) badges += `<span class="tag tag-m">متقن ✓</span>`;
 
     html += `
       <div class="surah-card" onclick="openUnitModal('${mushafMode === 'surahs' ? 'surah' : 'juz'}', ${item.id})">
@@ -1264,6 +1484,76 @@ function renderMushaf() {
   });
 
   container.innerHTML = html || `<div class="empty-state" style="grid-column:1/-1;">لا توجد نتائج مطابقة للبحث أو الفلتر الحالي.</div>`;
+}
+
+function renderBookmarksList() {
+  const q = normalizeAr(document.getElementById('searchInput').value);
+  const container = document.getElementById('bookmarksListContainer');
+  const all = getBookmarksArray().sort((a, b) => (a.page - b.page) || (a.surah - b.surah) || (a.ayah - b.ayah));
+
+  const filtered = all.filter(b => {
+    if (currentBmFilter !== 'all' && b.reason !== currentBmFilter) return false;
+    if (q) {
+      const hay = normalizeAr(`${b.surahName} ${b.text} ${b.note} ${b.page} ${b.ayah}`);
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (!filtered.length) {
+    container.innerHTML = `
+      <div class="card empty-state">
+        <div style="font-size:1.8rem;margin-bottom:6px;">🔖</div>
+        <div><b>لا توجد آيات معلّمة بعد</b></div>
+        <p class="help-text">افتح أي سورة ← اختر <b>«🔍 تفاصيل وقراءة»</b> ← اضغط <b>«📖 عرض نص الصفحة»</b>، ثم اضغط على أي آية أخطأت فيها لتمييزها هنا.</p>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = filtered.map(b => {
+    const r = BOOKMARK_REASONS[b.reason] || BOOKMARK_REASONS.general;
+    return `
+      <div class="list-item">
+        <div class="list-item-head">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <b>سورة ${escapeHtml(b.surahName || getSurahName(b.surah))} — آية ${b.ayah}</b>
+            <span class="tag ${r.tagClass}">${r.icon} ${r.label}</span>
+            <span class="surah-num">ص ${b.page}</span>
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="removeBookmark('${escapeAttr(b.key)}')">إزالة</button>
+        </div>
+        ${b.text ? `<div class="ayah-quote">${escapeHtml(b.text)} <span class="ayah-end">﴿${b.ayah}﴾</span></div>` : ''}
+        ${b.note ? `<div style="font-size:0.84rem;color:var(--text);">📝 ${escapeHtml(b.note)}</div>` : ''}
+        <div class="actions-row">
+          <button class="btn btn-primary btn-sm" onclick="openPageReader(${b.page}, '${escapeAttr(b.key)}')">📖 فتح الصفحة في المصحف</button>
+          <button class="btn btn-soft btn-sm" onclick="markBookmarkFixed('${escapeAttr(b.key)}')">✅ أتقنتها (إزالة العلامة)</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function removeBookmark(key) {
+  delete state.ayahBookmarks[key];
+  saveState();
+  renderGlobalStats();
+  renderMushaf();
+  if (activeUnit) renderUnitModal();
+  if (readerPage) renderReaderSheet();
+  showToast('تمت إزالة علامة الآية');
+}
+
+function markBookmarkFixed(key) {
+  const b = state.ayahBookmarks[key];
+  if (b) {
+    setPageData(b.page, { lastReviewed: todayStr() }, true);
+  }
+  delete state.ayahBookmarks[key];
+  saveState();
+  renderGlobalStats();
+  renderMushaf();
+  showToast('ما شاء الله! تمت إزالة العلامة وتسجيل المراجعة ✅');
 }
 
 // ========================
@@ -1317,12 +1607,14 @@ function renderUnitModal() {
     const pd = getPage(p);
     const overdue = isPageOverdue(p);
     const hasMut = state.mutashabihat.some(m => m.p1 === p || m.p2 === p);
+    const hasBm = getBookmarksForPage(p).length > 0;
     const sel = (unitTool === 'detail' && selectedDetailPage === p) ? 'selected-detail' : '';
     html += `
       <div class="page-tile st-${pd.status} ${sel}" onclick="handlePageTileClick(${p})">
         ${overdue ? '<span class="overdue-dot" title="تحتاج تنشيط"></span>' : ''}
         <div class="page-num">${p}</div>
         <div class="page-icons">
+          ${hasBm ? '<span title="آيات معلّمة">🔖</span>' : ''}
           ${pd.note ? '<span title="ملاحظة">📝</span>' : ''}
           ${hasMut ? '<span title="متشابهات">🔗</span>' : ''}
         </div>
@@ -1336,7 +1628,7 @@ function renderUnitModal() {
     renderPageDetail(selectedDetailPage);
     detailBox.style.display = 'block';
   } else if (unitTool === 'detail') {
-    detailBox.innerHTML = `<div class="empty-state" style="padding:12px;">اضغط على أي صفحة أعلاه لعرض ملاحظاتها ومتشابهاتها وتحديث مراجعتها.</div>`;
+    detailBox.innerHTML = `<div class="empty-state" style="padding:12px;">اضغط على أي صفحة أعلاه لقراءة آياتها من المصحف، وضع علامات على الآيات، أو إضافة ملاحظات ومتشابهات.</div>`;
     detailBox.style.display = 'block';
   } else {
     detailBox.style.display = 'none';
@@ -1359,8 +1651,22 @@ function handlePageTileClick(p) {
 function renderPageDetail(p) {
   const pd = getPage(p);
   const linked = state.mutashabihat.filter(m => m.p1 === p || m.p2 === p);
+  const pageBms = getBookmarksForPage(p);
   const surahNames = getSurahsForPage(p).map(s => s.name).join('، ');
   const revText = pd.lastReviewed ? `آخر مراجعة: ${pd.lastReviewed} (منذ ${daysSince(pd.lastReviewed)} يوم)` : 'لم تُسجَّل لها مراجعة بعد';
+
+  let bmHtml = pageBms.map(b => {
+    const r = BOOKMARK_REASONS[b.reason] || BOOKMARK_REASONS.general;
+    return `
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:7px 10px;margin-top:6px;font-size:0.8rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span><b>${escapeHtml(b.surahName)} (${b.ayah})</b> <span class="tag ${r.tagClass}">${r.icon} ${r.label}</span></span>
+          <button class="btn btn-soft btn-sm" onclick="openPageReader(${p}, '${escapeAttr(b.key)}')">عرض الآية</button>
+        </div>
+        ${b.note ? `<div style="color:var(--muted);margin-top:3px;">${escapeHtml(b.note)}</div>` : ''}
+      </div>
+    `;
+  }).join('');
 
   let linkedHtml = linked.map(m => {
     const other = m.p1 === p ? m.p2 : m.p1;
@@ -1376,12 +1682,15 @@ function renderPageDetail(p) {
   }).join('');
 
   document.getElementById('pageDetailBox').innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
       <div>
         <div style="font-weight:800;font-size:0.98rem;">صفحة ${p} <span style="font-size:0.8rem;color:var(--muted);">(${surahNames})</span></div>
         <div style="font-size:0.75rem;color:var(--muted);">${revText}</div>
       </div>
-      <button class="btn btn-soft btn-sm" onclick="markSinglePageReviewed(${p})">✓ راجعتها اليوم</button>
+      <div class="actions-row">
+        <button class="btn btn-primary btn-sm" onclick="openPageReader(${p})">📖 عرض نص الصفحة</button>
+        <button class="btn btn-soft btn-sm" onclick="markSinglePageReviewed(${p})">✓ راجعتها</button>
+      </div>
     </div>
 
     <div class="brush-row" style="margin-bottom:10px;">
@@ -1391,10 +1700,18 @@ function renderPageDetail(p) {
       <button class="brush-btn st-none ${pd.status==='none'?'selected':''}" onclick="setSinglePageStatus(${p},'none')">⚪ غير محفوظ</button>
     </div>
 
-    <label style="font-size:0.78rem;font-weight:700;">📝 ملاحظة الصفحة (بداية الصفحة، كلمة صعبة، وقفة):</label>
+    <label style="font-size:0.78rem;font-weight:700;">📝 ملاحظة عامة للصفحة:</label>
     <div style="display:flex;gap:6px;margin-top:4px;margin-bottom:10px;">
       <input type="text" id="detailNoteInput" class="input" style="flex:1;" value="${escapeAttr(pd.note || '')}" placeholder="مثلاً: بداية السطر الخامس - متشابه..." />
       <button class="btn btn-primary btn-sm" onclick="savePageNote(${p})">حفظ</button>
+    </div>
+
+    <div style="border-top:1px solid var(--border);padding-top:9px;margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <span style="font-size:0.8rem;font-weight:800;">🔖 الآيات المعلّمة في هذه الصفحة (${pageBms.length})</span>
+        <button class="btn btn-outline btn-sm" onclick="openPageReader(${p})">+ تحديد آية</button>
+      </div>
+      ${bmHtml || '<div class="help-text">لم تُعلّم أي آية في هذه الصفحة بعد. افتح نص الصفحة واضغط على أي آية لتمييزها.</div>'}
     </div>
 
     <div style="border-top:1px solid var(--border);padding-top:9px;">
@@ -1470,11 +1787,302 @@ function jumpToPage(p) {
   const s = getSurahsForPage(p)[0];
   if (!s) return;
   switchTab('mushaf');
+  if (mushafMode === 'bookmarks') setMushafMode('surahs');
   openUnitModal('surah', s.id, p);
 }
 
 // ========================
-// 7. QUICK FILL MODAL
+// 7. QURAN PAGE READER (API + OFFLINE CACHE + AYAH BOOKMARKS)
+// ========================
+function getPageCache() {
+  try { return JSON.parse(localStorage.getItem(QURAN_CACHE_KEY) || '{}'); } catch { return {}; }
+}
+
+function savePageToCache(pageNum, ayahs) {
+  try {
+    const cache = getPageCache();
+    const keys = Object.keys(cache);
+    if (keys.length >= 65) {
+      // Remove oldest cached entries to keep localStorage lightweight
+      delete cache[keys[0]];
+    }
+    cache[String(pageNum)] = ayahs;
+    localStorage.setItem(QURAN_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // Ignore storage quota errors silently
+  }
+}
+
+function clearQuranCache() {
+  localStorage.removeItem(QURAN_CACHE_KEY);
+  showToast('تم مسح ذاكرة الصفحات المؤقتة بنجاح 🧹');
+}
+
+function stripLeadingBasmala(text, surahNum, ayahNum) {
+  if (surahNum === 1 || surahNum === 9 || ayahNum !== 1) return text;
+  // Remove Uthmani Basmala if API prepends it to ayah 1
+  return text.replace(/^بِسۡمِ ٱللَّهِ ٱلرَّحۡمَـٰنِ ٱلرَّحِیمِ\s*/, '')
+             .replace(/^بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\s*/, '')
+             .trim();
+}
+
+async function fetchQuranPage(pageNum) {
+  const cache = getPageCache();
+  if (cache[String(pageNum)] && Array.isArray(cache[String(pageNum)]) && cache[String(pageNum)].length) {
+    return cache[String(pageNum)];
+  }
+
+  // Primary: AlQuran Cloud API (Uthmani text by Madinah Mushaf page 1-604)
+  try {
+    const res = await fetch(`https://api.alquran.cloud/v1/page/${pageNum}/quran-uthmani`);
+    if (res.ok) {
+      const json = await res.json();
+      const rawAyahs = json?.data?.ayahs || [];
+      if (rawAyahs.length) {
+        const mapped = rawAyahs.map(a => {
+          const sNum = a.surah.number;
+          const aNum = a.numberInSurah;
+          return {
+            key: `${sNum}:${aNum}`,
+            surah: sNum,
+            surahName: getSurahName(sNum),
+            ayah: aNum,
+            page: pageNum,
+            text: stripLeadingBasmala(a.text, sNum, aNum)
+          };
+        });
+        savePageToCache(pageNum, mapped);
+        return mapped;
+      }
+    }
+  } catch {}
+
+  // Fallback: Quran.com API v4
+  const res2 = await fetch(`https://api.quran.com/api/v4/verses/by_page/${pageNum}?fields=text_uthmani&per_page=50`);
+  if (!res2.ok) throw new Error('تعذر جلب الصفحة من الإنترنت');
+  const json2 = await res2.json();
+  const verses = json2?.verses || [];
+  if (!verses.length) throw new Error('لم يتم العثور على آيات لهذه الصفحة');
+  const mapped2 = verses.map(v => {
+    const [sStr, aStr] = String(v.verse_key).split(':');
+    const sNum = Number(sStr), aNum = Number(aStr);
+    return {
+      key: v.verse_key,
+      surah: sNum,
+      surahName: getSurahName(sNum),
+      ayah: aNum,
+      page: pageNum,
+      text: v.text_uthmani
+    };
+  });
+  savePageToCache(pageNum, mapped2);
+  return mapped2;
+}
+
+async function openPageReader(pageNum, highlightAyahKey = null) {
+  readerPage = Math.max(1, Math.min(604, Number(pageNum)));
+  readerSelectedKey = highlightAyahKey;
+  readerMaskMode = false;
+  readerRevealedKeys = new Set();
+  document.getElementById('readerModal').classList.add('open');
+  document.getElementById('ayahEditorContainer').innerHTML = '';
+  syncReaderHeader();
+
+  const sheet = document.getElementById('mushafSheet');
+  sheet.innerHTML = `<div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.95rem;">⏳ جاري تحميل نص صفحة ${readerPage} من المصحف...</div>`;
+
+  try {
+    readerAyahs = await fetchQuranPage(readerPage);
+    renderReaderSheet();
+    if (highlightAyahKey) {
+      selectReaderAyah(highlightAyahKey);
+    }
+  } catch (err) {
+    sheet.innerHTML = `
+      <div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.9rem;">
+        <div>❌ تعذر تحميل نص الصفحة (تأكد من الاتصال بالإنترنت في المرة الأولى لفتح الصفحة).</div>
+        <button class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="openPageReader(${readerPage})">🔄 إعادة المحاولة</button>
+      </div>
+    `;
+  }
+}
+
+function closePageReader() {
+  document.getElementById('readerModal').classList.remove('open');
+  readerPage = null;
+  readerSelectedKey = null;
+  renderGlobalStats();
+  if (activeUnit) renderUnitModal();
+  if (mushafMode === 'bookmarks') renderBookmarksList();
+}
+
+function navigateReaderPage(delta) {
+  if (!readerPage) return;
+  const next = readerPage + delta;
+  if (next < 1 || next > 604) return;
+  openPageReader(next);
+}
+
+function syncReaderHeader() {
+  const ss = getSurahsForPage(readerPage).map(s => 'سورة ' + s.name).join(' / ');
+  const pd = getPage(readerPage);
+  document.getElementById('readerTitle').textContent = `صفحة ${readerPage}`;
+  document.getElementById('readerSub').textContent = `${ss} · ${statusArabic(pd.status)}`;
+
+  document.getElementById('btnMaskToggle').textContent = readerMaskMode ? '👁️ إنهاء وضع الاختبار' : '🙈 وضع الاختبار (إخفاء)';
+  document.getElementById('btnRevealAll').style.display = readerMaskMode ? 'inline-flex' : 'none';
+  document.getElementById('readerHintText').innerHTML = readerMaskMode
+    ? '🙈 <b>وضع الاختبار مفعّل:</b> اضغط على أي آية مخفية لكشفها، ثم اضغط عليها مرة ثانية لوضع علامة Bookmark إذا أخطأت فيها.'
+    : '💡 اضغط على <b>أي آية</b> داخل الصفحة لوضع علامة (Bookmark) وتحديد نوع الخطأ أو الملاحظة.';
+
+  document.getElementById('readerStatusBtns').innerHTML = `
+    <button class="btn btn-sm" style="background:var(--mastered-bg);color:var(--mastered);${pd.status==='mastered'?'border:2px solid var(--mastered);':''}" onclick="setReaderPageStatus('mastered')">🟢 متقن</button>
+    <button class="btn btn-sm" style="background:var(--shaky-bg);color:var(--shaky);${pd.status==='shaky'?'border:2px solid var(--shaky);':''}" onclick="setReaderPageStatus('shaky')">🟡 مهزوز</button>
+    <button class="btn btn-sm" style="background:var(--weak-bg);color:var(--weak);${pd.status==='weak'?'border:2px solid var(--weak);':''}" onclick="setReaderPageStatus('weak')">🔴 ضعيف</button>
+  `;
+}
+
+function setReaderPageStatus(st) {
+  setPageData(readerPage, { status: st, lastReviewed: todayStr() }, true);
+  syncReaderHeader();
+  renderGlobalStats();
+  showToast(`تم تقييم صفحة ${readerPage}: ${statusArabic(st)}`);
+}
+
+function toggleReaderMask() {
+  readerMaskMode = !readerMaskMode;
+  readerRevealedKeys = new Set();
+  syncReaderHeader();
+  renderReaderSheet();
+}
+
+function revealAllMasked() {
+  readerAyahs.forEach(a => readerRevealedKeys.add(a.key));
+  renderReaderSheet();
+}
+
+function renderReaderSheet() {
+  const sheet = document.getElementById('mushafSheet');
+  if (!readerAyahs.length) return;
+  let html = '';
+  let lastSurah = null;
+
+  readerAyahs.forEach(a => {
+    if (a.ayah === 1 && a.surah !== lastSurah) {
+      html += `<div class="surah-banner">سورة ${escapeHtml(a.surahName)}</div>`;
+      if (a.surah !== 1 && a.surah !== 9) {
+        html += `<div class="basmala-line">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>`;
+      }
+    }
+    lastSurah = a.surah;
+
+    const bm = state.ayahBookmarks[a.key];
+    const bmClass = bm ? `bm-${bm.reason || 'general'}` : '';
+    const activeClass = readerSelectedKey === a.key ? 'active-ayah' : '';
+    const maskedClass = (readerMaskMode && !readerRevealedKeys.has(a.key)) ? 'masked-ayah' : '';
+    const bmDot = bm ? (BOOKMARK_REASONS[bm.reason]?.icon || '🔖') : '';
+
+    html += `<span class="ayah-span ${bmClass} ${activeClass} ${maskedClass}" onclick="handleReaderAyahClick('${a.key}')">${escapeHtml(a.text)}<span class="ayah-end">${bmDot}﴿${a.ayah}﴾</span></span> `;
+  });
+
+  sheet.innerHTML = html;
+}
+
+function handleReaderAyahClick(key) {
+  if (readerMaskMode && !readerRevealedKeys.has(key)) {
+    readerRevealedKeys.add(key);
+    renderReaderSheet();
+    return;
+  }
+  selectReaderAyah(key);
+}
+
+function selectReaderAyah(key) {
+  readerSelectedKey = key;
+  const ayahObj = readerAyahs.find(a => a.key === key);
+  if (!ayahObj) return;
+  const existing = state.ayahBookmarks[key];
+  readerSelectedReason = existing ? existing.reason : 'forget';
+  renderReaderSheet();
+  renderAyahEditor(ayahObj, existing);
+}
+
+function renderAyahEditor(ayahObj, existing) {
+  const box = document.getElementById('ayahEditorContainer');
+  const chipsHtml = Object.entries(BOOKMARK_REASONS).map(([k, info]) => `
+    <button class="reason-chip ${readerSelectedReason === k ? 'selected' : ''}" onclick="pickBookmarkReason('${k}')">${info.icon} ${info.label}</button>
+  `).join('');
+
+  box.innerHTML = `
+    <div class="ayah-editor-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <div style="font-weight:800;font-size:0.9rem;">🔖 سورة ${escapeHtml(ayahObj.surahName)} — آية ${ayahObj.ayah}</div>
+        <button class="btn btn-outline btn-sm" onclick="closeAyahEditor()">إغلاق</button>
+      </div>
+      <div class="ayah-quote">${escapeHtml(ayahObj.text)} <span class="ayah-end">﴿${ayahObj.ayah}﴾</span></div>
+      <div style="font-size:0.78rem;font-weight:700;margin-top:8px;">سبب التحديد:</div>
+      <div class="reason-chips">${chipsHtml}</div>
+      <input type="text" id="bmNoteInput" class="input" style="width:100%;margin-bottom:10px;" value="${escapeAttr(existing?.note || '')}" placeholder="ملاحظة سريعة (مثلاً: نهاية الآية عليماً حكيماً، أو أخلطها مع...)" />
+      <div class="actions-row">
+        <button class="btn btn-primary btn-sm" onclick="saveCurrentAyahBookmark()">💾 ${existing ? 'تحديث العلامة' : 'حفظ العلامة (Bookmark)'}</button>
+        ${existing ? `<button class="btn btn-danger btn-sm" onclick="removeCurrentAyahBookmark()">🗑️ إزالة العلامة</button>` : ''}
+      </div>
+    </div>
+  `;
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function pickBookmarkReason(r) {
+  readerSelectedReason = r;
+  const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
+  if (!ayahObj) return;
+  const curNote = document.getElementById('bmNoteInput')?.value || '';
+  const existing = state.ayahBookmarks[readerSelectedKey];
+  renderAyahEditor(ayahObj, existing ? { ...existing, note: curNote } : { note: curNote });
+}
+
+function saveCurrentAyahBookmark() {
+  const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
+  if (!ayahObj) return;
+  const note = (document.getElementById('bmNoteInput')?.value || '').trim();
+  state.ayahBookmarks[ayahObj.key] = {
+    key: ayahObj.key,
+    surah: ayahObj.surah,
+    surahName: ayahObj.surahName,
+    ayah: ayahObj.ayah,
+    page: readerPage,
+    text: ayahObj.text,
+    reason: readerSelectedReason,
+    note,
+    updatedAt: todayStr()
+  };
+  saveState();
+  renderReaderSheet();
+  renderGlobalStats();
+  if (activeUnit) renderUnitModal();
+  showToast(`تم حفظ علامة على ${ayahObj.surahName} (${ayahObj.ayah}) 🔖`);
+  closeAyahEditor();
+}
+
+function removeCurrentAyahBookmark() {
+  if (!readerSelectedKey) return;
+  delete state.ayahBookmarks[readerSelectedKey];
+  saveState();
+  renderReaderSheet();
+  renderGlobalStats();
+  if (activeUnit) renderUnitModal();
+  showToast('تمت إزالة العلامة');
+  closeAyahEditor();
+}
+
+function closeAyahEditor() {
+  readerSelectedKey = null;
+  document.getElementById('ayahEditorContainer').innerHTML = '';
+  renderReaderSheet();
+}
+
+// ========================
+// 8. QUICK FILL MODAL
 // ========================
 function initQuickFillSelects() {
   const opts = SURAHS.map(s => `<option value="${s.id}">${s.id}. ${s.name}</option>`).join('');
@@ -1493,7 +2101,6 @@ function closeQuickFill() { document.getElementById('quickFillModal').classList.
 
 function applyPreset110() {
   const t = todayStr();
-  // Surah 1 (Al-Fatiha) + Surahs 6..114 (Al-An'am to An-Nas) => pages 1 and 128..604
   setPageData(1, { status: 'mastered', lastReviewed: t }, false);
   for (let p = 128; p <= 604; p++) {
     const cur = getPage(p);
@@ -1525,7 +2132,7 @@ function applyCustomRange() {
 }
 
 // ========================
-// 8. SMART REVIEW WIRD
+// 9. SMART REVIEW WIRD
 // ========================
 function updateSettings() {
   state.settings.dailyTarget = Math.max(1, parseInt(document.getElementById('dailyTargetInput').value, 10) || 10);
@@ -1551,17 +2158,18 @@ function renderReview() {
     if (pd.status === 'none') continue;
     const days = daysSince(pd.lastReviewed);
     const overdue = isPageOverdue(p);
+    const bms = getBookmarksForPage(p).length;
     let priority = 0;
     let reason = '';
-    if (pd.status === 'weak') { priority = 1000 + Math.min(days, 300); reason = '🔴 صفحة ضعيفة'; }
-    else if (pd.status === 'shaky') { priority = 600 + Math.min(days, 300); reason = '🟡 صفحة مهزوزة'; }
+    if (pd.status === 'weak') { priority = 1000 + Math.min(days, 300) + bms * 20; reason = '🔴 صفحة ضعيفة'; }
+    else if (pd.status === 'shaky') { priority = 600 + Math.min(days, 300) + bms * 20; reason = '🟡 صفحة مهزوزة'; }
+    else if (bms > 0) { priority = 420 + Math.min(days, 300) + bms * 25; reason = `🔖 فيها ${bms} آية معلّمة`; }
     else if (overdue) { priority = 300 + Math.min(days, 300); reason = `⏰ متأخرة (${days} يوم)`; }
     else if (!pd.lastReviewed) { priority = 150; reason = '📅 لم تُراجع بتاريخ مسجل'; }
     else continue;
 
-    // Deprioritize pages already reviewed today unless still weak
     if (pd.lastReviewed === t && pd.status !== 'weak') continue;
-    queue.push({ p, pd, priority, reason });
+    queue.push({ p, pd, priority, reason, bms });
   }
 
   queue.sort((a, b) => b.priority - a.priority);
@@ -1573,16 +2181,19 @@ function renderReview() {
     return;
   }
 
-  container.innerHTML = top.map(({ p, pd, reason }) => {
+  container.innerHTML = top.map(({ p, pd, reason, bms }) => {
     const mutCount = state.mutashabihat.filter(m => m.p1 === p || m.p2 === p).length;
     return `
       <div class="list-item">
         <div class="list-item-head">
           <div>
             <b>${pageLabel(p)}</b>
-            <span class="tag ${pd.status==='weak'?'tag-w':pd.status==='shaky'?'tag-s':'tag-o'}" style="margin-right:6px;">${reason}</span>
+            <span class="tag ${pd.status==='weak'?'tag-w':pd.status==='shaky'?'tag-s':bms?'tag-b':'tag-o'}" style="margin-right:6px;">${reason}</span>
           </div>
-          <button class="btn btn-outline btn-sm" onclick="jumpToPage(${p})">فتح الصفحة</button>
+          <div class="actions-row">
+            <button class="btn btn-primary btn-sm" onclick="openPageReader(${p})">📖 قراءة</button>
+            <button class="btn btn-outline btn-sm" onclick="jumpToPage(${p})">تفاصيل</button>
+          </div>
         </div>
         ${pd.note ? `<div style="font-size:0.8rem;color:var(--muted);">📝 ${escapeHtml(pd.note)}</div>` : ''}
         ${mutCount ? `<div style="font-size:0.78rem;color:var(--primary);font-weight:700;">🔗 مرتبطة بـ ${mutCount} متشابه</div>` : ''}
@@ -1604,7 +2215,7 @@ function quickReviewGrade(p, st) {
 }
 
 // ========================
-// 9. SMART EXAMINER (QUIZ)
+// 10. SMART EXAMINER (QUIZ)
 // ========================
 function startQuiz() {
   const count = parseInt(document.getElementById('quizCount').value, 10) || 5;
@@ -1613,6 +2224,12 @@ function startQuiz() {
   const pool = [];
   for (let p = 1; p <= 604; p++) {
     const pd = getPage(p);
+    const bms = getBookmarksForPage(p).length;
+    if (scope === 'bookmarked') {
+      if (bms === 0) continue;
+      pool.push({ p, weight: 2 + bms * 3 });
+      continue;
+    }
     if (pd.status === 'none') continue;
     if (scope === 'weakShaky' && pd.status === 'mastered') continue;
 
@@ -1620,6 +2237,7 @@ function startQuiz() {
     if (scope === 'weighted') {
       if (pd.status === 'weak') weight = 12;
       else if (pd.status === 'shaky') weight = 7;
+      else if (bms > 0) weight = 6;
       else if (isPageOverdue(p)) weight = 5;
       else weight = 1 + Math.min(3, Math.floor(daysSince(pd.lastReviewed) / 10));
     }
@@ -1627,10 +2245,9 @@ function startQuiz() {
   }
 
   if (!pool.length) {
-    return showToast('لا توجد صفحات محفوظة في هذا النطاق بعد! استخدم التعبئة السريعة أولاً.');
+    return showToast('لا توجد صفحات في هذا النطاق بعد!');
   }
 
-  // Weighted sampling without replacement
   const selected = [];
   const temp = [...pool];
   while (selected.length < count && temp.length > 0) {
@@ -1683,6 +2300,7 @@ function renderQuizCard() {
   const pd = getPage(p);
   const surahs = getSurahsForPage(p).map(s => 'سورة ' + s.name).join(' / ');
   const muts = state.mutashabihat.filter(m => m.p1 === p || m.p2 === p);
+  const bms = getBookmarksForPage(p);
 
   stage.innerHTML = `
     <div class="card">
@@ -1697,14 +2315,16 @@ function renderQuizCard() {
         <div class="quiz-surah">${surahs}</div>
         <div style="font-size:0.78rem;color:var(--muted);">الحالة السابقة: ${statusArabic(pd.status)}</div>
 
-        ${(pd.note || muts.length) ? `
-          <div style="margin-top:12px;">
-            ${quizState.showHint ? `
-              <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:9px;text-align:right;font-size:0.8rem;">
-                ${pd.note ? `<div>📝 <b>ملاحظتك:</b> ${escapeHtml(pd.note)}</div>` : ''}
-                ${muts.map(m => `<div>🔗 <b>متشابه مع ص ${m.p1===p?m.p2:m.p1}:</b> ${escapeHtml(m.note)}</div>`).join('')}
-              </div>
-            ` : `<button class="btn btn-outline btn-sm" onclick="quizState.showHint=true;renderQuizCard();">👁️ إظهار ملاحظتي / المتشابهات</button>`}
+        <div class="actions-row" style="justify-content:center;margin-top:12px;">
+          <button class="btn btn-soft btn-sm" onclick="openPageReader(${p})">📖 فتح نص الصفحة للتحقق وتحديد الأخطاء</button>
+          ${(pd.note || muts.length || bms.length) && !quizState.showHint ? `<button class="btn btn-outline btn-sm" onclick="quizState.showHint=true;renderQuizCard();">👁️ إظهار ملاحظاتي</button>` : ''}
+        </div>
+
+        ${quizState.showHint ? `
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:9px;text-align:right;font-size:0.8rem;margin-top:10px;">
+            ${pd.note ? `<div>📝 <b>ملاحظتك:</b> ${escapeHtml(pd.note)}</div>` : ''}
+            ${bms.map(b => `<div>🔖 <b>آية ${b.ayah}:</b> ${escapeHtml(b.note || BOOKMARK_REASONS[b.reason]?.label || '')}</div>`).join('')}
+            ${muts.map(m => `<div>🔗 <b>متشابه مع ص ${m.p1===p?m.p2:m.p1}:</b> ${escapeHtml(m.note)}</div>`).join('')}
           </div>
         ` : ''}
 
@@ -1735,7 +2355,7 @@ function resetQuiz() {
 }
 
 // ========================
-// 10. MUTASHABIHAT (MY GUIDE, LIBRARY, SMART IMPORT)
+// 11. MUTASHABIHAT (MY GUIDE, LIBRARY, SMART IMPORT)
 // ========================
 function setMutSub(sub) {
   ['my', 'lib', 'imp'].forEach(k => {
@@ -1806,17 +2426,17 @@ function renderMyMutashabihat() {
     <div class="list-item">
       <div class="list-item-head">
         <div style="font-weight:800;font-size:0.9rem;">
-          <span style="color:var(--primary);cursor:pointer;" onclick="jumpToPage(${m.p1})">${pageLabel(m.p1)}</span>
+          <span style="color:var(--primary);cursor:pointer;" onclick="openPageReader(${m.p1})">${pageLabel(m.p1)}</span>
           <span style="margin:0 6px;color:var(--gold);">⇄</span>
-          <span style="color:var(--primary);cursor:pointer;" onclick="jumpToPage(${m.p2})">${pageLabel(m.p2)}</span>
+          <span style="color:var(--primary);cursor:pointer;" onclick="openPageReader(${m.p2})">${pageLabel(m.p2)}</span>
         </div>
         <button class="btn btn-danger btn-sm" onclick="deleteMut('${m.id}')">حذف</button>
       </div>
       <div style="font-size:0.84rem;color:var(--text);">${escapeHtml(m.note || 'بدون وصف')}</div>
       <div class="actions-row">
         <button class="btn btn-soft btn-sm" onclick="reviewMutPair(${m.p1}, ${m.p2})">✓ تمت مراجعتهما معاً اليوم</button>
-        <button class="btn btn-outline btn-sm" onclick="jumpToPage(${m.p1})">فتح ص ${m.p1}</button>
-        <button class="btn btn-outline btn-sm" onclick="jumpToPage(${m.p2})">فتح ص ${m.p2}</button>
+        <button class="btn btn-outline btn-sm" onclick="openPageReader(${m.p1})">📖 قراءة ص ${m.p1}</button>
+        <button class="btn btn-outline btn-sm" onclick="openPageReader(${m.p2})">📖 قراءة ص ${m.p2}</button>
       </div>
     </div>
   `).join('');
@@ -1850,7 +2470,7 @@ function renderMutLibrary() {
           <span>📂 ${cat} (${list.length})</span>
           <button class="btn btn-soft btn-sm" onclick="addLibraryCategory('${escapeAttr(cat)}')">+ إضافة التصنيف كاملاً</button>
         </div>
-        ${list.map((item, idx) => {
+        ${list.map(item => {
           const added = state.mutashabihat.some(m => m.p1 === Math.min(item.p1,item.p2) && m.p2 === Math.max(item.p1,item.p2));
           return `
             <div style="border-top:1px solid var(--border);padding:9px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -1919,7 +2539,6 @@ async function runSmartExtract(mode) {
     return;
   }
 
-  // Gemini API mode
   const apiKey = (localStorage.getItem(API_KEY_STORAGE) || document.getElementById('geminiKeyInput').value).trim();
   if (!apiKey) {
     statusEl.innerHTML = '⚠️ يرجى فتح قسم <b>«إعداد مفتاح Gemini API»</b> أعلاه وإدخال مفتاحك المجاني أولاً (أو استخدم الاستخراج النصي المحلي).';
@@ -1982,14 +2601,12 @@ function localParseMutashabihat(text) {
   const lines = text.split(/\n+/).map(l => l.trim()).filter(Boolean);
   const out = [];
   for (const line of lines) {
-    // Convert Arabic-Indic digits to Western digits
     const norm = line.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
     const nums = (norm.match(/\b([1-9]|[1-9]\d|[1-5]\d\d|60[0-4])\b/g) || []).map(Number).filter(n => n >= 1 && n <= 604);
     if (nums.length >= 2 && nums[0] !== nums[1]) {
       out.push({ p1: nums[0], p2: nums[1], note: line });
       continue;
     }
-    // Fallback: match two Surah names on the line
     const normAr = normalizeAr(norm);
     const foundSurahs = [];
     for (const s of SURAHS) {
@@ -2036,11 +2653,12 @@ function commitPreviewMutashabihat() {
 }
 
 // ========================
-// 11. BACKUP & REPORT
+// 12. BACKUP & REPORT
 // ========================
 function generateAnalysisReport() {
   const g = getUnitStats(1, 604);
   const completedSurahs = SURAHS.filter(s => getUnitStats(s.start, s.end).memorized === (s.end - s.start + 1)).length;
+  const bms = getBookmarksArray();
 
   const surahStats = SURAHS.map(s => ({ ...s, ...getUnitStats(s.start, s.end) }));
   const weakSurahs = surahStats
@@ -2061,7 +2679,7 @@ function generateAnalysisReport() {
   r += `• السور المحفوظة بالكامل: ${completedSurahs} / 114 سورة\n`;
   r += `• الصفحات المحفوظة: ${g.memorized} / 604 (قوة الإتقان: ${g.score}%)\n`;
   r += `• التوزيع: 🟢 متقن ${g.mastered} | 🟡 مهزوز ${g.shaky} | 🔴 ضعيف ${g.weak} | ⏰ متأخر ${g.overdue}\n`;
-  r += `• المتشابهات المسجلة: ${state.mutashabihat.length}\n\n`;
+  r += `• الآيات المعلّمة (Bookmarks): ${bms.length} | المتشابهات: ${state.mutashabihat.length}\n\n`;
 
   if (weakSurahs.length) {
     r += `🎯 أكثر السور حاجة للتثبيت:\n`;
@@ -2074,7 +2692,14 @@ function generateAnalysisReport() {
     r += `🔴 الصفحات الضعيفة (${weakPages.length}):\n${weakPages.slice(0, 35).join('، ')}\n\n`;
   }
   if (shakyPages.length) {
-    r += `🟡 الصفحات المهزوزة (${shakyPages.length}):\n${shakyPages.slice(0, 35).join('، ')}\n`;
+    r += `🟡 الصفحات المهزوزة (${shakyPages.length}):\n${shakyPages.slice(0, 35).join('، ')}\n\n`;
+  }
+  if (bms.length) {
+    r += `🔖 أبرز الآيات المعلّمة (${bms.length}):\n`;
+    bms.slice(0, 20).forEach(b => {
+      const lbl = BOOKMARK_REASONS[b.reason]?.label || 'علامة';
+      r += `- ${b.surahName} (${b.ayah}) [ص ${b.page} - ${lbl}]${b.note ? ': ' + b.note : ''}\n`;
+    });
   }
   return r.trim();
 }
@@ -2116,10 +2741,14 @@ function importBackup(input) {
     try {
       const data = JSON.parse(reader.result);
       if (mode === 'replace') {
-        state = { ...defaultState(), ...data };
+        state = {
+          ...defaultState(),
+          ...data,
+          ayahBookmarks: data.ayahBookmarks || {}
+        };
       } else {
-        // Merge pages & mutashabihat
         state.pages = { ...state.pages, ...(data.pages || {}) };
+        state.ayahBookmarks = { ...state.ayahBookmarks, ...(data.ayahBookmarks || {}) };
         state.settings = { ...state.settings, ...(data.settings || {}) };
         state.dailyLog = { ...state.dailyLog, ...(data.dailyLog || {}) };
         if (Array.isArray(data.mutashabihat)) {
@@ -2141,7 +2770,7 @@ function importBackup(input) {
 }
 
 function resetAllData() {
-  if (!confirm('هل أنت متأكد من مسح جميع تقييمات الصفحات والمتشابهات؟')) return;
+  if (!confirm('هل أنت متأكد من مسح جميع تقييمات الصفحات وعلامات الآيات والمتشابهات؟')) return;
   if (!confirm('تأكيد نهائي: لا يمكن التراجع بعد التصفير إلا بوجود نسخة احتياطية JSON.')) return;
   state = defaultState();
   saveState();
@@ -2152,7 +2781,7 @@ function resetAllData() {
 }
 
 // ========================
-// 12. HELPERS & INIT
+// 13. HELPERS & INIT
 // ========================
 function statusArabic(st) {
   return st === 'mastered' ? '🟢 متقن' : st === 'shaky' ? '🟡 مهزوز' : st === 'weak' ? '🔴 ضعيف' : '⚪ غير محفوظ';
