@@ -1,112 +1,168 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f5132" />
+  <meta name="theme-color" content="#071216" id="metaThemeColor" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="مقياس الحفظ" />
+  <meta name="description" content="مِقياس الحِفظ — تطبيق تفاعلي هجين لمتابعة وتثبيت حفظ القرآن الكريم بالصفحات والسور والأجزاء، مع قارئ المصحف وعلامات الآيات (Bookmarks) والتكرار المتباعد ودليل المتشابهات." />
+
+  <!-- Open Graph / LinkedIn Share Metadata -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="مِقياس الحِفظ — تطبيق ذكي لتثبيت ومراجعة القرآن الكريم" />
+  <meta property="og:description" content="نظام هجين (114 سورة × 604 صفحات) للتكرار المتباعد، اختبار عشوائي موزون، قارئ صفحات المصحف مع تحديد آيات الأخطاء، ودليل متشابهات ذكي. يعمل أوفلاين بدون تسجيل." />
+  <meta property="og:locale" content="ar_AR" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="مِقياس الحِفظ — متابعة وتثبيت حفظ القرآن الكريم" />
+  <meta name="twitter:description" content="نظام هجين للتكرار المتباعد، قارئ المصحف وعلامات الآيات، المُمتحِن الذكي، ودليل المتشابهات." />
+
   <title>مِقياس الحِفظ — متابعة وتثبيت حفظ القرآن الكريم</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%230f5132'/%3E%3Cpath d='M32 34c0-4 3-7 7-7h22c6 0 11 5 11 11v58c-3-4-8-6-13-6H39c-4 0-7-3-7-7V34z' fill='%23f8f4e8' opacity='0.95'/%3E%3Cpath d='M96 34c0-4-3-7-7-7H67c-6 0-11 5-11 11v58c3-4 8-6 13-6h20c4 0 7-3 7-7V34z' fill='%23d4af37' opacity='0.95'/%3E%3C/svg%3E" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%230f5132'/%3E%3Cpath d='M32 34c0-4 3-7 7-7h22c6 0 11 5 11 11v58c-3-4-8-6-13-6H39c-4 0-7-3-7-7V34z' fill='%23f8f4e8' opacity='0.95'/%3E%3Cpath d='M96 34c0-4-3-7-7-7H67c-6 0-11 5-11 11v58c3-4 8-6 13-6h20c4 0 7-3 7-7V34z' fill='%23d4af37' opacity='0.95'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23071216'/%3E%3Crect x='6' y='6' width='116' height='116' rx='24' fill='%230f2622' stroke='%2310b981' stroke-width='4'/%3E%3Cpath d='M33 38c0-4 4-8 8-8h18c6 0 10 4 10 10v53c-3-4-8-6-13-6H41c-4 0-8-4-8-8V38z' fill='%2310b981'/%3E%3Cpath d='M95 38c0-4-4-8-8-8H69c-6 0-10 4-10 10v53c3-4 8-6 13-6h15c4 0 8-4 8-8V38z' fill='%23eab308'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23071216'/%3E%3Crect x='6' y='6' width='116' height='116' rx='24' fill='%230f2622' stroke='%2310b981' stroke-width='4'/%3E%3Cpath d='M33 38c0-4 4-8 8-8h18c6 0 10 4 10 10v53c-3-4-8-6-13-6H41c-4 0-8-4-8-8V38z' fill='%2310b981'/%3E%3Cpath d='M95 38c0-4-4-8-8-8H69c-6 0-10 4-10 10v53c3-4 8-6 13-6h15c4 0 8-4 8-8V38z' fill='%23eab308'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+
   <style>
     :root {
-      --bg: #f4f6f4;
+      /* Modern Dark Theme (Default) */
+      --bg: #071216;
+      --bg-glow-1: rgba(16, 185, 129, 0.13);
+      --bg-glow-2: rgba(234, 179, 8, 0.06);
+      --surface: #0e1d23;
+      --surface-2: #13252d;
+      --surface-elev: #172d36;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --text: #f1f6f8;
+      --muted: #849ca6;
+      --primary: #10b981;
+      --primary-hover: #059669;
+      --primary-ink: #032219;
+      --primary-soft: rgba(16, 185, 129, 0.14);
+      --primary-border: rgba(16, 185, 129, 0.36);
+      --gold: #eab308;
+      --gold-soft: rgba(234, 179, 8, 0.12);
+      --gold-border: rgba(234, 179, 8, 0.42);
+      --mastered: #10b981;
+      --mastered-bg: rgba(16, 185, 129, 0.14);
+      --mastered-border: rgba(16, 185, 129, 0.38);
+      --shaky: #f59e0b;
+      --shaky-bg: rgba(245, 158, 11, 0.14);
+      --shaky-border: rgba(245, 158, 11, 0.38);
+      --weak: #f43f5e;
+      --weak-bg: rgba(244, 63, 94, 0.14);
+      --weak-border: rgba(244, 63, 94, 0.38);
+      --none: #64748b;
+      --none-bg: rgba(148, 163, 184, 0.08);
+      --none-border: rgba(148, 163, 184, 0.18);
+      --overdue: #a78bfa;
+      --overdue-bg: rgba(167, 139, 250, 0.15);
+      --blue: #38bdf8;
+      --blue-bg: rgba(56, 189, 248, 0.14);
+      --flame: #fb923c;
+      --flame-bg: rgba(251, 146, 60, 0.14);
+      --mushaf-paper: #0c1a20;
+      --mushaf-border: rgba(234, 179, 8, 0.25);
+      --nav-bg: rgba(8, 19, 24, 0.9);
+      --shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+      --radius: 18px;
+      --nav-h: 72px;
+    }
+
+    [data-theme="light"] {
+      --bg: #f3f7f6;
+      --bg-glow-1: rgba(16, 185, 129, 0.08);
+      --bg-glow-2: rgba(234, 179, 8, 0.06);
       --surface: #ffffff;
-      --surface-2: #eef3ef;
-      --border: #dce4de;
-      --text: #16241c;
-      --muted: #5a6d62;
-      --primary: #0f5132;
-      --primary-light: #198754;
-      --primary-soft: #e6f4ec;
-      --gold: #c6972c;
-      --gold-soft: #fdf6e3;
-      --mastered: #16a34a;
+      --surface-2: #edf3f1;
+      --surface-elev: #e3ece9;
+      --border: rgba(15, 36, 44, 0.09);
+      --border-strong: rgba(15, 36, 44, 0.16);
+      --text: #0f2027;
+      --muted: #5b727c;
+      --primary: #059669;
+      --primary-hover: #047857;
+      --primary-ink: #ffffff;
+      --primary-soft: rgba(5, 150, 105, 0.11);
+      --primary-border: rgba(5, 150, 105, 0.34);
+      --gold: #c2820a;
+      --gold-soft: rgba(217, 155, 24, 0.12);
+      --gold-border: rgba(217, 155, 24, 0.42);
+      --mastered: #059669;
       --mastered-bg: #dcfce7;
       --mastered-border: #86efac;
       --shaky: #d97706;
       --shaky-bg: #fef3c7;
       --shaky-border: #fcd34d;
-      --weak: #dc2626;
-      --weak-bg: #fee2e2;
-      --weak-border: #fca5a5;
-      --none: #94a3b8;
+      --weak: #e11d48;
+      --weak-bg: #ffe4e6;
+      --weak-border: #fda4af;
+      --none: #64748b;
       --none-bg: #f1f5f9;
       --none-border: #cbd5e1;
       --overdue: #7c3aed;
       --overdue-bg: #ede9fe;
-      --blue: #2563eb;
-      --blue-bg: #dbeafe;
+      --blue: #0284c7;
+      --blue-bg: #e0f2fe;
+      --flame: #ea580c;
+      --flame-bg: #ffedd5;
       --mushaf-paper: #fdfbf4;
       --mushaf-border: #e5d8b8;
-      --shadow: 0 2px 10px rgba(15, 40, 26, 0.06);
-      --radius: 14px;
-      --nav-h: 66px;
-    }
-
-    [data-theme="dark"] {
-      --bg: #0e1612;
-      --surface: #16221c;
-      --surface-2: #1d2d25;
-      --border: #2a3e33;
-      --text: #edf4ef;
-      --muted: #9ab0a3;
-      --primary: #22a06b;
-      --primary-light: #2dc082;
-      --primary-soft: #133124;
-      --gold: #e0b34d;
-      --gold-soft: #2e2614;
-      --mastered: #22c55e;
-      --mastered-bg: #123522;
-      --mastered-border: #1e6b3d;
-      --shaky: #f59e0b;
-      --shaky-bg: #36270c;
-      --shaky-border: #785210;
-      --weak: #ef4444;
-      --weak-bg: #3a1518;
-      --weak-border: #84262b;
-      --none: #64748b;
-      --none-bg: #1c2722;
-      --none-border: #304239;
-      --overdue: #a78bfa;
-      --overdue-bg: #271d44;
-      --blue: #60a5fa;
-      --blue-bg: #172554;
-      --mushaf-paper: #19241e;
-      --mushaf-border: #2f4338;
-      --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      --nav-bg: rgba(255, 255, 255, 0.92);
+      --shadow: 0 4px 20px rgba(15, 36, 44, 0.06);
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0; padding: 0;
       font-family: 'Cairo', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
-      background: var(--bg);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 88% 0%, var(--bg-glow-1), transparent 46%),
+        radial-gradient(circle at 12% 24%, var(--bg-glow-2), transparent 42%);
+      background-attachment: fixed;
       color: var(--text);
       min-height: 100vh;
       line-height: 1.55;
     }
-    body { padding-bottom: calc(var(--nav-h) + 20px); }
-    @media (min-width: 820px) { body { padding-bottom: 36px; } }
+    body { padding-bottom: calc(var(--nav-h) + 24px); }
+    @media (min-width: 860px) { body { padding-bottom: 40px; } }
 
     button, input, select, textarea { font-family: inherit; color: inherit; }
     button { cursor: pointer; border: none; background: none; }
+    svg { display: block; flex-shrink: 0; }
 
-    /* Header */
+    /* Demo Mode Banner */
+    .demo-banner {
+      display: none;
+      background: linear-gradient(90deg, rgba(234, 179, 8, 0.18), rgba(16, 185, 129, 0.16));
+      border-bottom: 1px solid var(--gold-border);
+      padding: 9px 16px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .demo-banner.active { display: block; }
+    .demo-banner-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+
+    /* Modern Seamless Header */
     .topbar {
-      background: linear-gradient(135deg, #0d462b 0%, #156740 100%);
-      color: #fff;
-      padding: 14px 16px 16px;
+      background: var(--nav-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
       position: sticky;
       top: 0;
       z-index: 40;
-      box-shadow: 0 3px 14px rgba(0, 0, 0, 0.16);
     }
     .topbar-inner {
       max-width: 1120px;
@@ -114,273 +170,385 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
+      gap: 12px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
     .brand-icon {
-      width: 40px; height: 40px; border-radius: 12px;
-      background: rgba(255,255,255,0.14);
-      border: 1px solid rgba(255,255,255,0.22);
-      display: grid; place-items: center; font-size: 20px;
+      width: 44px; height: 44px; border-radius: 14px;
+      background: var(--primary-soft);
+      border: 1.5px solid var(--primary-border);
+      color: var(--primary);
+      display: grid; place-items: center;
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.14);
     }
-    .brand h1 { margin: 0; font-size: 1.15rem; font-weight: 800; line-height: 1.2; }
-    .brand p { margin: 0; font-size: 0.74rem; opacity: 0.85; }
-    .top-actions { display: flex; align-items: center; gap: 6px; }
-    .btn-top {
-      background: rgba(255,255,255,0.15);
-      border: 1px solid rgba(255,255,255,0.24);
-      color: #fff;
-      padding: 7px 10px;
-      border-radius: 10px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      display: inline-flex; align-items: center; gap: 5px;
-      transition: background 0.15s;
+    .brand h1 { margin: 0; font-size: 1.2rem; font-weight: 900; letter-spacing: -0.01em; line-height: 1.2; }
+    .brand p { margin: 0; font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .icon-circle {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      display: grid; place-items: center;
+      position: relative;
+      transition: transform 0.12s, border-color 0.15s, background 0.15s;
     }
-    .btn-top:hover { background: rgba(255,255,255,0.24); }
-    .btn-top.gold {
-      background: linear-gradient(135deg, #d4a63a, #b9881d);
-      border-color: rgba(255,255,255,0.25);
-      color: #142118;
+    .icon-circle:hover { background: var(--surface-elev); border-color: var(--primary-border); }
+    .icon-circle:active { transform: scale(0.94); }
+    .icon-circle.gold {
+      background: var(--gold-soft);
+      border-color: var(--gold-border);
+      color: var(--gold);
     }
+    .icon-badge {
+      position: absolute; top: -3px; left: -3px;
+      min-width: 18px; height: 18px; padding: 0 4px;
+      border-radius: 999px;
+      background: var(--gold);
+      color: #0b1417;
+      font-size: 0.66rem; font-weight: 900;
+      display: grid; place-items: center;
+      border: 2px solid var(--bg);
+    }
+    .icon-badge.empty { display: none; }
 
     /* Desktop Tabs */
     .desktop-nav {
       display: none;
       max-width: 1120px;
-      margin: 14px auto 0;
+      margin: 16px auto 0;
       padding: 0 16px;
       gap: 8px;
     }
-    @media (min-width: 820px) { .desktop-nav { display: flex; } }
+    @media (min-width: 860px) { .desktop-nav { display: flex; } }
     .dtab {
       flex: 1;
       background: var(--surface);
       border: 1px solid var(--border);
-      padding: 10px 12px;
-      border-radius: 12px;
+      padding: 11px 14px;
+      border-radius: 14px;
       font-weight: 700;
       font-size: 0.88rem;
       color: var(--muted);
-      display: flex; align-items: center; justify-content: center; gap: 7px;
-      transition: all 0.15s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: all 0.16s;
+      position: relative;
     }
+    .dtab:hover { border-color: var(--border-strong); color: var(--text); }
     .dtab.active {
-      background: var(--primary);
-      color: #fff;
-      border-color: var(--primary);
-      box-shadow: 0 4px 12px rgba(15, 81, 50, 0.25);
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: var(--primary-border);
     }
 
-    /* Mobile Bottom Nav */
+    /* Mobile Bottom Nav (Glass Pill Active Style) */
     .mobile-nav {
       position: fixed;
       bottom: 0; left: 0; right: 0;
       height: var(--nav-h);
-      background: var(--surface);
+      background: var(--nav-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
       border-top: 1px solid var(--border);
       display: flex;
+      align-items: center;
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0));
+      gap: 4px;
       z-index: 50;
-      padding-bottom: env(safe-area-inset-bottom, 0);
-      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
     }
-    @media (min-width: 820px) { .mobile-nav { display: none; } }
+    @media (min-width: 860px) { .mobile-nav { display: none; } }
     .mtab {
       flex: 1;
+      height: 54px;
+      border-radius: 14px;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 2px;
+      gap: 3px;
       color: var(--muted);
       font-size: 0.7rem;
       font-weight: 700;
       position: relative;
+      transition: background 0.15s, color 0.15s;
     }
-    .mtab .ico { font-size: 1.2rem; line-height: 1; }
-    .mtab.active { color: var(--primary); }
-    .mtab.active::before {
-      content: "";
-      position: absolute; top: 0; left: 22%; right: 22%; height: 3px;
-      background: var(--primary); border-radius: 0 0 4px 4px;
+    .mtab.active {
+      background: var(--primary-soft);
+      color: var(--primary);
     }
+    .mtab .nav-dot {
+      position: absolute; top: 5px; left: calc(50% - 18px);
+      min-width: 17px; height: 17px; padding: 0 4px;
+      border-radius: 999px;
+      background: var(--gold);
+      color: #0b1417;
+      font-size: 0.64rem; font-weight: 900;
+      display: grid; place-items: center;
+    }
+    .mtab .nav-dot.empty { display: none; }
 
-    /* Main Container */
+    /* Container */
     .container {
       max-width: 1120px;
       margin: 0 auto;
-      padding: 14px 14px 24px;
+      padding: 16px 14px 24px;
     }
 
-    /* Summary Cards */
+    /* Onboarding Welcome Strip (For New Visitors / LinkedIn Demo) */
+    .welcome-card {
+      background: linear-gradient(135deg, var(--surface) 0%, rgba(16, 185, 129, 0.08) 100%);
+      border: 1px solid var(--primary-border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+      box-shadow: var(--shadow);
+    }
+    .welcome-card h3 { margin: 0 0 3px; font-size: 1rem; font-weight: 800; }
+    .welcome-card p { margin: 0; font-size: 0.82rem; color: var(--muted); }
+
+    /* Bento 2x2 Stats Grid (Matching Screenshot) */
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
+      gap: 11px;
       margin-bottom: 14px;
     }
-    @media (min-width: 680px) { .stats-grid { grid-template-columns: repeat(4, 1fr); } }
+    @media (min-width: 720px) { .stats-grid { grid-template-columns: repeat(4, 1fr); gap: 12px; } }
     .stat-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 12px 14px;
+      padding: 14px 13px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
       box-shadow: var(--shadow);
+      transition: transform 0.14s, border-color 0.16s;
       position: relative;
       overflow: hidden;
     }
-    .stat-card .lbl { font-size: 0.76rem; color: var(--muted); font-weight: 700; }
-    .stat-card .val { font-size: 1.45rem; font-weight: 800; line-height: 1.25; margin-top: 2px; }
-    .stat-card .sub { font-size: 0.73rem; color: var(--muted); }
-    .stat-card.c-green .val { color: var(--mastered); }
-    .stat-card.c-amber .val { color: var(--shaky); }
-    .stat-card.c-red .val { color: var(--weak); }
-    .stat-card.c-purple .val { color: var(--overdue); }
+    .stat-card.clickable { cursor: pointer; }
+    .stat-card.clickable:hover { transform: translateY(-2px); border-color: var(--border-strong); }
+    .stat-card.featured-gold {
+      background: linear-gradient(145deg, var(--surface) 20%, rgba(234, 179, 8, 0.13) 100%);
+      border-color: var(--gold-border);
+    }
+    .stat-icon {
+      width: 44px; height: 44px; border-radius: 13px;
+      display: grid; place-items: center;
+      flex-shrink: 0;
+    }
+    .stat-icon.ic-emerald { background: var(--primary-soft); color: var(--primary); }
+    .stat-icon.ic-gold { background: var(--gold-soft); color: var(--gold); }
+    .stat-icon.ic-flame { background: var(--flame-bg); color: var(--flame); }
+    .stat-icon.ic-blue { background: var(--blue-bg); color: var(--blue); }
 
-    /* Overall Progress Bar */
+    .stat-body { min-width: 0; flex: 1; }
+    .stat-val { font-size: 1.55rem; font-weight: 900; line-height: 1.1; color: var(--text); }
+    .stat-lbl { font-size: 0.8rem; font-weight: 700; color: var(--text); opacity: 0.9; margin-top: 2px; line-height: 1.25; }
+    .stat-sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Compact Mastery Bar */
     .overall-bar-wrap {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px 14px;
-      margin-bottom: 14px;
+      border-radius: 16px;
+      padding: 13px 15px;
+      margin-bottom: 18px;
       box-shadow: var(--shadow);
     }
     .overall-bar-head {
       display: flex; justify-content: space-between; align-items: center;
-      font-size: 0.84rem; font-weight: 700; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;
+      font-size: 0.82rem; font-weight: 700; margin-bottom: 9px; flex-wrap: wrap; gap: 6px;
     }
     .seg-bar {
-      height: 12px;
+      height: 10px;
       border-radius: 999px;
-      background: var(--none-bg);
+      background: var(--surface-2);
       overflow: hidden;
       display: flex;
-      border: 1px solid var(--border);
     }
-    .seg-bar > div { height: 100%; transition: width 0.3s ease; }
+    .seg-bar > div { height: 100%; transition: width 0.35s ease; }
     .seg-m { background: var(--mastered); }
     .seg-s { background: var(--shaky); }
     .seg-w { background: var(--weak); }
     .legend {
-      display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; font-size: 0.75rem; color: var(--muted);
+      display: flex; flex-wrap: wrap; gap: 12px; margin-top: 9px; font-size: 0.74rem; color: var(--muted); font-weight: 600;
     }
     .legend span { display: inline-flex; align-items: center; gap: 5px; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 
-    /* Cards & Controls */
+    /* Section Hero Header (Matching "المكتبة والخزنة") */
+    .section-hero {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .section-hero h2 { margin: 0; font-size: 1.45rem; font-weight: 900; line-height: 1.2; }
+    .section-hero p { margin: 4px 0 0; font-size: 0.84rem; color: var(--muted); }
+
+    /* Cards */
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 15px;
+      padding: 16px;
       box-shadow: var(--shadow);
       margin-bottom: 14px;
     }
     .card-title {
       margin: 0 0 10px;
-      font-size: 1rem;
+      font-size: 1.02rem;
       font-weight: 800;
       display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
     }
 
-    .toolbar {
-      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center;
+    /* Search & Filter Panel (Matching Screenshot) */
+    .filter-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
     }
-    .seg-toggle {
-      display: inline-flex;
+    .search-wrap {
+      position: relative;
+      margin-bottom: 12px;
+    }
+    .search-wrap .s-ico {
+      position: absolute;
+      right: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .input, .select, .textarea {
       background: var(--surface-2);
       border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 3px;
-      flex-wrap: wrap;
+      border-radius: 12px;
+      padding: 10px 13px;
+      font-size: 0.88rem;
+      outline: none;
+      transition: border-color 0.16s, background 0.16s;
+      color: var(--text);
+    }
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--primary);
+      background: var(--surface);
+    }
+    .search-input { width: 100%; padding-right: 40px; }
+
+    /* Buttons */
+    .btn {
+      padding: 10px 16px;
+      border-radius: 13px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      transition: transform 0.1s, background 0.15s, border-color 0.15s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-ink);
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.25);
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-outline {
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+    }
+    .btn-outline:hover { border-color: var(--primary-border); }
+    .btn-soft { background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border); }
+    .btn-gold { background: var(--gold-soft); color: var(--gold); border: 1px solid var(--gold-border); }
+    .btn-danger { background: var(--weak-bg); color: var(--weak); border: 1px solid var(--weak-border); }
+    .btn-sm { padding: 7px 11px; font-size: 0.78rem; border-radius: 10px; }
+
+    /* Pills & Mode Switcher */
+    .seg-toggle {
+      display: flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 4px;
+      gap: 4px;
+      margin-bottom: 12px;
     }
     .seg-toggle button {
-      padding: 6px 12px;
-      border-radius: 8px;
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 10px;
       font-size: 0.82rem;
       font-weight: 700;
       color: var(--muted);
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: all 0.15s;
     }
     .seg-toggle button.active {
       background: var(--primary);
-      color: #fff;
+      color: var(--primary-ink);
+      font-weight: 800;
     }
-    .input, .select, .textarea {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 9px 12px;
-      font-size: 0.88rem;
-      outline: none;
-      transition: border-color 0.15s;
-    }
-    .input:focus, .select:focus, .textarea:focus { border-color: var(--primary); }
-    .search-box { flex: 1; min-width: 170px; }
 
-    .btn {
-      padding: 9px 14px;
-      border-radius: 10px;
-      font-size: 0.86rem;
-      font-weight: 700;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      transition: transform 0.08s, opacity 0.15s;
-    }
-    .btn:active { transform: scale(0.98); }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-outline { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
-    .btn-soft { background: var(--primary-soft); color: var(--primary); }
-    .btn-gold { background: var(--gold-soft); color: var(--gold); border: 1px solid rgba(198,151,44,0.35); }
-    .btn-danger { background: var(--weak-bg); color: var(--weak); border: 1px solid var(--weak-border); }
-    .btn-sm { padding: 6px 10px; font-size: 0.78rem; border-radius: 8px; }
-
-    /* Filter Pills */
-    .pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
+    .pills { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .pills::-webkit-scrollbar { display: none; }
     .pill {
       white-space: nowrap;
-      padding: 6px 12px;
+      padding: 7px 14px;
       border-radius: 999px;
       font-size: 0.78rem;
       font-weight: 700;
-      background: var(--surface);
+      background: var(--surface-2);
       border: 1px solid var(--border);
       color: var(--muted);
+      transition: all 0.15s;
     }
-    .pill.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+    .pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-ink);
+      font-weight: 800;
+    }
 
     /* Surah / Juz Grid */
     .items-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
       gap: 10px;
     }
-    @media (max-width: 460px) {
-      .items-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    }
+    @media (max-width: 480px) { .items-grid { grid-template-columns: repeat(2, 1fr); gap: 9px; } }
     .surah-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 11px 12px;
+      border-radius: 16px;
+      padding: 13px;
       cursor: pointer;
-      transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s;
-      display: flex; flex-direction: column; gap: 6px;
-      position: relative;
+      transition: transform 0.14s, border-color 0.16s, background 0.16s;
+      display: flex; flex-direction: column; gap: 7px;
     }
-    .surah-card:hover { border-color: var(--primary); box-shadow: var(--shadow); transform: translateY(-1px); }
+    .surah-card:hover { border-color: var(--primary-border); background: var(--surface-2); transform: translateY(-2px); }
     .surah-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
     .surah-num {
       font-size: 0.72rem; font-weight: 800;
       background: var(--surface-2); color: var(--muted);
-      padding: 2px 7px; border-radius: 7px;
+      border: 1px solid var(--border);
+      padding: 2px 8px; border-radius: 8px;
     }
     .surah-name { font-size: 0.96rem; font-weight: 800; line-height: 1.25; }
-    .surah-meta { font-size: 0.73rem; color: var(--muted); display: flex; justify-content: space-between; }
-    .surah-pct { font-size: 0.8rem; font-weight: 800; }
-    .mini-bar { height: 7px; border-radius: 99px; background: var(--none-bg); overflow: hidden; display: flex; }
+    .surah-meta { font-size: 0.73rem; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+    .surah-pct { font-size: 0.82rem; font-weight: 900; }
+    .mini-bar { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; display: flex; }
     .mini-bar > div { height: 100%; }
-    .badge-row { display: flex; gap: 4px; flex-wrap: wrap; min-height: 18px; }
+    .badge-row { display: flex; gap: 4px; flex-wrap: wrap; min-height: 20px; }
     .tag {
-      font-size: 0.67rem; font-weight: 700; padding: 1px 6px; border-radius: 6px;
-      display: inline-flex; align-items: center; gap: 3px;
+      font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 7px;
+      display: inline-flex; align-items: center; gap: 4px;
     }
     .tag-w { background: var(--weak-bg); color: var(--weak); }
     .tag-s { background: var(--shaky-bg); color: var(--shaky); }
@@ -391,233 +559,211 @@
     /* Modal / Drawer */
     .modal-backdrop {
       position: fixed; inset: 0;
-      background: rgba(8, 18, 12, 0.6);
+      background: rgba(3, 10, 14, 0.72);
       z-index: 100;
       display: none;
       align-items: flex-end;
       justify-content: center;
-      backdrop-filter: blur(2px);
+      backdrop-filter: blur(5px);
     }
     @media (min-width: 720px) { .modal-backdrop { align-items: center; padding: 18px; } }
     .modal-backdrop.open { display: flex; }
     .modal {
       background: var(--surface);
+      border: 1px solid var(--border-strong);
       width: 100%;
       max-width: 780px;
-      max-height: 94vh;
-      border-radius: 20px 20px 0 0;
+      max-height: 93vh;
+      border-radius: 24px 24px 0 0;
       display: flex; flex-direction: column;
       overflow: hidden;
-      box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.28);
+      box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.45);
     }
-    @media (min-width: 720px) { .modal { border-radius: 18px; max-height: 90vh; } }
+    @media (min-width: 720px) { .modal { border-radius: 22px; max-height: 90vh; } }
     .modal-head {
-      padding: 13px 16px;
+      padding: 15px 18px;
       border-bottom: 1px solid var(--border);
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      background: var(--surface);
     }
-    .modal-head h2 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+    .modal-head h2 { margin: 0; font-size: 1.08rem; font-weight: 800; }
     .close-btn {
-      width: 34px; height: 34px; border-radius: 10px;
-      background: var(--surface-2); font-size: 1.15rem; font-weight: 800;
-      display: grid; place-items: center; flex-shrink: 0;
+      width: 36px; height: 36px; border-radius: 12px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); display: grid; place-items: center; flex-shrink: 0;
     }
-    .modal-body {
-      padding: 14px 16px 22px;
-      overflow-y: auto;
-      flex: 1;
-    }
+    .modal-body { padding: 16px 18px 24px; overflow-y: auto; flex: 1; }
 
     /* Brush & Pages Grid */
     .brush-bar {
       background: var(--surface-2);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px;
-      margin-bottom: 12px;
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 14px;
     }
-    .brush-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .brush-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
     .brush-btn {
       flex: 1; min-width: 74px;
-      padding: 7px 8px;
-      border-radius: 9px;
+      padding: 8px 10px;
+      border-radius: 10px;
       font-size: 0.78rem; font-weight: 800;
-      border: 2px solid transparent;
+      border: 1.5px solid transparent;
       display: flex; align-items: center; justify-content: center; gap: 5px;
     }
     .brush-btn.st-mastered { background: var(--mastered-bg); color: var(--mastered); }
     .brush-btn.st-shaky { background: var(--shaky-bg); color: var(--shaky); }
     .brush-btn.st-weak { background: var(--weak-bg); color: var(--weak); }
-    .brush-btn.st-none { background: var(--none-bg); color: var(--none); }
-    .brush-btn.selected { border-color: var(--text); box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+    .brush-btn.st-none { background: var(--none-bg); color: var(--muted); }
+    .brush-btn.selected { border-color: var(--text); box-shadow: 0 2px 10px rgba(0,0,0,0.2); }
 
     .pages-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
-      gap: 7px;
+      grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+      gap: 8px;
       margin-bottom: 14px;
     }
     .page-tile {
-      border-radius: 11px;
-      padding: 8px 4px;
+      border-radius: 12px;
+      padding: 9px 4px;
       text-align: center;
-      border: 2px solid var(--none-border);
+      border: 1.5px solid var(--none-border);
       background: var(--none-bg);
       cursor: pointer;
       position: relative;
       user-select: none;
-      transition: transform 0.08s;
+      transition: transform 0.08s, border-color 0.14s;
     }
-    .page-tile:active { transform: scale(0.95); }
+    .page-tile:active { transform: scale(0.94); }
     .page-tile.st-mastered { background: var(--mastered-bg); border-color: var(--mastered-border); color: var(--mastered); }
     .page-tile.st-shaky { background: var(--shaky-bg); border-color: var(--shaky-border); color: var(--shaky); }
     .page-tile.st-weak { background: var(--weak-bg); border-color: var(--weak-border); color: var(--weak); }
-    .page-tile.selected-detail { outline: 3px solid var(--primary); outline-offset: 1px; }
-    .page-num { font-size: 0.95rem; font-weight: 800; line-height: 1.1; }
-    .page-icons { font-size: 0.64rem; min-height: 13px; margin-top: 2px; display: flex; justify-content: center; gap: 2px; }
+    .page-tile.selected-detail { outline: 2.5px solid var(--primary); outline-offset: 2px; }
+    .page-num { font-size: 0.96rem; font-weight: 800; line-height: 1.1; }
+    .page-icons { font-size: 0.65rem; min-height: 13px; margin-top: 3px; display: flex; justify-content: center; gap: 3px; }
     .overdue-dot {
-      position: absolute; top: 3px; left: 3px;
+      position: absolute; top: 4px; left: 4px;
       width: 7px; height: 7px; border-radius: 50%;
       background: var(--overdue);
     }
 
-    /* Page Detail Panel */
     .detail-box {
       background: var(--surface-2);
       border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 13px;
+      border-radius: 15px;
+      padding: 14px;
       margin-top: 10px;
     }
 
     /* Quran Page Reader */
     .reader-toolbar {
-      display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between;
-      margin-bottom: 10px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
     }
     .mushaf-sheet {
       background: var(--mushaf-paper);
-      border: 2px solid var(--mushaf-border);
-      border-radius: 16px;
-      padding: 16px 14px;
-      font-family: 'Amiri', 'Traditional Arabic', 'Scheherazade New', serif;
-      font-size: 1.48rem;
-      line-height: 2.35;
+      border: 1.5px solid var(--mushaf-border);
+      border-radius: 18px;
+      padding: 18px 15px;
+      font-family: 'Amiri', 'Traditional Arabic', serif;
+      font-size: 1.52rem;
+      line-height: 2.4;
       text-align: justify;
       direction: rtl;
       min-height: 220px;
     }
-    @media (min-width: 640px) {
-      .mushaf-sheet { padding: 22px 24px; font-size: 1.62rem; line-height: 2.45; }
-    }
+    @media (min-width: 640px) { .mushaf-sheet { padding: 24px 26px; font-size: 1.66rem; line-height: 2.5; } }
     .surah-banner {
       font-family: 'Cairo', sans-serif;
-      background: linear-gradient(135deg, rgba(15,81,50,0.12), rgba(198,151,44,0.16));
+      background: linear-gradient(135deg, var(--primary-soft), var(--gold-soft));
       border: 1px solid var(--mushaf-border);
       border-radius: 12px;
       text-align: center;
-      padding: 6px 12px;
+      padding: 7px 14px;
       margin: 12px 0 8px;
-      font-size: 0.98rem;
-      font-weight: 800;
-      color: var(--primary);
+      font-size: 0.98rem; font-weight: 800; color: var(--primary);
     }
-    .basmala-line {
-      text-align: center;
-      font-size: 1.32rem;
-      color: var(--muted);
-      margin-bottom: 8px;
-      line-height: 1.8;
-    }
+    .basmala-line { text-align: center; font-size: 1.32rem; color: var(--muted); margin-bottom: 8px; line-height: 1.8; }
     .ayah-span {
-      cursor: pointer;
-      border-radius: 8px;
-      padding: 2px 4px;
-      transition: background 0.15s, filter 0.2s;
-      display: inline;
+      cursor: pointer; border-radius: 8px; padding: 2px 4px;
+      transition: background 0.15s; display: inline;
     }
-    .ayah-span:hover { background: rgba(15, 81, 50, 0.08); }
+    .ayah-span:hover { background: var(--primary-soft); }
     .ayah-span.bm-forget { background: var(--weak-bg); border-bottom: 2px solid var(--weak); }
     .ayah-span.bm-mutashabih { background: var(--shaky-bg); border-bottom: 2px solid var(--shaky); }
     .ayah-span.bm-tajweed { background: var(--overdue-bg); border-bottom: 2px solid var(--overdue); }
     .ayah-span.bm-start { background: var(--blue-bg); border-bottom: 2px solid var(--blue); }
     .ayah-span.bm-general { background: var(--gold-soft); border-bottom: 2px solid var(--gold); }
     .ayah-span.active-ayah { outline: 2px solid var(--primary); }
-    .ayah-span.masked-ayah {
-      color: transparent;
-      text-shadow: 0 0 11px var(--muted);
-      user-select: none;
-    }
+    .ayah-span.masked-ayah { color: transparent; text-shadow: 0 0 12px var(--muted); user-select: none; }
     .ayah-span.masked-ayah .ayah-end { color: var(--primary); text-shadow: none; }
     .ayah-end {
-      display: inline-block;
-      font-family: 'Cairo', sans-serif;
-      font-size: 0.72rem;
-      font-weight: 800;
-      color: var(--gold);
-      margin: 0 3px 0 5px;
-      vertical-align: middle;
+      display: inline-block; font-family: 'Cairo', sans-serif;
+      font-size: 0.72rem; font-weight: 800; color: var(--gold);
+      margin: 0 3px 0 5px; vertical-align: middle;
     }
     .ayah-editor-card {
       background: var(--surface-2);
-      border: 1.5px solid var(--primary);
-      border-radius: 14px;
-      padding: 13px;
-      margin-top: 12px;
+      border: 1.5px solid var(--primary-border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-top: 14px;
     }
     .reason-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
     .reason-chip {
-      padding: 6px 10px;
-      border-radius: 999px;
-      font-size: 0.76rem;
-      font-weight: 700;
-      background: var(--surface);
-      border: 1.5px solid var(--border);
-      color: var(--text);
+      padding: 6px 11px; border-radius: 999px; font-size: 0.76rem; font-weight: 700;
+      background: var(--surface); border: 1.5px solid var(--border); color: var(--text);
     }
     .reason-chip.selected { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
-
     .ayah-quote {
-      font-family: 'Amiri', serif;
-      font-size: 1.25rem;
-      line-height: 1.95;
-      background: var(--mushaf-paper);
-      border: 1px solid var(--mushaf-border);
-      border-radius: 10px;
-      padding: 8px 12px;
-      margin: 4px 0;
+      font-family: 'Amiri', serif; font-size: 1.25rem; line-height: 1.95;
+      background: var(--mushaf-paper); border: 1px solid var(--mushaf-border);
+      border-radius: 12px; padding: 10px 13px; margin: 6px 0;
     }
 
-    /* Review Queue & Mutashabihat Items */
+    /* List Items */
     .list-item {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      margin-bottom: 9px;
-      display: flex; flex-direction: column; gap: 8px;
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 10px;
+      display: flex; flex-direction: column; gap: 9px;
+      box-shadow: var(--shadow);
     }
     .list-item-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .actions-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .actions-row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
 
     /* Quiz Card */
     .quiz-card {
       background: linear-gradient(160deg, var(--surface) 0%, var(--surface-2) 100%);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 22px 16px;
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      padding: 24px 16px;
       text-align: center;
       margin: 12px 0;
     }
-    .quiz-page-big { font-size: 2.7rem; font-weight: 800; color: var(--primary); line-height: 1.1; }
-    .quiz-surah { font-size: 1.1rem; font-weight: 800; margin: 6px 0; }
+    .quiz-page-big { font-size: 3rem; font-weight: 900; color: var(--primary); line-height: 1.05; }
+    .quiz-surah { font-size: 1.15rem; font-weight: 800; margin: 8px 0 4px; }
     .quiz-grade-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
 
+    /* Preset Grid in Quick Fill */
+    .preset-grid { display: grid; grid-template-columns: 1fr; gap: 9px; margin-bottom: 14px; }
+    @media (min-width: 520px) { .preset-grid { grid-template-columns: 1fr 1fr; } }
+    .preset-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 13px;
+      text-align: right;
+      display: flex; flex-direction: column; gap: 3px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .preset-card:hover { border-color: var(--primary-border); background: var(--surface-elev); }
+    .preset-card strong { font-size: 0.88rem; color: var(--text); }
+    .preset-card span { font-size: 0.74rem; color: var(--muted); }
+
     /* Preview Table */
-    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 11px; margin: 10px 0; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; margin: 10px 0; }
     table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
     th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: right; }
     th { background: var(--surface-2); font-weight: 800; }
@@ -628,90 +774,125 @@
       bottom: calc(var(--nav-h) + 14px);
       left: 50%;
       transform: translateX(-50%) translateY(20px);
-      background: #13291d;
-      color: #fff;
-      padding: 10px 16px;
+      background: #102a25;
+      border: 1px solid var(--primary-border);
+      color: #f0fdf4;
+      padding: 10px 18px;
       border-radius: 999px;
-      font-size: 0.84rem;
-      font-weight: 700;
-      opacity: 0;
-      pointer-events: none;
+      font-size: 0.83rem; font-weight: 700;
+      opacity: 0; pointer-events: none;
       transition: all 0.25s;
-      z-index: 250;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.3);
-      white-space: nowrap;
-      max-width: 92vw;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      z-index: 260;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+      white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
     }
-    @media (min-width: 820px) { .toast { bottom: 24px; } }
+    @media (min-width: 860px) { .toast { bottom: 26px; } }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     .view-section { display: none; }
     .view-section.active { display: block; }
-
-    .subtabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+    .subtabs { display: flex; gap: 7px; margin-bottom: 14px; flex-wrap: wrap; }
     .subtab {
-      flex: 1; min-width: 110px;
-      padding: 8px 10px; border-radius: 10px;
+      flex: 1; min-width: 105px; padding: 9px 12px; border-radius: 12px;
       font-size: 0.82rem; font-weight: 700;
-      background: var(--surface-2); color: var(--muted);
-      border: 1px solid var(--border);
+      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
       text-align: center;
     }
-    .subtab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-
-    .empty-state {
-      text-align: center; padding: 28px 14px; color: var(--muted); font-size: 0.9rem;
-    }
+    .subtab.active { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); font-weight: 800; }
+    .empty-state { text-align: center; padding: 28px 14px; color: var(--muted); font-size: 0.88rem; }
     .grid-2 { display: grid; grid-template-columns: 1fr; gap: 10px; }
     @media (min-width: 640px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
     .help-text { font-size: 0.78rem; color: var(--muted); margin: 4px 0 0; }
     .dropzone {
-      border: 2px dashed var(--border);
-      border-radius: 13px;
-      padding: 16px;
+      border: 1.5px dashed var(--border-strong);
+      border-radius: 14px;
+      padding: 18px;
       text-align: center;
       background: var(--surface-2);
       cursor: pointer;
+      transition: border-color 0.15s;
     }
     .dropzone:hover { border-color: var(--primary); }
   </style>
 </head>
 <body>
 
-  <!-- Top Header -->
+  <!-- Demo Mode Active Strip -->
+  <div class="demo-banner" id="demoBanner">
+    <div class="demo-banner-inner">
+      <span>وضع المعاينة التجريبية مفعّل — التعديلات هنا مؤقتة ولا تؤثر على بياناتك المحفوظة.</span>
+      <button class="btn btn-gold btn-sm" onclick="exitDemoMode()">إنهاء المعاينة والعودة لبياناتي</button>
+    </div>
+  </div>
+
+  <!-- Seamless Modern Header -->
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-icon">📖</div>
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        </div>
         <div>
           <h1>مِقياس الحِفظ</h1>
-          <p>المصحف · التثبيت · علامات الآيات</p>
+          <p>متابعة وتثبيت حفظ القرآن الكريم</p>
         </div>
       </div>
+
       <div class="top-actions">
-        <button class="btn-top" onclick="openBookmarksView()" title="الآيات المعلّمة">🔖 <span id="topBmCount">0</span></button>
-        <button class="btn-top gold" onclick="openQuickFill()">⚡ تعبئة</button>
-        <button class="btn-top" onclick="toggleTheme()" id="themeBtn" title="تبديل المظهر">🌙</button>
+        <button class="icon-circle gold" onclick="openBookmarksView()" title="الآيات المعلّمة">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+          <span class="icon-badge empty" id="topBmCount">0</span>
+        </button>
+        <button class="icon-circle" onclick="openQuickFill()" title="التعبئة السريعة والمعاينة التجريبية">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </button>
+        <button class="icon-circle" onclick="toggleTheme()" id="themeBtn" title="تبديل المظهر"></button>
       </div>
     </div>
   </header>
 
   <!-- Desktop Navigation -->
   <nav class="desktop-nav" id="desktopNav">
-    <button class="dtab active" data-tab="mushaf" onclick="switchTab('mushaf')">📖 المصحف</button>
-    <button class="dtab" data-tab="review" onclick="switchTab('review')">🗓️ ورد المراجعة</button>
-    <button class="dtab" data-tab="quiz" onclick="switchTab('quiz')">🎯 المُمتحِن الذكي</button>
-    <button class="dtab" data-tab="mutashabihat" onclick="switchTab('mutashabihat')">🔗 المتشابهات</button>
-    <button class="dtab" data-tab="backup" onclick="switchTab('backup')">💾 النسخ والتقرير</button>
+    <button class="dtab active" data-tab="mushaf" onclick="switchTab('mushaf')">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      <span>المصحف</span>
+    </button>
+    <button class="dtab" data-tab="review" onclick="switchTab('review')">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span>ورد اليوم</span>
+    </button>
+    <button class="dtab" data-tab="quiz" onclick="switchTab('quiz')">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+      <span>المُمتحِن الذكي</span>
+    </button>
+    <button class="dtab" data-tab="mutashabihat" onclick="switchTab('mutashabihat')">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      <span>المتشابهات</span>
+    </button>
+    <button class="dtab" data-tab="backup" onclick="switchTab('backup')">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <span>النسخ والتقرير</span>
+    </button>
   </nav>
 
   <!-- Main Content -->
   <main class="container">
-    <!-- Top Stats -->
+    <!-- Visitor Onboarding Strip (shown only when empty and not in demo mode) -->
+    <section class="welcome-card" id="welcomeCard" style="display:none;">
+      <div>
+        <h3>أهلاً بك في مِقياس الحِفظ</h3>
+        <p>جرّب التطبيق فوراً ببيانات تجريبية جاهزة، أو حدّد مقدار حفظك الحالي بضغطة زر.</p>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary btn-sm" onclick="enterDemoMode()">معاينة ببيانات تجريبية</button>
+        <button class="btn btn-outline btn-sm" onclick="openQuickFill()">إعداد حفظي الآن</button>
+      </div>
+    </section>
+
+    <!-- Bento 2x2 Stats Grid -->
     <section class="stats-grid" id="statsGrid"></section>
 
+    <!-- Mastery Progress Bar -->
     <section class="overall-bar-wrap">
       <div class="overall-bar-head">
         <span>خريطة إتقان المصحف (604 صفحات)</span>
@@ -726,38 +907,55 @@
         <span><i class="dot" style="background:var(--mastered)"></i>متقن</span>
         <span><i class="dot" style="background:var(--shaky)"></i>مهزوز</span>
         <span><i class="dot" style="background:var(--weak)"></i>ضعيف</span>
-        <span><i class="dot" style="background:var(--overdue)"></i>متأخر عن المراجعة</span>
+        <span><i class="dot" style="background:var(--overdue)"></i>متأخر زمنياً</span>
         <span><i class="dot" style="background:var(--none)"></i>غير محفوظ</span>
       </div>
     </section>
 
     <!-- TAB 1: MUSHAF -->
     <section class="view-section active" id="tab-mushaf">
-      <div class="toolbar">
+      <div class="section-hero">
+        <div>
+          <h2>خريطة المصحف</h2>
+          <p>قيّم صفحاتك بدقة، افتح نص الصفحة، وعلّم الآيات التي تتردد فيها لتثبيتها.</p>
+        </div>
+        <button class="btn btn-primary" onclick="openQuickFill()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>تعبئة سريعة</span>
+        </button>
+      </div>
+
+      <div class="filter-panel">
         <div class="seg-toggle">
           <button id="modeSurahs" class="active" onclick="setMushafMode('surahs')">السور (114)</button>
           <button id="modeJuzs" onclick="setMushafMode('juzs')">الأجزاء (30)</button>
-          <button id="modeBookmarks" onclick="setMushafMode('bookmarks')">🔖 الآيات المعلّمة</button>
+          <button id="modeBookmarks" onclick="setMushafMode('bookmarks')">الآيات المعلّمة</button>
         </div>
-        <input type="search" id="searchInput" class="input search-box" placeholder="ابحث باسم السورة، رقم الصفحة، أو آية..." oninput="renderMushaf()" />
-      </div>
 
-      <div class="pills" id="filterPills">
-        <button class="pill active" data-f="all" onclick="setFilter('all')">الكل</button>
-        <button class="pill" data-f="needsWork" onclick="setFilter('needsWork')">تحتاج تثبيت (ضعيف/مهزوز)</button>
-        <button class="pill" data-f="bookmarks" onclick="setFilter('bookmarks')">فيها آيات معلّمة 🔖</button>
-        <button class="pill" data-f="overdue" onclick="setFilter('overdue')">تحتاج تنشيط زمني ⏰</button>
-        <button class="pill" data-f="mastered" onclick="setFilter('mastered')">متقنة 100% ✅</button>
-        <button class="pill" data-f="unmemorized" onclick="setFilter('unmemorized')">غير مكتملة الحفظ</button>
-      </div>
+        <div class="search-wrap">
+          <span class="s-ico">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </span>
+          <input type="search" id="searchInput" class="input search-input" placeholder="ابحث باسم السورة، رقم الصفحة، أو نص آية..." oninput="renderMushaf()" />
+        </div>
 
-      <div class="pills" id="bmFilterPills" style="display:none;">
-        <button class="pill active" data-bf="all" onclick="setBmFilter('all')">كل العلامات</button>
-        <button class="pill" data-bf="forget" onclick="setBmFilter('forget')">🔴 نسيان / تردد</button>
-        <button class="pill" data-bf="mutashabih" onclick="setBmFilter('mutashabih')">🟠 متشابه</button>
-        <button class="pill" data-bf="tajweed" onclick="setBmFilter('tajweed')">🟣 تشكيل / لحن</button>
-        <button class="pill" data-bf="start" onclick="setBmFilter('start')">🔵 بداية آية / ربط</button>
-        <button class="pill" data-bf="general" onclick="setBmFilter('general')">🔖 علامة عامة</button>
+        <div class="pills" id="filterPills">
+          <button class="pill active" data-f="all" onclick="setFilter('all')">الكل</button>
+          <button class="pill" data-f="needsWork" onclick="setFilter('needsWork')">تحتاج تثبيت</button>
+          <button class="pill" data-f="bookmarks" onclick="setFilter('bookmarks')">فيها آيات معلّمة</button>
+          <button class="pill" data-f="overdue" onclick="setFilter('overdue')">تنشيط زمني</button>
+          <button class="pill" data-f="mastered" onclick="setFilter('mastered')">متقنة 100%</button>
+          <button class="pill" data-f="unmemorized" onclick="setFilter('unmemorized')">غير مكتملة</button>
+        </div>
+
+        <div class="pills" id="bmFilterPills" style="display:none;">
+          <button class="pill active" data-bf="all" onclick="setBmFilter('all')">كل العلامات</button>
+          <button class="pill" data-bf="forget" onclick="setBmFilter('forget')">نسيان / تردد</button>
+          <button class="pill" data-bf="mutashabih" onclick="setBmFilter('mutashabih')">متشابه</button>
+          <button class="pill" data-bf="tajweed" onclick="setBmFilter('tajweed')">تشكيل / لحن</button>
+          <button class="pill" data-bf="start" onclick="setBmFilter('start')">بداية آية</button>
+          <button class="pill" data-bf="general" onclick="setBmFilter('general')">عامة</button>
+        </div>
       </div>
 
       <div class="items-grid" id="mushafGrid"></div>
@@ -766,25 +964,29 @@
 
     <!-- TAB 2: SMART REVIEW -->
     <section class="view-section" id="tab-review">
+      <div class="section-hero">
+        <div>
+          <h2>ورد المراجعة الذكي</h2>
+          <p>يرتّب أولوياتك تلقائياً حسب الضعف، الآيات المعلّمة، والتكرار المتباعد.</p>
+        </div>
+        <span class="tag tag-m" style="font-size:0.8rem;padding:6px 12px;" id="reviewDoneBadge">أنجزت اليوم: 0 صفحة</span>
+      </div>
+
       <div class="card">
-        <div class="card-title">
-          <span>🗓️ ورد المراجعة الذكي (التكرار المتباعد)</span>
-          <span class="tag tag-m" id="reviewDoneBadge">أنجزت اليوم: 0 صفحة</span>
-        </div>
-        <div class="grid-2" style="margin-bottom:10px;">
+        <div class="grid-2" style="margin-bottom:12px;">
           <div>
-            <label style="font-size:0.8rem;font-weight:700;">هدف المراجعة اليومي (صفحات):</label>
-            <input type="number" id="dailyTargetInput" class="input" style="width:100%;margin-top:4px;" min="1" max="100" onchange="updateSettings()" />
+            <label style="font-size:0.8rem;font-weight:700;color:var(--muted);">هدف المراجعة اليومي (صفحات)</label>
+            <input type="number" id="dailyTargetInput" class="input" style="width:100%;margin-top:5px;" min="1" max="100" onchange="updateSettings()" />
           </div>
           <div>
-            <label style="font-size:0.8rem;font-weight:700;">تنبيه النسيان بعد (أيام بدون مراجعة):</label>
-            <input type="number" id="staleDaysInput" class="input" style="width:100%;margin-top:4px;" min="3" max="120" onchange="updateSettings()" />
+            <label style="font-size:0.8rem;font-weight:700;color:var(--muted);">تنبيه التنشيط بعد (أيام بدون مراجعة)</label>
+            <input type="number" id="staleDaysInput" class="input" style="width:100%;margin-top:5px;" min="3" max="120" onchange="updateSettings()" />
           </div>
         </div>
-        <div class="seg-bar" style="height:10px;margin-bottom:6px;">
+        <div class="seg-bar" style="height:10px;margin-bottom:8px;">
           <div class="seg-m" id="dailyProgressBar" style="width:0%"></div>
         </div>
-        <p class="help-text">الأولوية التلقائية: <b>1. الضعيف 🔴</b> ← <b>2. المهزوز 🟡</b> ← <b>3. المتقن المتأخر زمنياً ⏰</b></p>
+        <p class="help-text">الأولوية: <b>1. الضعيف</b> ← <b>2. المهزوز</b> ← <b>3. صفحات الآيات المعلّمة</b> ← <b>4. المتأخر زمنياً</b></p>
       </div>
 
       <div id="reviewQueueList"></div>
@@ -792,29 +994,34 @@
 
     <!-- TAB 3: SMART EXAMINER -->
     <section class="view-section" id="tab-quiz">
+      <div class="section-hero">
+        <div>
+          <h2>المُمتحِن الذكي</h2>
+          <p>اختبار عشوائي موزون يركّز على الأضعف والأقدم مراجعة لتكسير وهم الإتقان.</p>
+        </div>
+      </div>
+
       <div class="card" id="quizSetupCard">
-        <div class="card-title">🎯 المُمتحِن الذكي الموزون</div>
-        <p class="help-text" style="margin-bottom:12px;">يختار لك صفحات عشوائية مع تركيز أكبر على الصفحات الضعيفة، المهزوزة، والأقدم مراجعة، مع إمكانية فتح نص الصفحة للتحقق وتحديد الآيات التي أخطأت فيها.</p>
-        <div class="grid-2" style="margin-bottom:12px;">
+        <div class="grid-2" style="margin-bottom:14px;">
           <div>
-            <label style="font-size:0.8rem;font-weight:700;">عدد الصفحات في الاختبار:</label>
-            <select id="quizCount" class="select" style="width:100%;margin-top:4px;">
+            <label style="font-size:0.8rem;font-weight:700;color:var(--muted);">عدد الصفحات في الاختبار</label>
+            <select id="quizCount" class="select" style="width:100%;margin-top:5px;">
               <option value="5">5 صفحات (سريع)</option>
               <option value="10">10 صفحات (متوسط)</option>
               <option value="15">15 صفحة (مكثف)</option>
             </select>
           </div>
           <div>
-            <label style="font-size:0.8rem;font-weight:700;">نطاق الاختبار:</label>
-            <select id="quizScope" class="select" style="width:100%;margin-top:4px;">
+            <label style="font-size:0.8rem;font-weight:700;color:var(--muted);">نطاق الاختبار</label>
+            <select id="quizScope" class="select" style="width:100%;margin-top:5px;">
               <option value="weighted">ذكي موزون (يركز على الأضعف والمتأخر)</option>
               <option value="weakShaky">الضعيف والمهزوز فقط</option>
-              <option value="bookmarked">الصفحات التي فيها آيات معلّمة 🔖</option>
+              <option value="bookmarked">الصفحات التي فيها آيات معلّمة</option>
               <option value="allMemorized">كل المحفوظ بشكل متساوٍ</option>
             </select>
           </div>
         </div>
-        <button class="btn btn-primary" style="width:100%;" onclick="startQuiz()">🚀 ابدأ الاختبار الآن</button>
+        <button class="btn btn-primary" style="width:100%;" onclick="startQuiz()">ابدأ الاختبار الآن</button>
       </div>
 
       <div id="quizStage" style="display:none;"></div>
@@ -822,35 +1029,42 @@
 
     <!-- TAB 4: MUTASHABIHAT -->
     <section class="view-section" id="tab-mutashabihat">
+      <div class="section-hero">
+        <div>
+          <h2>دليل المتشابهات</h2>
+          <p>اربط الصفحات المتشابهة ببعضها، استعن بالمكتبة الجاهزة، أو استورد من ملفاتك.</p>
+        </div>
+      </div>
+
       <div class="subtabs">
-        <button class="subtab active" id="mSubMy" onclick="setMutSub('my')">🔗 دليلي الشخصي</button>
-        <button class="subtab" id="mSubLib" onclick="setMutSub('lib')">📚 مكتبة الجاهز (30)</button>
-        <button class="subtab" id="mSubImp" onclick="setMutSub('imp')">✨ استيراد ذكي</button>
+        <button class="subtab active" id="mSubMy" onclick="setMutSub('my')">دليلي الشخصي</button>
+        <button class="subtab" id="mSubLib" onclick="setMutSub('lib')">مكتبة الجاهز (30)</button>
+        <button class="subtab" id="mSubImp" onclick="setMutSub('imp')">استيراد ذكي</button>
       </div>
 
       <!-- My Mutashabihat -->
       <div id="mut-my">
         <div class="card">
-          <div class="card-title">➕ ربط صفحتين متشابهتين</div>
+          <div class="card-title">ربط صفحتين متشابهتين</div>
           <div class="grid-2" style="margin-bottom:8px;">
             <div>
-              <label style="font-size:0.78rem;font-weight:700;">الصفحة الأولى (1–604):</label>
-              <input type="number" id="mutP1" class="input" style="width:100%;margin-top:3px;" min="1" max="604" placeholder="مثلاً 156" />
+              <label style="font-size:0.78rem;font-weight:700;color:var(--muted);">الصفحة الأولى (1–604)</label>
+              <input type="number" id="mutP1" class="input" style="width:100%;margin-top:4px;" min="1" max="604" placeholder="مثلاً 156" />
             </div>
             <div>
-              <label style="font-size:0.78rem;font-weight:700;">الصفحة الثانية (1–604):</label>
-              <input type="number" id="mutP2" class="input" style="width:100%;margin-top:3px;" min="1" max="604" placeholder="مثلاً 369" />
+              <label style="font-size:0.78rem;font-weight:700;color:var(--muted);">الصفحة الثانية (1–604)</label>
+              <input type="number" id="mutP2" class="input" style="width:100%;margin-top:4px;" min="1" max="604" placeholder="مثلاً 369" />
             </div>
           </div>
-          <input type="text" id="mutNote" class="input" style="width:100%;margin-bottom:8px;" placeholder="وصف المتشابه أو الضابط (مثلاً: الأعراف: فاستغفروا... / آل عمران...)" />
-          <button class="btn btn-primary" onclick="addManualMutashabih()">💾 حفظ الربط التبادلي</button>
+          <input type="text" id="mutNote" class="input" style="width:100%;margin-bottom:10px;" placeholder="وصف المتشابه أو الضابط (مثلاً: الأعراف مع الشعراء...)" />
+          <button class="btn btn-primary" onclick="addManualMutashabih()">حفظ الربط التبادلي</button>
         </div>
 
-        <div class="toolbar">
-          <select id="mutSurahFilter" class="select" style="flex:1;" onchange="renderMyMutashabihat()">
-            <option value="all">فلترة حسب السورة: الكل</option>
+        <div class="filter-panel" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <select id="mutSurahFilter" class="select" style="flex:1;min-width:150px;" onchange="renderMyMutashabihat()">
+            <option value="all">كل السور</option>
           </select>
-          <input type="search" id="mutSearch" class="input" style="flex:1;" placeholder="ابحث في الضابط أو النص..." oninput="renderMyMutashabihat()" />
+          <input type="search" id="mutSearch" class="input" style="flex:1;min-width:150px;" placeholder="ابحث في الضابط أو النص..." oninput="renderMyMutashabihat()" />
         </div>
 
         <div id="myMutList"></div>
@@ -859,7 +1073,7 @@
       <!-- Library -->
       <div id="mut-lib" style="display:none;">
         <div class="card">
-          <div class="card-title">📚 مكتبة أشهر 30 متشابهاً قرآنياً</div>
+          <div class="card-title">مكتبة أشهر 30 متشابهاً قرآنياً</div>
           <p class="help-text">أضف المتشابهات التي تشكل عليك بضغطة زر، أو أضف تصنيفاً كاملاً لدليلك الشخصي.</p>
         </div>
         <div id="mutLibList"></div>
@@ -868,16 +1082,16 @@
       <!-- Smart Import -->
       <div id="mut-imp" style="display:none;">
         <div class="card">
-          <div class="card-title">✨ الاستيراد الذكي (PDF / صورة / نص)</div>
-          <p class="help-text" style="margin-bottom:10px;">
-            للنصوص العادية يمكنك الاستخراج <b>أوفلاين مجاناً</b> مباشرة. ولقراءة ملفات <b>PDF أو الصور</b> بدقة عالية، أدخل مفتاح <b>Gemini API المجاني</b> (يُحفظ محلياً على جهازك فقط).
+          <div class="card-title">الاستيراد الذكي (PDF / صورة / نص)</div>
+          <p class="help-text" style="margin-bottom:12px;">
+            للنصوص العادية يعمل الاستخراج <b>أوفلاين مجاناً</b> مباشرة. ولقراءة ملفات <b>PDF أو الصور</b>، أدخل مفتاح <b>Gemini API المجاني</b> (يُحفظ محلياً على جهازك فقط).
           </p>
 
-          <details style="background:var(--surface-2);padding:10px 12px;border-radius:10px;margin-bottom:12px;border:1px solid var(--border);">
-            <summary style="font-size:0.84rem;font-weight:800;cursor:pointer;">🔑 إعداد مفتاح Gemini API (للـ PDF والصور)</summary>
-            <div style="margin-top:8px;">
-              <input type="password" id="geminiKeyInput" class="input" style="width:100%;margin-bottom:6px;" placeholder="الصق مفتاح Gemini API هنا (AIza...)" />
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <details style="background:var(--surface-2);padding:11px 13px;border-radius:12px;margin-bottom:12px;border:1px solid var(--border);">
+            <summary style="font-size:0.84rem;font-weight:800;cursor:pointer;">إعداد مفتاح Gemini API (للـ PDF والصور)</summary>
+            <div style="margin-top:10px;">
+              <input type="password" id="geminiKeyInput" class="input" style="width:100%;margin-bottom:8px;" placeholder="الصق مفتاح Gemini API هنا (AIza...)" />
+              <div class="actions-row">
                 <button class="btn btn-primary btn-sm" onclick="saveApiKey()">حفظ المفتاح محلياً</button>
                 <a href="https://aistudio.google.com/apikey" target="_blank" style="font-size:0.78rem;color:var(--primary);font-weight:700;">احصل على مفتاح مجاني من Google AI Studio ↗</a>
               </div>
@@ -885,31 +1099,29 @@
           </details>
 
           <div class="dropzone" onclick="document.getElementById('smartFileInput').click()">
-            <div style="font-size:1.6rem;">📄🖼️</div>
-            <div style="font-weight:800;font-size:0.9rem;" id="smartFileLabel">اضغط لاختيار ملف PDF أو صورة صفحة متشابهات</div>
+            <div style="font-weight:800;font-size:0.9rem;margin-bottom:3px;" id="smartFileLabel">اضغط لاختيار ملف PDF أو صورة صفحة متشابهات</div>
             <div class="help-text">يدعم PDF, PNG, JPG, WEBP (يفضل ملفات أقل من 8MB)</div>
             <input type="file" id="smartFileInput" accept=".pdf,image/*" style="display:none;" onchange="handleSmartFileSelect(this)" />
           </div>
 
-          <div style="margin-top:10px;">
-            <label style="font-size:0.8rem;font-weight:700;">أو الصق نص المتشابهات هنا:</label>
-            <textarea id="smartTextInput" class="textarea" rows="4" style="width:100%;margin-top:4px;" placeholder="مثال:
+          <div style="margin-top:12px;">
+            <label style="font-size:0.8rem;font-weight:700;color:var(--muted);">أو الصق نص المتشابهات هنا:</label>
+            <textarea id="smartTextInput" class="textarea" rows="4" style="width:100%;margin-top:5px;" placeholder="مثال:
 صفحة 156 مع صفحة 369: تشابه قصة موسى بين الأعراف والشعراء
-البقرة ص 6 مع آل عمران ص 52: وصف المتقين
-أو الصق أي فقرة من كتاب متشابهات..."></textarea>
+البقرة ص 6 مع آل عمران ص 52: وصف المتقين"></textarea>
           </div>
 
-          <div class="actions-row" style="margin-top:10px;">
-            <button class="btn btn-primary" id="btnGeminiExtract" onclick="runSmartExtract('gemini')">✨ استخراج بالذكاء الاصطناعي (PDF/صورة/نص)</button>
-            <button class="btn btn-outline" onclick="runSmartExtract('local')">⚡ استخراج نصي محلي (بدون مفتاح)</button>
+          <div class="actions-row" style="margin-top:12px;">
+            <button class="btn btn-primary" id="btnGeminiExtract" onclick="runSmartExtract('gemini')">استخراج بالذكاء الاصطناعي (PDF/صورة/نص)</button>
+            <button class="btn btn-outline" onclick="runSmartExtract('local')">استخراج نصي محلي (أوفلاين)</button>
           </div>
           <div id="extractStatus" class="help-text" style="margin-top:8px;"></div>
         </div>
 
         <div class="card" id="previewCard" style="display:none;">
           <div class="card-title">
-            <span>👁️ معاينة وتعديل قبل الحفظ</span>
-            <button class="btn btn-primary btn-sm" onclick="commitPreviewMutashabihat()">✓ حفظ المحدد في دليلي</button>
+            <span>معاينة وتعديل قبل الحفظ</span>
+            <button class="btn btn-primary btn-sm" onclick="commitPreviewMutashabihat()">حفظ المحدد في دليلي</button>
           </div>
           <div class="table-wrap">
             <table>
@@ -930,39 +1142,46 @@
 
     <!-- TAB 5: BACKUP & REPORT -->
     <section class="view-section" id="tab-backup">
-      <div class="card">
-        <div class="card-title">📋 تقرير التحليل الجاهز للنسخ</div>
-        <p class="help-text" style="margin-bottom:10px;">ينشئ ملخصاً منظماً لنسبتك، أضعف السور، والصفحات المهزوزة والضعيفة والآيات المعلّمة لتلصقه في المحادثة متى أردت تحديث خطتك.</p>
-        <div class="actions-row" style="margin-bottom:10px;">
-          <button class="btn btn-primary" onclick="copyAnalysisReport()">📋 نسخ التقرير الآن</button>
-          <button class="btn btn-outline" onclick="refreshReportPreview()">🔄 تحديث المعاينة</button>
+      <div class="section-hero">
+        <div>
+          <h2>النسخ الاحتياطي والتقرير</h2>
+          <p>انقل بياناتك بين الهاتف والكمبيوتر بأمان، أو انسخ ملخص إتقانك للتحليل.</p>
         </div>
-        <textarea id="reportPreview" class="textarea" rows="9" style="width:100%;font-size:0.8rem;" readonly></textarea>
       </div>
 
       <div class="card">
-        <div class="card-title">💾 النسخ الاحتياطي (JSON)</div>
-        <p class="help-text" style="margin-bottom:10px;">يشمل جميع تقييمات الصفحات، المتشابهات، وعلامات الآيات (Bookmarks) لنقلها أو حفظها بأمان.</p>
+        <div class="card-title">تقرير التحليل الجاهز للنسخ</div>
+        <p class="help-text" style="margin-bottom:10px;">ملخص منظم لنسبتك، أضعف السور، الصفحات المهزوزة والضعيفة، والآيات المعلّمة.</p>
+        <div class="actions-row" style="margin-bottom:10px;">
+          <button class="btn btn-primary btn-sm" onclick="copyAnalysisReport()">نسخ التقرير الآن</button>
+          <button class="btn btn-outline btn-sm" onclick="refreshReportPreview()">تحديث المعاينة</button>
+        </div>
+        <textarea id="reportPreview" class="textarea" rows="8" style="width:100%;font-size:0.8rem;" readonly></textarea>
+      </div>
+
+      <div class="card">
+        <div class="card-title">النسخ الاحتياطي (JSON)</div>
+        <p class="help-text" style="margin-bottom:12px;">يشمل تقييمات الصفحات، المتشابهات، وعلامات الآيات (Bookmarks).</p>
         <div class="actions-row" style="margin-bottom:14px;">
-          <button class="btn btn-primary" onclick="exportBackup()">⬇️ تصدير نسخة احتياطية (JSON)</button>
+          <button class="btn btn-primary" onclick="exportBackup()">تصدير نسخة احتياطية (JSON)</button>
         </div>
 
         <div style="border-top:1px solid var(--border);padding-top:12px;">
-          <div style="font-weight:800;font-size:0.88rem;margin-bottom:6px;">⬆️ استيراد نسخة احتياطية:</div>
+          <div style="font-weight:800;font-size:0.88rem;margin-bottom:8px;">استيراد نسخة احتياطية:</div>
           <div style="display:flex;gap:14px;margin-bottom:10px;font-size:0.84rem;flex-wrap:wrap;">
             <label><input type="radio" name="importMode" value="merge" checked /> <b>دمج</b> (يحفظ بياناتك ويضيف الجديد)</label>
             <label><input type="radio" name="importMode" value="replace" /> <b>استبدال كامل</b></label>
           </div>
           <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;" onchange="importBackup(this)" />
-          <button class="btn btn-outline" onclick="document.getElementById('importJsonInput').click()">📂 اختيار ملف JSON للاستيراد</button>
+          <button class="btn btn-outline" onclick="document.getElementById('importJsonInput').click()">اختيار ملف JSON للاستيراد</button>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-title" style="color:var(--weak);">⚠️ منطقة الخطر</div>
+        <div class="card-title" style="color:var(--weak);">إدارة التخزين</div>
         <div class="actions-row">
-          <button class="btn btn-outline btn-sm" onclick="clearQuranCache()">🧹 مسح ذاكرة صفحات المصحف المؤقتة</button>
-          <button class="btn btn-danger btn-sm" onclick="resetAllData()">🗑️ تصفير جميع البيانات</button>
+          <button class="btn btn-outline btn-sm" onclick="clearQuranCache()">مسح ذاكرة صفحات المصحف المؤقتة</button>
+          <button class="btn btn-danger btn-sm" onclick="resetAllData()">تصفير جميع البيانات</button>
         </div>
       </div>
     </section>
@@ -970,11 +1189,27 @@
 
   <!-- Mobile Bottom Navigation -->
   <nav class="mobile-nav" id="mobileNav">
-    <button class="mtab active" data-tab="mushaf" onclick="switchTab('mushaf')"><span class="ico">📖</span><span>المصحف</span></button>
-    <button class="mtab" data-tab="review" onclick="switchTab('review')"><span class="ico">🗓️</span><span>الورد</span></button>
-    <button class="mtab" data-tab="quiz" onclick="switchTab('quiz')"><span class="ico">🎯</span><span>اختبار</span></button>
-    <button class="mtab" data-tab="mutashabihat" onclick="switchTab('mutashabihat')"><span class="ico">🔗</span><span>متشابهات</span></button>
-    <button class="mtab" data-tab="backup" onclick="switchTab('backup')"><span class="ico">💾</span><span>نسخ</span></button>
+    <button class="mtab active" data-tab="mushaf" onclick="switchTab('mushaf')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      <span>المصحف</span>
+    </button>
+    <button class="mtab" data-tab="review" onclick="switchTab('review')">
+      <span class="nav-dot empty" id="navDueBadge">0</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span>الورد</span>
+    </button>
+    <button class="mtab" data-tab="quiz" onclick="switchTab('quiz')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+      <span>المُمتحِن</span>
+    </button>
+    <button class="mtab" data-tab="mutashabihat" onclick="switchTab('mutashabihat')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      <span>متشابهات</span>
+    </button>
+    <button class="mtab" data-tab="backup" onclick="switchTab('backup')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <span>النسخ</span>
+    </button>
   </nav>
 
   <!-- Surah / Juz Detail Modal -->
@@ -985,27 +1220,29 @@
           <h2 id="unitModalTitle">السورة</h2>
           <div id="unitModalSub" style="font-size:0.78rem;color:var(--muted);"></div>
         </div>
-        <button class="close-btn" onclick="closeUnitModal()">✕</button>
+        <button class="close-btn" onclick="closeUnitModal()" aria-label="إغلاق">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <div class="modal-body">
-        <div class="toolbar" style="justify-content:space-between;">
-          <div class="seg-toggle">
-            <button id="toolBrushBtn" class="active" onclick="setUnitTool('brush')">🖌️ تلوين سريع</button>
-            <button id="toolDetailBtn" onclick="setUnitTool('detail')">🔍 تفاصيل وقراءة</button>
+        <div class="actions-row" style="justify-content:space-between;margin-bottom:12px;">
+          <div class="seg-toggle" style="margin-bottom:0;flex:1;min-width:210px;">
+            <button id="toolBrushBtn" class="active" onclick="setUnitTool('brush')">تلوين سريع</button>
+            <button id="toolDetailBtn" onclick="setUnitTool('detail')">تفاصيل وقراءة</button>
           </div>
           <div class="actions-row">
-            <button class="btn btn-soft btn-sm" onclick="markUnitAllMastered()">✅ الكل متقن</button>
-            <button class="btn btn-outline btn-sm" onclick="markUnitReviewedToday()">📅 راجعت الكل</button>
+            <button class="btn btn-soft btn-sm" onclick="markUnitAllMastered()">الكل متقن</button>
+            <button class="btn btn-outline btn-sm" onclick="markUnitReviewedToday()">راجعت الكل</button>
           </div>
         </div>
 
         <div class="brush-bar" id="brushPanel">
           <div style="font-size:0.78rem;font-weight:700;color:var(--muted);">اختر الحالة ثم اضغط على أي صفحة لتغييرها فوراً:</div>
           <div class="brush-row">
-            <button class="brush-btn st-mastered selected" data-st="mastered" onclick="selectBrush('mastered')">🟢 متقن</button>
-            <button class="brush-btn st-shaky" data-st="shaky" onclick="selectBrush('shaky')">🟡 مهزوز</button>
-            <button class="brush-btn st-weak" data-st="weak" onclick="selectBrush('weak')">🔴 ضعيف</button>
-            <button class="brush-btn st-none" data-st="none" onclick="selectBrush('none')">⚪ غير محفوظ</button>
+            <button class="brush-btn st-mastered selected" data-st="mastered" onclick="selectBrush('mastered')">متقن</button>
+            <button class="brush-btn st-shaky" data-st="shaky" onclick="selectBrush('shaky')">مهزوز</button>
+            <button class="brush-btn st-weak" data-st="weak" onclick="selectBrush('weak')">ضعيف</button>
+            <button class="brush-btn st-none" data-st="none" onclick="selectBrush('none')">غير محفوظ</button>
           </div>
         </div>
 
@@ -1025,26 +1262,28 @@
           <div id="readerSub" style="font-size:0.76rem;color:var(--muted);"></div>
         </div>
         <div style="display:flex;align-items:center;gap:6px;">
-          <button class="btn btn-outline btn-sm" onclick="navigateReaderPage(-1)" title="الصفحة السابقة">→ السابقة</button>
-          <button class="btn btn-outline btn-sm" onclick="navigateReaderPage(1)" title="الصفحة التالية">التالية ←</button>
-          <button class="close-btn" onclick="closePageReader()">✕</button>
+          <button class="btn btn-outline btn-sm" onclick="navigateReaderPage(-1)">→ السابقة</button>
+          <button class="btn btn-outline btn-sm" onclick="navigateReaderPage(1)">التالية ←</button>
+          <button class="close-btn" onclick="closePageReader()" aria-label="إغلاق">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
         </div>
       </div>
       <div class="modal-body">
         <div class="reader-toolbar">
           <div class="actions-row">
-            <button class="btn btn-outline btn-sm" id="btnMaskToggle" onclick="toggleReaderMask()">🙈 وضع الاختبار (إخفاء)</button>
-            <button class="btn btn-outline btn-sm" id="btnRevealAll" style="display:none;" onclick="revealAllMasked()">👁️ إظهار الكل</button>
+            <button class="btn btn-outline btn-sm" id="btnMaskToggle" onclick="toggleReaderMask()">وضع الاختبار (إخفاء)</button>
+            <button class="btn btn-outline btn-sm" id="btnRevealAll" style="display:none;" onclick="revealAllMasked()">إظهار الكل</button>
           </div>
           <div class="actions-row" id="readerStatusBtns"></div>
         </div>
 
-        <div class="help-text" style="margin-bottom:8px;" id="readerHintText">
-          💡 اضغط على <b>أي آية</b> داخل الصفحة لوضع علامة (Bookmark) وتحديد نوع الخطأ أو الملاحظة.
+        <div class="help-text" style="margin-bottom:10px;" id="readerHintText">
+          اضغط على <b>أي آية</b> داخل الصفحة لوضع علامة (Bookmark) وتحديد نوع الخطأ أو الملاحظة.
         </div>
 
         <div class="mushaf-sheet" id="mushafSheet">
-          <div class="empty-state">⏳ جاري تحميل نص الصفحة...</div>
+          <div class="empty-state">جاري تحميل نص الصفحة...</div>
         </div>
 
         <div id="ayahEditorContainer"></div>
@@ -1052,42 +1291,68 @@
     </div>
   </div>
 
-  <!-- Quick Fill Modal -->
+  <!-- Quick Fill & Demo Modal -->
   <div class="modal-backdrop" id="quickFillModal" onclick="if(event.target===this) closeQuickFill()">
-    <div class="modal" style="max-width:540px;">
+    <div class="modal" style="max-width:580px;">
       <div class="modal-head">
-        <h2>⚡ التعبئة السريعة</h2>
-        <button class="close-btn" onclick="closeQuickFill()">✕</button>
+        <h2>التعبئة السريعة والمعاينة</h2>
+        <button class="close-btn" onclick="closeQuickFill()" aria-label="إغلاق">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <div class="modal-body">
-        <div class="card" style="background:var(--primary-soft);border-color:var(--mastered-border);">
-          <div style="font-weight:800;margin-bottom:4px;">الإعداد السريع لحفظ 110 سور</div>
-          <p class="help-text" style="margin-bottom:10px;">يضبط <b>الفاتحة</b> ومن <b>الأنعام إلى الناس</b> (110 سور) كـ «متقن» بضغطة واحدة، ويترك أول 4 سور طوال (البقرة، آل عمران، النساء، المائدة) لمتابعتها أثناء الختم.</p>
-          <button class="btn btn-primary" style="width:100%;" onclick="applyPreset110()">⚡ تعبئة 110 سور (الفاتحة + الأنعام ← الناس)</button>
+        <div class="card" style="background:linear-gradient(135deg, var(--surface-2), var(--gold-soft));border-color:var(--gold-border);">
+          <div style="font-weight:800;margin-bottom:4px;color:var(--gold);">معاينة التطبيق ببيانات تجريبية (للزوار)</div>
+          <p class="help-text" style="margin-bottom:10px;">يعرض مثالاً حياً بـ 110 سور مع صفحات مهزوزة وضعيفة وآيات معلّمة ومتشابهات بدون المساس ببياناتك الحقيقية.</p>
+          <button class="btn btn-gold btn-sm" onclick="enterDemoMode(); closeQuickFill();">تشغيل المعاينة التجريبية</button>
         </div>
 
-        <div class="card">
+        <div style="font-weight:800;font-size:0.9rem;margin-bottom:8px;">قوالب تعبئة جاهزة لمقدار حفظك:</div>
+        <div class="preset-grid">
+          <button class="preset-card" onclick="applyPresetRange(582, 604, 'جزء عمّ (37 سورة)')">
+            <strong>جزء عمّ كاملاً</strong>
+            <span>سورة النبأ ← الناس (ص 582–604)</span>
+          </button>
+          <button class="preset-card" onclick="applyPresetRange(542, 604, 'آخر 3 أجزاء')">
+            <strong>آخر 3 أجزاء (28–30)</strong>
+            <span>المجادلة ← الناس (ص 542–604)</span>
+          </button>
+          <button class="preset-card" onclick="applyPresetRange(502, 604, 'آخر 5 أجزاء')">
+            <strong>آخر 5 أجزاء (26–30)</strong>
+            <span>الأحقاف ← الناس (ص 502–604)</span>
+          </button>
+          <button class="preset-card" onclick="applyPreset110()">
+            <strong>110 سور (الفاتحة + الأنعام ← الناس)</strong>
+            <span>تترك أول 4 سور طوال لمتابعة الختم</span>
+          </button>
+          <button class="preset-card" style="grid-column:1/-1;" onclick="applyPresetRange(1, 604, 'المصحف كاملاً')">
+            <strong>المصحف كاملاً (حافظ لكتاب الله)</strong>
+            <span>ضبط الـ 604 صفحات كـ «متقن» ثم تلوين الصفحات التي تحتاج تثبيتاً فقط</span>
+          </button>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
           <div style="font-weight:800;margin-bottom:8px;">تعبئة نطاق مخصص من السور:</div>
           <div class="grid-2" style="margin-bottom:8px;">
             <div>
-              <label style="font-size:0.78rem;font-weight:700;">من سورة:</label>
-              <select id="qfFrom" class="select" style="width:100%;margin-top:3px;"></select>
+              <label style="font-size:0.78rem;font-weight:700;color:var(--muted);">من سورة:</label>
+              <select id="qfFrom" class="select" style="width:100%;margin-top:4px;"></select>
             </div>
             <div>
-              <label style="font-size:0.78rem;font-weight:700;">إلى سورة:</label>
-              <select id="qfTo" class="select" style="width:100%;margin-top:3px;"></select>
+              <label style="font-size:0.78rem;font-weight:700;color:var(--muted);">إلى سورة:</label>
+              <select id="qfTo" class="select" style="width:100%;margin-top:4px;"></select>
             </div>
           </div>
           <div style="margin-bottom:10px;">
-            <label style="font-size:0.78rem;font-weight:700;">الحالة المطلوبة:</label>
-            <select id="qfStatus" class="select" style="width:100%;margin-top:3px;">
-              <option value="mastered">🟢 متقن</option>
-              <option value="shaky">🟡 مهزوز</option>
-              <option value="weak">🔴 ضعيف</option>
-              <option value="none">⚪ غير محفوظ</option>
+            <label style="font-size:0.78rem;font-weight:700;color:var(--muted);">الحالة المطلوبة:</label>
+            <select id="qfStatus" class="select" style="width:100%;margin-top:4px;">
+              <option value="mastered">متقن</option>
+              <option value="shaky">مهزوز</option>
+              <option value="weak">ضعيف</option>
+              <option value="none">غير محفوظ</option>
             </select>
           </div>
-          <button class="btn btn-outline" style="width:100%;" onclick="applyCustomRange()">تطبيق على النطاق المحدد</button>
+          <button class="btn btn-primary" style="width:100%;" onclick="applyCustomRange()">تطبيق على النطاق المحدد</button>
         </div>
       </div>
     </div>
@@ -1133,11 +1398,11 @@ const JUZS = Array.from({ length: 30 }, (_, i) => {
 });
 
 const BOOKMARK_REASONS = {
-  forget: { label: 'نسيان / تردد', icon: '🔴', tagClass: 'tag-w' },
-  mutashabih: { label: 'متشابه', icon: '🟠', tagClass: 'tag-s' },
-  tajweed: { label: 'تشكيل / لحن', icon: '🟣', tagClass: 'tag-o' },
-  start: { label: 'بداية آية / ربط', icon: '🔵', tagClass: 'tag-b' },
-  general: { label: 'علامة مرجعية', icon: '🔖', tagClass: 'tag-m' }
+  forget: { label: 'نسيان / تردد', tagClass: 'tag-w' },
+  mutashabih: { label: 'متشابه', tagClass: 'tag-s' },
+  tajweed: { label: 'تشكيل / لحن', tagClass: 'tag-o' },
+  start: { label: 'بداية آية / ربط', tagClass: 'tag-b' },
+  general: { label: 'علامة مرجعية', tagClass: 'tag-m' }
 };
 
 const MUTASHABIHAT_LIBRARY = [
@@ -1174,7 +1439,7 @@ const MUTASHABIHAT_LIBRARY = [
 ];
 
 // ========================
-// 2. STATE & STORAGE (BACKWARD-COMPATIBLE WITH miqyas_hifz_v3)
+// 2. STATE & STORAGE (100% BACKWARD-COMPATIBLE WITH miqyas_hifz_v3)
 // ========================
 const STORAGE_KEY = 'miqyas_hifz_v3';
 const API_KEY_STORAGE = 'miqyas_gemini_key';
@@ -1184,14 +1449,16 @@ function defaultState() {
   return {
     pages: {},
     mutashabihat: [],
-    ayahBookmarks: {}, // { "surah:ayah": { key, surah, surahName, ayah, page, text, reason, note, updatedAt } }
-    settings: { dailyTarget: 10, staleDays: 30, theme: 'light' },
+    ayahBookmarks: {},
+    settings: { dailyTarget: 10, staleDays: 30, theme: 'dark' },
     dailyLog: {}
   };
 }
 
+let isDemoMode = false;
+let realStateBackup = null;
 let state = loadState();
-let mushafMode = 'surahs'; // 'surahs' | 'juzs' | 'bookmarks'
+let mushafMode = 'surahs';
 let currentFilter = 'all';
 let currentBmFilter = 'all';
 let activeUnit = null;
@@ -1212,6 +1479,12 @@ let readerRevealedKeys = new Set();
 
 function todayStr() {
   const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function dateOffsetStr(daysAgo) {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 
@@ -1242,7 +1515,72 @@ function loadState() {
 }
 
 function saveState() {
+  if (isDemoMode) return; // Never overwrite real user localStorage while in Demo Mode!
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function buildDemoState() {
+  const ds = defaultState();
+  ds.settings.theme = state.settings.theme || 'dark';
+  const recent = dateOffsetStr(4);
+  const old = dateOffsetStr(36);
+  // Al-Fatiha + half of Al-Baqarah + Surahs 6..114
+  ds.pages['1'] = { status: 'mastered', note: '', lastReviewed: recent };
+  for (let p = 2; p <= 28; p++) {
+    ds.pages[String(p)] = { status: p % 7 === 0 ? 'shaky' : 'mastered', note: p === 14 ? 'انتبه لبداية الآية 89' : '', lastReviewed: recent };
+  }
+  for (let p = 128; p <= 604; p++) {
+    ds.pages[String(p)] = { status: 'mastered', note: '', lastReviewed: (p >= 208 && p <= 215) ? old : recent };
+  }
+  [158, 163, 228, 368].forEach(p => {
+    ds.pages[String(p)] = { status: 'shaky', note: 'موضع متشابهات قصص الأنبياء', lastReviewed: dateOffsetStr(6) };
+  });
+  [164, 231, 465].forEach(p => {
+    ds.pages[String(p)] = { status: 'weak', note: 'تحتاج إعادة ربط السطور الأولى', lastReviewed: dateOffsetStr(9) };
+  });
+  ds.ayahBookmarks = {
+    '2:80': {
+      key: '2:80', surah: 2, surahName: 'البقرة', ayah: 80, page: 12,
+      text: 'وَقَالُوا لَن تَمَسَّنَا النَّارُ إِلَّا أَيَّامًا مَّعْدُودَةً قُلْ أَتَّخَذْتُمْ عِندَ اللَّهِ عَهْدًا فَلَن يُخْلِفَ اللَّهُ عَهْدَهُ أَمْ تَقُولُونَ عَلَى اللَّهِ مَا لَا تَعْلَمُونَ',
+      reason: 'mutashabih', note: 'في البقرة «أياماً معدودة» وفي آل عمران «أياماً معدودات»', updatedAt: recent
+    },
+    '7:107': {
+      key: '7:107', surah: 7, surahName: 'الأعراف', ayah: 107, page: 164,
+      text: 'فَأَلْقَىٰ عَصَاهُ فَإِذَا هِيَ ثُعْبَانٌ مُّبِينٌ',
+      reason: 'forget', note: 'الربط مع الآية التي تليها (ونزع يده)', updatedAt: recent
+    },
+    '11:84': {
+      key: '11:84', surah: 11, surahName: 'هود', ayah: 84, page: 231,
+      text: 'وَإِلَىٰ مَدْيَنَ أَخَاهُمْ شُعَيْبًا قَالَ يَا قَوْمِ اعْبُدُوا اللَّهَ مَا لَكُم مِّنْ إِلَٰهٍ غَيْرُهُ وَلَا تَنقُصُوا الْمِكْيَالَ وَالْمِيزَانَ',
+      reason: 'start', note: 'التمييز بين مطلع قصة شعيب في الأعراف وهود', updatedAt: recent
+    }
+  };
+  ds.mutashabihat = MUTASHABIHAT_LIBRARY.slice(5, 11).map((x, idx) => ({
+    id: 'demo_' + idx, p1: Math.min(x.p1, x.p2), p2: Math.max(x.p1, x.p2), note: x.note, createdAt: recent
+  }));
+  ds.dailyLog[todayStr()] = [1, 2, 158];
+  return ds;
+}
+
+function enterDemoMode() {
+  if (!isDemoMode) {
+    realStateBackup = state;
+    isDemoMode = true;
+    state = buildDemoState();
+    document.getElementById('demoBanner').classList.add('active');
+    renderAll();
+    showToast('تم تفعيل وضع المعاينة التجريبية — بياناتك الحقيقية محفوظة');
+  }
+}
+
+function exitDemoMode() {
+  if (!isDemoMode) return;
+  isDemoMode = false;
+  state = realStateBackup || loadState();
+  realStateBackup = null;
+  document.getElementById('demoBanner').classList.remove('active');
+  renderAll();
+  showToast('تمت العودة لبياناتك الحقيقية');
 }
 
 function getPage(p) {
@@ -1316,6 +1654,22 @@ function getUnitStats(start, end) {
   return { total, mastered, shaky, weak, none, overdue, memorized: mastered + shaky + weak, score };
 }
 
+function getDueQueueCount() {
+  const t = todayStr();
+  let count = 0;
+  for (let p = 1; p <= 604; p++) {
+    const pd = getPage(p);
+    if (pd.status === 'none') continue;
+    const bms = getBookmarksForPage(p).length;
+    const overdue = isPageOverdue(p);
+    if (pd.status === 'weak' || pd.status === 'shaky' || bms > 0 || overdue) {
+      if (pd.lastReviewed === t && pd.status !== 'weak') continue;
+      count++;
+    }
+  }
+  return count;
+}
+
 function showToast(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg;
@@ -1328,9 +1682,12 @@ function showToast(msg) {
 // 3. THEME & NAVIGATION
 // ========================
 function applyTheme() {
-  const t = state.settings.theme || 'light';
+  const t = state.settings.theme || 'dark';
   document.documentElement.setAttribute('data-theme', t);
-  document.getElementById('themeBtn').textContent = t === 'dark' ? '☀️' : '🌙';
+  document.getElementById('metaThemeColor').setAttribute('content', t === 'dark' ? '#071216' : '#f3f7f6');
+  document.getElementById('themeBtn').innerHTML = t === 'dark'
+    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`
+    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
 }
 
 function toggleTheme() {
@@ -1347,6 +1704,7 @@ function switchTab(tab) {
   if (tab === 'review') renderReview();
   if (tab === 'mutashabihat') { renderMyMutashabihat(); renderMutLibrary(); }
   if (tab === 'backup') refreshReportPreview();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function openBookmarksView() {
@@ -1355,38 +1713,75 @@ function openBookmarksView() {
 }
 
 // ========================
-// 4. GLOBAL STATS
+// 4. GLOBAL STATS (BENTO 2x2)
 // ========================
 function renderGlobalStats() {
   const st = getUnitStats(1, 604);
   const completedSurahs = SURAHS.filter(s => getUnitStats(s.start, s.end).memorized === (s.end - s.start + 1)).length;
   const bmCount = getBookmarksArray().length;
-  document.getElementById('topBmCount').textContent = bmCount;
+  const dueCount = getDueQueueCount();
+
+  // Show onboarding welcome card for brand-new visitors with 0 pages
+  const wc = document.getElementById('welcomeCard');
+  wc.style.display = (!isDemoMode && st.memorized === 0) ? 'flex' : 'none';
+
+  // Badges
+  const topBm = document.getElementById('topBmCount');
+  topBm.textContent = bmCount;
+  topBm.classList.toggle('empty', bmCount === 0);
+
+  const navDue = document.getElementById('navDueBadge');
+  navDue.textContent = dueCount > 99 ? '99+' : dueCount;
+  navDue.classList.toggle('empty', dueCount === 0);
 
   const grid = document.getElementById('statsGrid');
   grid.innerHTML = `
-    <div class="stat-card c-green">
-      <div class="lbl">متقن (صفحات)</div>
-      <div class="val">${st.mastered}</div>
-      <div class="sub">${completedSurahs} / 114 سورة محفوظة</div>
+    <div class="stat-card clickable" onclick="switchTab('mushaf'); setMushafMode('surahs'); setFilter('all');">
+      <div class="stat-icon ic-emerald">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      </div>
+      <div class="stat-body">
+        <div class="stat-val">${st.memorized}</div>
+        <div class="stat-lbl">إجمالي المحفوظ</div>
+        <div class="stat-sub">${completedSurahs} / 114 سورة كاملة</div>
+      </div>
     </div>
-    <div class="stat-card c-amber">
-      <div class="lbl">مهزوز يحتاج تثبيت</div>
-      <div class="val">${st.shaky}</div>
-      <div class="sub">صفحة تحتاج تكرار</div>
+
+    <div class="stat-card clickable" onclick="switchTab('mushaf'); setMushafMode('surahs'); setFilter('mastered');">
+      <div class="stat-icon ic-emerald">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      </div>
+      <div class="stat-body">
+        <div class="stat-val">${st.mastered}</div>
+        <div class="stat-lbl">الصفحات المتقنة</div>
+        <div class="stat-sub">نسبة الإتقان: ${st.score}%</div>
+      </div>
     </div>
-    <div class="stat-card c-red">
-      <div class="lbl">ضعيف (أولوية قصوى)</div>
-      <div class="val">${st.weak}</div>
-      <div class="sub">🔖 ${bmCount} آية معلّمة</div>
+
+    <div class="stat-card featured-gold clickable" onclick="switchTab('review')">
+      <div class="stat-icon ic-gold">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+      <div class="stat-body">
+        <div class="stat-val">${dueCount}</div>
+        <div class="stat-lbl">ورد اليوم المستحق</div>
+        <div class="stat-sub">اضغط لبدء المراجعة</div>
+      </div>
     </div>
-    <div class="stat-card c-purple">
-      <div class="lbl">تحتاج تنشيط ⏰</div>
-      <div class="val">${st.overdue}</div>
-      <div class="sub">مرّ عليها +${state.settings.staleDays} يوماً</div>
+
+    <div class="stat-card clickable" onclick="openBookmarksView()">
+      <div class="stat-icon ic-flame">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+      </div>
+      <div class="stat-body">
+        <div class="stat-val">${bmCount}</div>
+        <div class="stat-lbl">آيات معلّمة</div>
+        <div class="stat-sub">ضعيف ${st.weak} · مهزوز ${st.shaky}</div>
+      </div>
     </div>
   `;
-  document.getElementById('overallPctText').textContent = `قوة الإتقان: ${st.score}% (${st.memorized} / 604 ص)`;
+
+  document.getElementById('overallPctText').textContent = `${st.score}% (${st.memorized} / 604 ص)`;
   document.getElementById('segM').style.width = (st.mastered / 604 * 100) + '%';
   document.getElementById('segS').style.width = (st.shaky / 604 * 100) + '%';
   document.getElementById('segW').style.width = (st.weak / 604 * 100) + '%';
@@ -1459,8 +1854,8 @@ function renderMushaf() {
     let badges = '';
     if (st.weak > 0) badges += `<span class="tag tag-w">ضعيف ${st.weak}</span>`;
     if (st.shaky > 0) badges += `<span class="tag tag-s">مهزوز ${st.shaky}</span>`;
-    if (bmInUnit > 0) badges += `<span class="tag tag-b">🔖 ${bmInUnit}</span>`;
-    if (st.overdue > 0) badges += `<span class="tag tag-o">⏰ ${st.overdue}</span>`;
+    if (bmInUnit > 0) badges += `<span class="tag tag-b">معلّمة ${bmInUnit}</span>`;
+    if (st.overdue > 0) badges += `<span class="tag tag-o">تنشيط ${st.overdue}</span>`;
     if (st.mastered === st.total && st.overdue === 0 && bmInUnit === 0) badges += `<span class="tag tag-m">متقن ✓</span>`;
 
     html += `
@@ -1503,9 +1898,8 @@ function renderBookmarksList() {
   if (!filtered.length) {
     container.innerHTML = `
       <div class="card empty-state">
-        <div style="font-size:1.8rem;margin-bottom:6px;">🔖</div>
-        <div><b>لا توجد آيات معلّمة بعد</b></div>
-        <p class="help-text">افتح أي سورة ← اختر <b>«🔍 تفاصيل وقراءة»</b> ← اضغط <b>«📖 عرض نص الصفحة»</b>، ثم اضغط على أي آية أخطأت فيها لتمييزها هنا.</p>
+        <div style="font-weight:800;font-size:0.96rem;color:var(--text);margin-bottom:4px;">لا توجد آيات معلّمة بعد</div>
+        <p class="help-text">افتح أي سورة ← اختر <b>«تفاصيل وقراءة»</b> ← اضغط <b>«عرض نص الصفحة»</b>، ثم اضغط على أي آية أخطأت فيها لتحديدها هنا.</p>
       </div>
     `;
     return;
@@ -1518,16 +1912,16 @@ function renderBookmarksList() {
         <div class="list-item-head">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <b>سورة ${escapeHtml(b.surahName || getSurahName(b.surah))} — آية ${b.ayah}</b>
-            <span class="tag ${r.tagClass}">${r.icon} ${r.label}</span>
+            <span class="tag ${r.tagClass}">${r.label}</span>
             <span class="surah-num">ص ${b.page}</span>
           </div>
           <button class="btn btn-danger btn-sm" onclick="removeBookmark('${escapeAttr(b.key)}')">إزالة</button>
         </div>
         ${b.text ? `<div class="ayah-quote">${escapeHtml(b.text)} <span class="ayah-end">﴿${b.ayah}﴾</span></div>` : ''}
-        ${b.note ? `<div style="font-size:0.84rem;color:var(--text);">📝 ${escapeHtml(b.note)}</div>` : ''}
+        ${b.note ? `<div style="font-size:0.84rem;color:var(--muted);">ملاحظة: ${escapeHtml(b.note)}</div>` : ''}
         <div class="actions-row">
-          <button class="btn btn-primary btn-sm" onclick="openPageReader(${b.page}, '${escapeAttr(b.key)}')">📖 فتح الصفحة في المصحف</button>
-          <button class="btn btn-soft btn-sm" onclick="markBookmarkFixed('${escapeAttr(b.key)}')">✅ أتقنتها (إزالة العلامة)</button>
+          <button class="btn btn-primary btn-sm" onclick="openPageReader(${b.page}, '${escapeAttr(b.key)}')">فتح الصفحة في المصحف</button>
+          <button class="btn btn-soft btn-sm" onclick="markBookmarkFixed('${escapeAttr(b.key)}')">أتقنتها (إزالة العلامة)</button>
         </div>
       </div>
     `;
@@ -1546,14 +1940,12 @@ function removeBookmark(key) {
 
 function markBookmarkFixed(key) {
   const b = state.ayahBookmarks[key];
-  if (b) {
-    setPageData(b.page, { lastReviewed: todayStr() }, true);
-  }
+  if (b) setPageData(b.page, { lastReviewed: todayStr() }, true);
   delete state.ayahBookmarks[key];
   saveState();
   renderGlobalStats();
   renderMushaf();
-  showToast('ما شاء الله! تمت إزالة العلامة وتسجيل المراجعة ✅');
+  showToast('ما شاء الله! تمت إزالة العلامة وتسجيل المراجعة');
 }
 
 // ========================
@@ -1614,9 +2006,9 @@ function renderUnitModal() {
         ${overdue ? '<span class="overdue-dot" title="تحتاج تنشيط"></span>' : ''}
         <div class="page-num">${p}</div>
         <div class="page-icons">
-          ${hasBm ? '<span title="آيات معلّمة">🔖</span>' : ''}
-          ${pd.note ? '<span title="ملاحظة">📝</span>' : ''}
-          ${hasMut ? '<span title="متشابهات">🔗</span>' : ''}
+          ${hasBm ? '<span style="color:var(--blue);" title="آيات معلّمة">●</span>' : ''}
+          ${pd.note ? '<span style="color:var(--gold);" title="ملاحظة">●</span>' : ''}
+          ${hasMut ? '<span style="color:var(--primary);" title="متشابهات">⇄</span>' : ''}
         </div>
       </div>
     `;
@@ -1628,7 +2020,7 @@ function renderUnitModal() {
     renderPageDetail(selectedDetailPage);
     detailBox.style.display = 'block';
   } else if (unitTool === 'detail') {
-    detailBox.innerHTML = `<div class="empty-state" style="padding:12px;">اضغط على أي صفحة أعلاه لقراءة آياتها من المصحف، وضع علامات على الآيات، أو إضافة ملاحظات ومتشابهات.</div>`;
+    detailBox.innerHTML = `<div class="empty-state" style="padding:12px;">اضغط على أي صفحة أعلاه لقراءة نص المصحف، وضع علامات على الآيات، أو إضافة ملاحظات ومتشابهات.</div>`;
     detailBox.style.display = 'block';
   } else {
     detailBox.style.display = 'none';
@@ -1658,12 +2050,12 @@ function renderPageDetail(p) {
   let bmHtml = pageBms.map(b => {
     const r = BOOKMARK_REASONS[b.reason] || BOOKMARK_REASONS.general;
     return `
-      <div style="background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:7px 10px;margin-top:6px;font-size:0.8rem;">
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:0.8rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-          <span><b>${escapeHtml(b.surahName)} (${b.ayah})</b> <span class="tag ${r.tagClass}">${r.icon} ${r.label}</span></span>
+          <span><b>${escapeHtml(b.surahName)} (${b.ayah})</b> <span class="tag ${r.tagClass}">${r.label}</span></span>
           <button class="btn btn-soft btn-sm" onclick="openPageReader(${p}, '${escapeAttr(b.key)}')">عرض الآية</button>
         </div>
-        ${b.note ? `<div style="color:var(--muted);margin-top:3px;">${escapeHtml(b.note)}</div>` : ''}
+        ${b.note ? `<div style="color:var(--muted);margin-top:4px;">${escapeHtml(b.note)}</div>` : ''}
       </div>
     `;
   }).join('');
@@ -1671,9 +2063,9 @@ function renderPageDetail(p) {
   let linkedHtml = linked.map(m => {
     const other = m.p1 === p ? m.p2 : m.p1;
     return `
-      <div style="background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:8px 10px;margin-top:6px;font-size:0.8rem;">
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:0.8rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <b>🔗 مع ${pageLabel(other)}</b>
+          <b>مع ${pageLabel(other)}</b>
           <button class="btn btn-soft btn-sm" onclick="jumpToPage(${other})">انتقال ↗</button>
         </div>
         <div style="color:var(--muted);margin-top:3px;">${escapeHtml(m.note || 'بدون وصف')}</div>
@@ -1682,40 +2074,40 @@ function renderPageDetail(p) {
   }).join('');
 
   document.getElementById('pageDetailBox').innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
       <div>
-        <div style="font-weight:800;font-size:0.98rem;">صفحة ${p} <span style="font-size:0.8rem;color:var(--muted);">(${surahNames})</span></div>
+        <div style="font-weight:800;font-size:1rem;">صفحة ${p} <span style="font-size:0.8rem;color:var(--muted);">(${surahNames})</span></div>
         <div style="font-size:0.75rem;color:var(--muted);">${revText}</div>
       </div>
       <div class="actions-row">
-        <button class="btn btn-primary btn-sm" onclick="openPageReader(${p})">📖 عرض نص الصفحة</button>
-        <button class="btn btn-soft btn-sm" onclick="markSinglePageReviewed(${p})">✓ راجعتها</button>
+        <button class="btn btn-primary btn-sm" onclick="openPageReader(${p})">عرض نص الصفحة</button>
+        <button class="btn btn-soft btn-sm" onclick="markSinglePageReviewed(${p})">راجعتها اليوم</button>
       </div>
     </div>
 
-    <div class="brush-row" style="margin-bottom:10px;">
-      <button class="brush-btn st-mastered ${pd.status==='mastered'?'selected':''}" onclick="setSinglePageStatus(${p},'mastered')">🟢 متقن</button>
-      <button class="brush-btn st-shaky ${pd.status==='shaky'?'selected':''}" onclick="setSinglePageStatus(${p},'shaky')">🟡 مهزوز</button>
-      <button class="brush-btn st-weak ${pd.status==='weak'?'selected':''}" onclick="setSinglePageStatus(${p},'weak')">🔴 ضعيف</button>
-      <button class="brush-btn st-none ${pd.status==='none'?'selected':''}" onclick="setSinglePageStatus(${p},'none')">⚪ غير محفوظ</button>
+    <div class="brush-row" style="margin-bottom:12px;">
+      <button class="brush-btn st-mastered ${pd.status==='mastered'?'selected':''}" onclick="setSinglePageStatus(${p},'mastered')">متقن</button>
+      <button class="brush-btn st-shaky ${pd.status==='shaky'?'selected':''}" onclick="setSinglePageStatus(${p},'shaky')">مهزوز</button>
+      <button class="brush-btn st-weak ${pd.status==='weak'?'selected':''}" onclick="setSinglePageStatus(${p},'weak')">ضعيف</button>
+      <button class="brush-btn st-none ${pd.status==='none'?'selected':''}" onclick="setSinglePageStatus(${p},'none')">غير محفوظ</button>
     </div>
 
-    <label style="font-size:0.78rem;font-weight:700;">📝 ملاحظة عامة للصفحة:</label>
-    <div style="display:flex;gap:6px;margin-top:4px;margin-bottom:10px;">
+    <label style="font-size:0.78rem;font-weight:700;color:var(--muted);">ملاحظة عامة للصفحة:</label>
+    <div style="display:flex;gap:6px;margin-top:4px;margin-bottom:12px;">
       <input type="text" id="detailNoteInput" class="input" style="flex:1;" value="${escapeAttr(pd.note || '')}" placeholder="مثلاً: بداية السطر الخامس - متشابه..." />
       <button class="btn btn-primary btn-sm" onclick="savePageNote(${p})">حفظ</button>
     </div>
 
-    <div style="border-top:1px solid var(--border);padding-top:9px;margin-bottom:10px;">
+    <div style="border-top:1px solid var(--border);padding-top:10px;margin-bottom:12px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-        <span style="font-size:0.8rem;font-weight:800;">🔖 الآيات المعلّمة في هذه الصفحة (${pageBms.length})</span>
+        <span style="font-size:0.82rem;font-weight:800;">الآيات المعلّمة في هذه الصفحة (${pageBms.length})</span>
         <button class="btn btn-outline btn-sm" onclick="openPageReader(${p})">+ تحديد آية</button>
       </div>
-      ${bmHtml || '<div class="help-text">لم تُعلّم أي آية في هذه الصفحة بعد. افتح نص الصفحة واضغط على أي آية لتمييزها.</div>'}
+      ${bmHtml || '<div class="help-text">لم تُعلّم أي آية بعد. افتح نص الصفحة واضغط على أي آية لتمييزها.</div>'}
     </div>
 
-    <div style="border-top:1px solid var(--border);padding-top:9px;">
-      <div style="font-size:0.8rem;font-weight:800;">🔗 المتشابهات المرتبطة بهذه الصفحة (${linked.length})</div>
+    <div style="border-top:1px solid var(--border);padding-top:10px;">
+      <div style="font-size:0.82rem;font-weight:800;">المتشابهات المرتبطة (${linked.length})</div>
       ${linkedHtml || '<div class="help-text">لا توجد متشابهات مرتبطة بعد.</div>'}
       <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
         <input type="number" id="quickLinkPage" class="input" style="width:110px;" min="1" max="604" placeholder="صفحة مشابهة" />
@@ -1739,14 +2131,14 @@ function markSinglePageReviewed(p) {
   setPageData(p, { status: cur.status === 'none' ? 'mastered' : cur.status, lastReviewed: todayStr() }, true);
   renderUnitModal();
   renderGlobalStats();
-  showToast(`تم تسجيل مراجعة صفحة ${p} اليوم ✓`);
+  showToast(`تم تسجيل مراجعة صفحة ${p} اليوم`);
 }
 
 function savePageNote(p) {
   const val = document.getElementById('detailNoteInput').value.trim();
   setPageData(p, { note: val }, false);
   renderUnitModal();
-  showToast('تم حفظ الملاحظة ✓');
+  showToast('تم حفظ الملاحظة');
 }
 
 function quickLinkMutashabih(p1) {
@@ -1755,7 +2147,7 @@ function quickLinkMutashabih(p1) {
   if (!p2 || p2 < 1 || p2 > 604 || p2 === p1) return showToast('أدخل رقم صفحة صحيح ومختلف (1–604)');
   addMutashabihRecord(p1, p2, note);
   renderUnitModal();
-  showToast(`تم ربط صفحة ${p1} مع صفحة ${p2} 🔗`);
+  showToast(`تم ربط صفحة ${p1} مع صفحة ${p2}`);
 }
 
 function markUnitAllMastered() {
@@ -1767,7 +2159,7 @@ function markUnitAllMastered() {
   }
   renderUnitModal();
   renderGlobalStats();
-  showToast('تم تعيين جميع الصفحات كـ «متقن» ✅');
+  showToast('تم تعيين جميع الصفحات كـ «متقن»');
 }
 
 function markUnitReviewedToday() {
@@ -1780,7 +2172,7 @@ function markUnitReviewedToday() {
   }
   renderUnitModal();
   renderGlobalStats();
-  showToast('تم تسجيل مراجعة الصفحات المحفوظة اليوم 📅');
+  showToast('تم تسجيل مراجعة الصفحات المحفوظة اليوم');
 }
 
 function jumpToPage(p) {
@@ -1802,25 +2194,19 @@ function savePageToCache(pageNum, ayahs) {
   try {
     const cache = getPageCache();
     const keys = Object.keys(cache);
-    if (keys.length >= 65) {
-      // Remove oldest cached entries to keep localStorage lightweight
-      delete cache[keys[0]];
-    }
+    if (keys.length >= 65) delete cache[keys[0]];
     cache[String(pageNum)] = ayahs;
     localStorage.setItem(QURAN_CACHE_KEY, JSON.stringify(cache));
-  } catch {
-    // Ignore storage quota errors silently
-  }
+  } catch {}
 }
 
 function clearQuranCache() {
   localStorage.removeItem(QURAN_CACHE_KEY);
-  showToast('تم مسح ذاكرة الصفحات المؤقتة بنجاح 🧹');
+  showToast('تم مسح ذاكرة الصفحات المؤقتة بنجاح');
 }
 
 function stripLeadingBasmala(text, surahNum, ayahNum) {
   if (surahNum === 1 || surahNum === 9 || ayahNum !== 1) return text;
-  // Remove Uthmani Basmala if API prepends it to ayah 1
   return text.replace(/^بِسۡمِ ٱللَّهِ ٱلرَّحۡمَـٰنِ ٱلرَّحِیمِ\s*/, '')
              .replace(/^بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\s*/, '')
              .trim();
@@ -1831,8 +2217,6 @@ async function fetchQuranPage(pageNum) {
   if (cache[String(pageNum)] && Array.isArray(cache[String(pageNum)]) && cache[String(pageNum)].length) {
     return cache[String(pageNum)];
   }
-
-  // Primary: AlQuran Cloud API (Uthmani text by Madinah Mushaf page 1-604)
   try {
     const res = await fetch(`https://api.alquran.cloud/v1/page/${pageNum}/quran-uthmani`);
     if (res.ok) {
@@ -1857,7 +2241,6 @@ async function fetchQuranPage(pageNum) {
     }
   } catch {}
 
-  // Fallback: Quran.com API v4
   const res2 = await fetch(`https://api.quran.com/api/v4/verses/by_page/${pageNum}?fields=text_uthmani&per_page=50`);
   if (!res2.ok) throw new Error('تعذر جلب الصفحة من الإنترنت');
   const json2 = await res2.json();
@@ -1889,19 +2272,17 @@ async function openPageReader(pageNum, highlightAyahKey = null) {
   syncReaderHeader();
 
   const sheet = document.getElementById('mushafSheet');
-  sheet.innerHTML = `<div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.95rem;">⏳ جاري تحميل نص صفحة ${readerPage} من المصحف...</div>`;
+  sheet.innerHTML = `<div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.92rem;">جاري تحميل نص صفحة ${readerPage} من المصحف...</div>`;
 
   try {
     readerAyahs = await fetchQuranPage(readerPage);
     renderReaderSheet();
-    if (highlightAyahKey) {
-      selectReaderAyah(highlightAyahKey);
-    }
+    if (highlightAyahKey) selectReaderAyah(highlightAyahKey);
   } catch (err) {
     sheet.innerHTML = `
-      <div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.9rem;">
-        <div>❌ تعذر تحميل نص الصفحة (تأكد من الاتصال بالإنترنت في المرة الأولى لفتح الصفحة).</div>
-        <button class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="openPageReader(${readerPage})">🔄 إعادة المحاولة</button>
+      <div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.88rem;">
+        <div>تعذر تحميل نص الصفحة (تأكد من الاتصال بالإنترنت في المرة الأولى لفتح الصفحة).</div>
+        <button class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="openPageReader(${readerPage})">إعادة المحاولة</button>
       </div>
     `;
   }
@@ -1929,16 +2310,16 @@ function syncReaderHeader() {
   document.getElementById('readerTitle').textContent = `صفحة ${readerPage}`;
   document.getElementById('readerSub').textContent = `${ss} · ${statusArabic(pd.status)}`;
 
-  document.getElementById('btnMaskToggle').textContent = readerMaskMode ? '👁️ إنهاء وضع الاختبار' : '🙈 وضع الاختبار (إخفاء)';
+  document.getElementById('btnMaskToggle').textContent = readerMaskMode ? 'إنهاء وضع الاختبار' : 'وضع الاختبار (إخفاء)';
   document.getElementById('btnRevealAll').style.display = readerMaskMode ? 'inline-flex' : 'none';
   document.getElementById('readerHintText').innerHTML = readerMaskMode
-    ? '🙈 <b>وضع الاختبار مفعّل:</b> اضغط على أي آية مخفية لكشفها، ثم اضغط عليها مرة ثانية لوضع علامة Bookmark إذا أخطأت فيها.'
-    : '💡 اضغط على <b>أي آية</b> داخل الصفحة لوضع علامة (Bookmark) وتحديد نوع الخطأ أو الملاحظة.';
+    ? '<b>وضع الاختبار مفعّل:</b> اضغط على أي آية مخفية لكشفها، ثم اضغط عليها مرة ثانية لوضع علامة Bookmark إذا أخطأت فيها.'
+    : 'اضغط على <b>أي آية</b> داخل الصفحة لوضع علامة (Bookmark) وتحديد نوع الخطأ أو الملاحظة.';
 
   document.getElementById('readerStatusBtns').innerHTML = `
-    <button class="btn btn-sm" style="background:var(--mastered-bg);color:var(--mastered);${pd.status==='mastered'?'border:2px solid var(--mastered);':''}" onclick="setReaderPageStatus('mastered')">🟢 متقن</button>
-    <button class="btn btn-sm" style="background:var(--shaky-bg);color:var(--shaky);${pd.status==='shaky'?'border:2px solid var(--shaky);':''}" onclick="setReaderPageStatus('shaky')">🟡 مهزوز</button>
-    <button class="btn btn-sm" style="background:var(--weak-bg);color:var(--weak);${pd.status==='weak'?'border:2px solid var(--weak);':''}" onclick="setReaderPageStatus('weak')">🔴 ضعيف</button>
+    <button class="btn btn-sm" style="background:var(--mastered-bg);color:var(--mastered);${pd.status==='mastered'?'border:1.5px solid var(--mastered);':''}" onclick="setReaderPageStatus('mastered')">متقن</button>
+    <button class="btn btn-sm" style="background:var(--shaky-bg);color:var(--shaky);${pd.status==='shaky'?'border:1.5px solid var(--shaky);':''}" onclick="setReaderPageStatus('shaky')">مهزوز</button>
+    <button class="btn btn-sm" style="background:var(--weak-bg);color:var(--weak);${pd.status==='weak'?'border:1.5px solid var(--weak);':''}" onclick="setReaderPageStatus('weak')">ضعيف</button>
   `;
 }
 
@@ -1980,9 +2361,8 @@ function renderReaderSheet() {
     const bmClass = bm ? `bm-${bm.reason || 'general'}` : '';
     const activeClass = readerSelectedKey === a.key ? 'active-ayah' : '';
     const maskedClass = (readerMaskMode && !readerRevealedKeys.has(a.key)) ? 'masked-ayah' : '';
-    const bmDot = bm ? (BOOKMARK_REASONS[bm.reason]?.icon || '🔖') : '';
 
-    html += `<span class="ayah-span ${bmClass} ${activeClass} ${maskedClass}" onclick="handleReaderAyahClick('${a.key}')">${escapeHtml(a.text)}<span class="ayah-end">${bmDot}﴿${a.ayah}﴾</span></span> `;
+    html += `<span class="ayah-span ${bmClass} ${activeClass} ${maskedClass}" onclick="handleReaderAyahClick('${a.key}')">${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
   });
 
   sheet.innerHTML = html;
@@ -2010,22 +2390,22 @@ function selectReaderAyah(key) {
 function renderAyahEditor(ayahObj, existing) {
   const box = document.getElementById('ayahEditorContainer');
   const chipsHtml = Object.entries(BOOKMARK_REASONS).map(([k, info]) => `
-    <button class="reason-chip ${readerSelectedReason === k ? 'selected' : ''}" onclick="pickBookmarkReason('${k}')">${info.icon} ${info.label}</button>
+    <button class="reason-chip ${readerSelectedReason === k ? 'selected' : ''}" onclick="pickBookmarkReason('${k}')">${info.label}</button>
   `).join('');
 
   box.innerHTML = `
     <div class="ayah-editor-card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-        <div style="font-weight:800;font-size:0.9rem;">🔖 سورة ${escapeHtml(ayahObj.surahName)} — آية ${ayahObj.ayah}</div>
+        <div style="font-weight:800;font-size:0.92rem;">سورة ${escapeHtml(ayahObj.surahName)} — آية ${ayahObj.ayah}</div>
         <button class="btn btn-outline btn-sm" onclick="closeAyahEditor()">إغلاق</button>
       </div>
       <div class="ayah-quote">${escapeHtml(ayahObj.text)} <span class="ayah-end">﴿${ayahObj.ayah}﴾</span></div>
-      <div style="font-size:0.78rem;font-weight:700;margin-top:8px;">سبب التحديد:</div>
+      <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-top:8px;">سبب التحديد:</div>
       <div class="reason-chips">${chipsHtml}</div>
       <input type="text" id="bmNoteInput" class="input" style="width:100%;margin-bottom:10px;" value="${escapeAttr(existing?.note || '')}" placeholder="ملاحظة سريعة (مثلاً: نهاية الآية عليماً حكيماً، أو أخلطها مع...)" />
       <div class="actions-row">
-        <button class="btn btn-primary btn-sm" onclick="saveCurrentAyahBookmark()">💾 ${existing ? 'تحديث العلامة' : 'حفظ العلامة (Bookmark)'}</button>
-        ${existing ? `<button class="btn btn-danger btn-sm" onclick="removeCurrentAyahBookmark()">🗑️ إزالة العلامة</button>` : ''}
+        <button class="btn btn-primary btn-sm" onclick="saveCurrentAyahBookmark()">${existing ? 'تحديث العلامة' : 'حفظ العلامة (Bookmark)'}</button>
+        ${existing ? `<button class="btn btn-danger btn-sm" onclick="removeCurrentAyahBookmark()">إزالة العلامة</button>` : ''}
       </div>
     </div>
   `;
@@ -2060,7 +2440,7 @@ function saveCurrentAyahBookmark() {
   renderReaderSheet();
   renderGlobalStats();
   if (activeUnit) renderUnitModal();
-  showToast(`تم حفظ علامة على ${ayahObj.surahName} (${ayahObj.ayah}) 🔖`);
+  showToast(`تم حفظ علامة على ${ayahObj.surahName} (${ayahObj.ayah})`);
   closeAyahEditor();
 }
 
@@ -2092,12 +2472,25 @@ function initQuickFillSelects() {
   document.getElementById('qfTo').value = '114';
 
   const mf = document.getElementById('mutSurahFilter');
-  mf.innerHTML = `<option value="all">فلترة حسب السورة: الكل</option>` +
+  mf.innerHTML = `<option value="all">كل السور</option>` +
     SURAHS.map(s => `<option value="${s.id}">${s.id}. ${s.name}</option>`).join('');
 }
 
 function openQuickFill() { document.getElementById('quickFillModal').classList.add('open'); }
 function closeQuickFill() { document.getElementById('quickFillModal').classList.remove('open'); }
+
+function applyPresetRange(startP, endP, label) {
+  const t = todayStr();
+  for (let p = startP; p <= endP; p++) {
+    const cur = getPage(p);
+    if (cur.status === 'none') {
+      setPageData(p, { status: 'mastered', lastReviewed: t }, false);
+    }
+  }
+  closeQuickFill();
+  renderAll();
+  showToast(`تمت تعبئة ${label} كـ «متقن»`);
+}
 
 function applyPreset110() {
   const t = todayStr();
@@ -2109,9 +2502,8 @@ function applyPreset110() {
     }
   }
   closeQuickFill();
-  renderGlobalStats();
-  renderMushaf();
-  showToast('ما شاء الله! تم تعبئة 110 سور كـ «متقن» ⚡');
+  renderAll();
+  showToast('تم تعبئة 110 سور كـ «متقن»');
 }
 
 function applyCustomRange() {
@@ -2126,9 +2518,8 @@ function applyCustomRange() {
     setPageData(p, { status: st, lastReviewed: st === 'none' ? '' : t }, false);
   }
   closeQuickFill();
-  renderGlobalStats();
-  renderMushaf();
-  showToast(`تم تطبيق الحالة على الصفحات ${startP} – ${endP} ✓`);
+  renderAll();
+  showToast(`تم تطبيق الحالة على الصفحات ${startP} – ${endP}`);
 }
 
 // ========================
@@ -2161,11 +2552,11 @@ function renderReview() {
     const bms = getBookmarksForPage(p).length;
     let priority = 0;
     let reason = '';
-    if (pd.status === 'weak') { priority = 1000 + Math.min(days, 300) + bms * 20; reason = '🔴 صفحة ضعيفة'; }
-    else if (pd.status === 'shaky') { priority = 600 + Math.min(days, 300) + bms * 20; reason = '🟡 صفحة مهزوزة'; }
-    else if (bms > 0) { priority = 420 + Math.min(days, 300) + bms * 25; reason = `🔖 فيها ${bms} آية معلّمة`; }
-    else if (overdue) { priority = 300 + Math.min(days, 300); reason = `⏰ متأخرة (${days} يوم)`; }
-    else if (!pd.lastReviewed) { priority = 150; reason = '📅 لم تُراجع بتاريخ مسجل'; }
+    if (pd.status === 'weak') { priority = 1000 + Math.min(days, 300) + bms * 20; reason = 'صفحة ضعيفة'; }
+    else if (pd.status === 'shaky') { priority = 600 + Math.min(days, 300) + bms * 20; reason = 'صفحة مهزوزة'; }
+    else if (bms > 0) { priority = 420 + Math.min(days, 300) + bms * 25; reason = `فيها ${bms} آية معلّمة`; }
+    else if (overdue) { priority = 300 + Math.min(days, 300); reason = `متأخرة (${days} يوم)`; }
+    else if (!pd.lastReviewed) { priority = 150; reason = 'لم تُسجّل لها مراجعة'; }
     else continue;
 
     if (pd.lastReviewed === t && pd.status !== 'weak') continue;
@@ -2177,7 +2568,7 @@ function renderReview() {
   const container = document.getElementById('reviewQueueList');
 
   if (!top.length) {
-    container.innerHTML = `<div class="card empty-state">🎉 ممتاز! لا توجد صفحات ضعيفة أو مهزوزة أو متأخرة اليوم. يمكنك استخدام <b>المُمتحِن الذكي</b> لتنشيط محفوظك.</div>`;
+    container.innerHTML = `<div class="card empty-state">ممتاز! لا توجد صفحات ضعيفة أو مهزوزة أو متأخرة اليوم. يمكنك استخدام <b>المُمتحِن الذكي</b> لتنشيط محفوظك.</div>`;
     return;
   }
 
@@ -2186,21 +2577,21 @@ function renderReview() {
     return `
       <div class="list-item">
         <div class="list-item-head">
-          <div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <b>${pageLabel(p)}</b>
-            <span class="tag ${pd.status==='weak'?'tag-w':pd.status==='shaky'?'tag-s':bms?'tag-b':'tag-o'}" style="margin-right:6px;">${reason}</span>
+            <span class="tag ${pd.status==='weak'?'tag-w':pd.status==='shaky'?'tag-s':bms?'tag-b':'tag-o'}">${reason}</span>
           </div>
           <div class="actions-row">
-            <button class="btn btn-primary btn-sm" onclick="openPageReader(${p})">📖 قراءة</button>
+            <button class="btn btn-primary btn-sm" onclick="openPageReader(${p})">قراءة</button>
             <button class="btn btn-outline btn-sm" onclick="jumpToPage(${p})">تفاصيل</button>
           </div>
         </div>
-        ${pd.note ? `<div style="font-size:0.8rem;color:var(--muted);">📝 ${escapeHtml(pd.note)}</div>` : ''}
-        ${mutCount ? `<div style="font-size:0.78rem;color:var(--primary);font-weight:700;">🔗 مرتبطة بـ ${mutCount} متشابه</div>` : ''}
+        ${pd.note ? `<div style="font-size:0.8rem;color:var(--muted);">ملاحظة: ${escapeHtml(pd.note)}</div>` : ''}
+        ${mutCount ? `<div style="font-size:0.78rem;color:var(--primary);font-weight:700;">مرتبطة بـ ${mutCount} متشابه</div>` : ''}
         <div class="actions-row">
-          <button class="btn btn-sm" style="background:var(--mastered-bg);color:var(--mastered);" onclick="quickReviewGrade(${p},'mastered')">✓ راجعتها (متقن)</button>
-          <button class="btn btn-sm" style="background:var(--shaky-bg);color:var(--shaky);" onclick="quickReviewGrade(${p},'shaky')">🟡 ما زالت مهزوزة</button>
-          <button class="btn btn-sm" style="background:var(--weak-bg);color:var(--weak);" onclick="quickReviewGrade(${p},'weak')">🔴 ضعيفة</button>
+          <button class="btn btn-sm" style="background:var(--mastered-bg);color:var(--mastered);" onclick="quickReviewGrade(${p},'mastered')">راجعتها (متقن)</button>
+          <button class="btn btn-sm" style="background:var(--shaky-bg);color:var(--shaky);" onclick="quickReviewGrade(${p},'shaky')">ما زالت مهزوزة</button>
+          <button class="btn btn-sm" style="background:var(--weak-bg);color:var(--weak);" onclick="quickReviewGrade(${p},'weak')">ضعيفة</button>
         </div>
       </div>
     `;
@@ -2211,7 +2602,7 @@ function quickReviewGrade(p, st) {
   setPageData(p, { status: st, lastReviewed: todayStr() }, true);
   renderGlobalStats();
   renderReview();
-  showToast(`تم تحديث صفحة ${p} ✓`);
+  showToast(`تم تحديث صفحة ${p}`);
 }
 
 // ========================
@@ -2244,9 +2635,7 @@ function startQuiz() {
     pool.push({ p, weight });
   }
 
-  if (!pool.length) {
-    return showToast('لا توجد صفحات في هذا النطاق بعد!');
-  }
+  if (!pool.length) return showToast('لا توجد صفحات في هذا النطاق بعد!');
 
   const selected = [];
   const temp = [...pool];
@@ -2278,17 +2667,16 @@ function renderQuizCard() {
     const w = quizState.results.filter(r => r.grade === 'weak').length;
     stage.innerHTML = `
       <div class="card" style="text-align:center;">
-        <div style="font-size:2.2rem;">🏆</div>
-        <h3 style="margin:6px 0;">انتهى الاختبار بنجاح!</h3>
+        <h3 style="margin:6px 0;font-size:1.2rem;">انتهى الاختبار بنجاح</h3>
         <p class="help-text">تم تحديث حالة وتاريخ مراجعة جميع الصفحات المختبرة تلقائياً.</p>
-        <div style="display:flex;justify-content:center;gap:12px;margin:14px 0;flex-wrap:wrap;">
-          <span class="tag tag-m" style="font-size:0.88rem;padding:5px 12px;">🟢 متقن: ${m}</span>
-          <span class="tag tag-s" style="font-size:0.88rem;padding:5px 12px;">🟡 مهزوز: ${s}</span>
-          <span class="tag tag-w" style="font-size:0.88rem;padding:5px 12px;">🔴 ضعيف: ${w}</span>
+        <div style="display:flex;justify-content:center;gap:10px;margin:16px 0;flex-wrap:wrap;">
+          <span class="tag tag-m" style="font-size:0.86rem;padding:6px 13px;">متقن: ${m}</span>
+          <span class="tag tag-s" style="font-size:0.86rem;padding:6px 13px;">مهزوز: ${s}</span>
+          <span class="tag tag-w" style="font-size:0.86rem;padding:6px 13px;">ضعيف: ${w}</span>
         </div>
         <div class="actions-row" style="justify-content:center;">
-          <button class="btn btn-primary" onclick="resetQuiz()">🔄 اختبار جديد</button>
-          <button class="btn btn-outline" onclick="switchTab('review')">🗓️ الذهاب لورد المراجعة</button>
+          <button class="btn btn-primary" onclick="resetQuiz()">اختبار جديد</button>
+          <button class="btn btn-outline" onclick="switchTab('review')">الذهاب لورد المراجعة</button>
         </div>
       </div>
     `;
@@ -2315,24 +2703,24 @@ function renderQuizCard() {
         <div class="quiz-surah">${surahs}</div>
         <div style="font-size:0.78rem;color:var(--muted);">الحالة السابقة: ${statusArabic(pd.status)}</div>
 
-        <div class="actions-row" style="justify-content:center;margin-top:12px;">
-          <button class="btn btn-soft btn-sm" onclick="openPageReader(${p})">📖 فتح نص الصفحة للتحقق وتحديد الأخطاء</button>
-          ${(pd.note || muts.length || bms.length) && !quizState.showHint ? `<button class="btn btn-outline btn-sm" onclick="quizState.showHint=true;renderQuizCard();">👁️ إظهار ملاحظاتي</button>` : ''}
+        <div class="actions-row" style="justify-content:center;margin-top:14px;">
+          <button class="btn btn-soft btn-sm" onclick="openPageReader(${p})">فتح نص الصفحة للتحقق وتحديد الأخطاء</button>
+          ${(pd.note || muts.length || bms.length) && !quizState.showHint ? `<button class="btn btn-outline btn-sm" onclick="quizState.showHint=true;renderQuizCard();">إظهار ملاحظاتي</button>` : ''}
         </div>
 
         ${quizState.showHint ? `
-          <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:9px;text-align:right;font-size:0.8rem;margin-top:10px;">
-            ${pd.note ? `<div>📝 <b>ملاحظتك:</b> ${escapeHtml(pd.note)}</div>` : ''}
-            ${bms.map(b => `<div>🔖 <b>آية ${b.ayah}:</b> ${escapeHtml(b.note || BOOKMARK_REASONS[b.reason]?.label || '')}</div>`).join('')}
-            ${muts.map(m => `<div>🔗 <b>متشابه مع ص ${m.p1===p?m.p2:m.p1}:</b> ${escapeHtml(m.note)}</div>`).join('')}
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;text-align:right;font-size:0.82rem;margin-top:12px;">
+            ${pd.note ? `<div><b>ملاحظتك:</b> ${escapeHtml(pd.note)}</div>` : ''}
+            ${bms.map(b => `<div><b>آية ${b.ayah}:</b> ${escapeHtml(b.note || BOOKMARK_REASONS[b.reason]?.label || '')}</div>`).join('')}
+            ${muts.map(m => `<div><b>متشابه مع ص ${m.p1===p?m.p2:m.p1}:</b> ${escapeHtml(m.note)}</div>`).join('')}
           </div>
         ` : ''}
 
         <div style="font-size:0.82rem;font-weight:700;margin-top:18px;">كيف كان أداؤك في التسميع؟</div>
         <div class="quiz-grade-row">
-          <button class="btn" style="background:var(--mastered-bg);color:var(--mastered);border:1px solid var(--mastered-border);" onclick="gradeQuiz('mastered')">🟢 متقن</button>
-          <button class="btn" style="background:var(--shaky-bg);color:var(--shaky);border:1px solid var(--shaky-border);" onclick="gradeQuiz('shaky')">🟡 مهزوز</button>
-          <button class="btn" style="background:var(--weak-bg);color:var(--weak);border:1px solid var(--weak-border);" onclick="gradeQuiz('weak')">🔴 ضعيف</button>
+          <button class="btn" style="background:var(--mastered-bg);color:var(--mastered);border:1px solid var(--mastered-border);" onclick="gradeQuiz('mastered')">متقن</button>
+          <button class="btn" style="background:var(--shaky-bg);color:var(--shaky);border:1px solid var(--shaky-border);" onclick="gradeQuiz('shaky')">مهزوز</button>
+          <button class="btn" style="background:var(--weak-bg);color:var(--weak);border:1px solid var(--weak-border);" onclick="gradeQuiz('weak')">ضعيف</button>
         </div>
       </div>
     </div>
@@ -2355,7 +2743,7 @@ function resetQuiz() {
 }
 
 // ========================
-// 11. MUTASHABIHAT (MY GUIDE, LIBRARY, SMART IMPORT)
+// 11. MUTASHABIHAT
 // ========================
 function setMutSub(sub) {
   ['my', 'lib', 'imp'].forEach(k => {
@@ -2395,7 +2783,7 @@ function addManualMutashabih() {
   document.getElementById('mutP2').value = '';
   document.getElementById('mutNote').value = '';
   renderMyMutashabihat();
-  showToast('تم حفظ الربط التبادلي للمتشابه 🔗');
+  showToast('تم حفظ الربط التبادلي للمتشابه');
 }
 
 function renderMyMutashabihat() {
@@ -2434,9 +2822,9 @@ function renderMyMutashabihat() {
       </div>
       <div style="font-size:0.84rem;color:var(--text);">${escapeHtml(m.note || 'بدون وصف')}</div>
       <div class="actions-row">
-        <button class="btn btn-soft btn-sm" onclick="reviewMutPair(${m.p1}, ${m.p2})">✓ تمت مراجعتهما معاً اليوم</button>
-        <button class="btn btn-outline btn-sm" onclick="openPageReader(${m.p1})">📖 قراءة ص ${m.p1}</button>
-        <button class="btn btn-outline btn-sm" onclick="openPageReader(${m.p2})">📖 قراءة ص ${m.p2}</button>
+        <button class="btn btn-soft btn-sm" onclick="reviewMutPair(${m.p1}, ${m.p2})">تمت مراجعتهما معاً اليوم</button>
+        <button class="btn btn-outline btn-sm" onclick="openPageReader(${m.p1})">قراءة ص ${m.p1}</button>
+        <button class="btn btn-outline btn-sm" onclick="openPageReader(${m.p2})">قراءة ص ${m.p2}</button>
       </div>
     </div>
   `).join('');
@@ -2449,7 +2837,7 @@ function reviewMutPair(p1, p2) {
     setPageData(p, { status: cur.status === 'none' ? 'mastered' : cur.status, lastReviewed: t }, true);
   });
   renderGlobalStats();
-  showToast(`تم تسجيل مراجعة ص ${p1} و ص ${p2} معاً اليوم ✓`);
+  showToast(`تم تسجيل مراجعة ص ${p1} و ص ${p2} معاً اليوم`);
 }
 
 function deleteMut(id) {
@@ -2467,13 +2855,13 @@ function renderMutLibrary() {
     return `
       <div class="card">
         <div class="card-title">
-          <span>📂 ${cat} (${list.length})</span>
+          <span>${cat} (${list.length})</span>
           <button class="btn btn-soft btn-sm" onclick="addLibraryCategory('${escapeAttr(cat)}')">+ إضافة التصنيف كاملاً</button>
         </div>
         ${list.map(item => {
           const added = state.mutashabihat.some(m => m.p1 === Math.min(item.p1,item.p2) && m.p2 === Math.max(item.p1,item.p2));
           return `
-            <div style="border-top:1px solid var(--border);padding:9px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div style="border-top:1px solid var(--border);padding:10px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
               <div style="flex:1;min-width:200px;">
                 <div style="font-size:0.84rem;font-weight:800;color:var(--primary);">${pageLabel(item.p1)} ⇄ ${pageLabel(item.p2)}</div>
                 <div style="font-size:0.8rem;color:var(--muted);">${item.note}</div>
@@ -2490,7 +2878,7 @@ function renderMutLibrary() {
 function addLibraryItem(p1, p2, note) {
   const ok = addMutashabihRecord(p1, p2, note);
   renderMutLibrary();
-  showToast(ok ? 'تمت الإضافة لدليلك الشخصي ✓' : 'هذا المتشابه موجود مسبقاً في دليلك');
+  showToast(ok ? 'تمت الإضافة لدليلك الشخصي' : 'هذا المتشابه موجود مسبقاً');
 }
 
 function addLibraryCategory(cat) {
@@ -2499,15 +2887,14 @@ function addLibraryCategory(cat) {
     if (addMutashabihRecord(x.p1, x.p2, x.note)) count++;
   });
   renderMutLibrary();
-  showToast(count ? `تمت إضافة ${count} متشابهات من «${cat}» ✓` : 'جميع متشابهات هذا التصنيف مضافة مسبقاً');
+  showToast(count ? `تمت إضافة ${count} متشابهات من «${cat}»` : 'جميع متشابهات هذا التصنيف مضافة مسبقاً');
 }
 
-// Smart Import (Gemini API + Offline Local Parser)
 function saveApiKey() {
   const k = document.getElementById('geminiKeyInput').value.trim();
   if (!k) { localStorage.removeItem(API_KEY_STORAGE); return showToast('تم مسح المفتاح'); }
   localStorage.setItem(API_KEY_STORAGE, k);
-  showToast('تم حفظ مفتاح Gemini محلياً على جهازك ✓');
+  showToast('تم حفظ مفتاح Gemini محلياً على جهازك');
 }
 
 function handleSmartFileSelect(input) {
@@ -2518,7 +2905,7 @@ function handleSmartFileSelect(input) {
   reader.onload = () => {
     const base64 = reader.result.split(',')[1];
     smartFileData = { base64, mimeType: file.type || 'application/pdf', name: file.name };
-    document.getElementById('smartFileLabel').textContent = `✅ تم اختيار الملف: ${file.name}`;
+    document.getElementById('smartFileLabel').textContent = `تم اختيار الملف: ${file.name}`;
   };
   reader.readAsDataURL(file);
 }
@@ -2535,22 +2922,20 @@ async function runSmartExtract(mode) {
       return;
     }
     showPreviewTable(items);
-    statusEl.textContent = `✅ تم استخراج ${items.length} متشابه محلياً.`;
+    statusEl.textContent = `تم استخراج ${items.length} متشابه محلياً.`;
     return;
   }
 
   const apiKey = (localStorage.getItem(API_KEY_STORAGE) || document.getElementById('geminiKeyInput').value).trim();
   if (!apiKey) {
-    statusEl.innerHTML = '⚠️ يرجى فتح قسم <b>«إعداد مفتاح Gemini API»</b> أعلاه وإدخال مفتاحك المجاني أولاً (أو استخدم الاستخراج النصي المحلي).';
+    statusEl.innerHTML = 'يرجى فتح قسم <b>«إعداد مفتاح Gemini API»</b> أعلاه وإدخال مفتاحك المجاني أولاً (أو استخدم الاستخراج النصي المحلي).';
     return;
   }
-  if (!smartFileData && !text) {
-    return showToast('اختر ملف PDF/صورة أو الصق نصاً أولاً');
-  }
+  if (!smartFileData && !text) return showToast('اختر ملف PDF/صورة أو الصق نصاً أولاً');
 
   const btn = document.getElementById('btnGeminiExtract');
   btn.disabled = true;
-  statusEl.textContent = '⏳ جاري التحليل واستخراج المتشابهات وتحديد أرقام صفحات مصحف المدينة...';
+  statusEl.textContent = 'جاري التحليل واستخراج المتشابهات وتحديد أرقام صفحات مصحف المدينة...';
 
   try {
     const prompt = `أنت خبير في متشابهات القرآن الكريم ومصحف المدينة النبوية (604 صفحات، برواية حفص).
@@ -2588,10 +2973,10 @@ async function runSmartExtract(mode) {
       statusEl.textContent = 'لم يتمكن النموذج من استخراج أزواج متشابهات صالحة من الملف/النص.';
     } else {
       showPreviewTable(valid);
-      statusEl.textContent = `✅ تم استخراج ${valid.length} متشابه بدقة! راجعها وعدّل ما يلزم ثم اضغط حفظ.`;
+      statusEl.textContent = `تم استخراج ${valid.length} متشابه بدقة! راجعها وعدّل ما يلزم ثم اضغط حفظ.`;
     }
   } catch (err) {
-    statusEl.textContent = `❌ تعذر الاتصال بـ Gemini API: ${err.message}`;
+    statusEl.textContent = `تعذر الاتصال بـ Gemini API: ${err.message}`;
   } finally {
     btn.disabled = false;
   }
@@ -2610,9 +2995,7 @@ function localParseMutashabihat(text) {
     const normAr = normalizeAr(norm);
     const foundSurahs = [];
     for (const s of SURAHS) {
-      if (s.name.length >= 3 && normAr.includes(normalizeAr(s.name))) {
-        foundSurahs.push(s);
-      }
+      if (s.name.length >= 3 && normAr.includes(normalizeAr(s.name))) foundSurahs.push(s);
     }
     if (foundSurahs.length >= 2) {
       out.push({ p1: foundSurahs[0].start, p2: foundSurahs[1].start, note: line });
@@ -2649,7 +3032,7 @@ function commitPreviewMutashabihat() {
   });
   document.getElementById('previewCard').style.display = 'none';
   setMutSub('my');
-  showToast(`تم حفظ ${added} متشابه في دليلك الشخصي ✓`);
+  showToast(`تم حفظ ${added} متشابه في دليلك الشخصي`);
 }
 
 // ========================
@@ -2674,28 +3057,24 @@ function generateAnalysisReport() {
     if (pd.status === 'shaky') shakyPages.push(pd.note ? `${p} (${pd.note})` : String(p));
   }
 
-  let r = `📊 تقرير مقياس الحفظ — ${todayStr()}\n`;
+  let r = `تقرير مقياس الحفظ — ${todayStr()}\n`;
   r += `━━━━━━━━━━━━━━━━━━━━\n`;
   r += `• السور المحفوظة بالكامل: ${completedSurahs} / 114 سورة\n`;
   r += `• الصفحات المحفوظة: ${g.memorized} / 604 (قوة الإتقان: ${g.score}%)\n`;
-  r += `• التوزيع: 🟢 متقن ${g.mastered} | 🟡 مهزوز ${g.shaky} | 🔴 ضعيف ${g.weak} | ⏰ متأخر ${g.overdue}\n`;
+  r += `• التوزيع: متقن ${g.mastered} | مهزوز ${g.shaky} | ضعيف ${g.weak} | متأخر ${g.overdue}\n`;
   r += `• الآيات المعلّمة (Bookmarks): ${bms.length} | المتشابهات: ${state.mutashabihat.length}\n\n`;
 
   if (weakSurahs.length) {
-    r += `🎯 أكثر السور حاجة للتثبيت:\n`;
+    r += `أكثر السور حاجة للتثبيت:\n`;
     weakSurahs.forEach(s => {
       r += `- سورة ${s.name} (${s.score}%): ضعيف ${s.weak}، مهزوز ${s.shaky}\n`;
     });
     r += `\n`;
   }
-  if (weakPages.length) {
-    r += `🔴 الصفحات الضعيفة (${weakPages.length}):\n${weakPages.slice(0, 35).join('، ')}\n\n`;
-  }
-  if (shakyPages.length) {
-    r += `🟡 الصفحات المهزوزة (${shakyPages.length}):\n${shakyPages.slice(0, 35).join('، ')}\n\n`;
-  }
+  if (weakPages.length) r += `الصفحات الضعيفة (${weakPages.length}):\n${weakPages.slice(0, 35).join('، ')}\n\n`;
+  if (shakyPages.length) r += `الصفحات المهزوزة (${shakyPages.length}):\n${shakyPages.slice(0, 35).join('، ')}\n\n`;
   if (bms.length) {
-    r += `🔖 أبرز الآيات المعلّمة (${bms.length}):\n`;
+    r += `أبرز الآيات المعلّمة (${bms.length}):\n`;
     bms.slice(0, 20).forEach(b => {
       const lbl = BOOKMARK_REASONS[b.reason]?.label || 'علامة';
       r += `- ${b.surahName} (${b.ayah}) [ص ${b.page} - ${lbl}]${b.note ? ': ' + b.note : ''}\n`;
@@ -2713,12 +3092,12 @@ async function copyAnalysisReport() {
   document.getElementById('reportPreview').value = txt;
   try {
     await navigator.clipboard.writeText(txt);
-    showToast('تم نسخ التقرير للحافظة! يمكنك لصقه في المحادثة 📋');
+    showToast('تم نسخ التقرير للحافظة');
   } catch {
     const ta = document.getElementById('reportPreview');
     ta.select();
     document.execCommand('copy');
-    showToast('تم نسخ التقرير 📋');
+    showToast('تم نسخ التقرير');
   }
 }
 
@@ -2729,7 +3108,7 @@ function exportBackup() {
   a.download = `miqyas-hifz-backup-${todayStr()}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
-  showToast('تم تنزيل ملف النسخة الاحتياطية 💾');
+  showToast('تم تنزيل ملف النسخة الاحتياطية');
 }
 
 function importBackup(input) {
@@ -2740,12 +3119,9 @@ function importBackup(input) {
   reader.onload = () => {
     try {
       const data = JSON.parse(reader.result);
+      if (isDemoMode) exitDemoMode();
       if (mode === 'replace') {
-        state = {
-          ...defaultState(),
-          ...data,
-          ayahBookmarks: data.ayahBookmarks || {}
-        };
+        state = { ...defaultState(), ...data, ayahBookmarks: data.ayahBookmarks || {} };
       } else {
         state.pages = { ...state.pages, ...(data.pages || {}) };
         state.ayahBookmarks = { ...state.ayahBookmarks, ...(data.ayahBookmarks || {}) };
@@ -2757,10 +3133,9 @@ function importBackup(input) {
       }
       saveState();
       applyTheme();
-      renderGlobalStats();
-      renderMushaf();
+      renderAll();
       refreshReportPreview();
-      showToast(mode === 'merge' ? 'تم دمج البيانات بنجاح ✓' : 'تم استبدال البيانات بنجاح ✓');
+      showToast(mode === 'merge' ? 'تم دمج البيانات بنجاح' : 'تم استبدال البيانات بنجاح');
     } catch {
       showToast('ملف JSON غير صالح!');
     }
@@ -2772,10 +3147,10 @@ function importBackup(input) {
 function resetAllData() {
   if (!confirm('هل أنت متأكد من مسح جميع تقييمات الصفحات وعلامات الآيات والمتشابهات؟')) return;
   if (!confirm('تأكيد نهائي: لا يمكن التراجع بعد التصفير إلا بوجود نسخة احتياطية JSON.')) return;
+  if (isDemoMode) exitDemoMode();
   state = defaultState();
   saveState();
-  renderGlobalStats();
-  renderMushaf();
+  renderAll();
   refreshReportPreview();
   showToast('تم تصفير جميع البيانات');
 }
@@ -2784,7 +3159,7 @@ function resetAllData() {
 // 13. HELPERS & INIT
 // ========================
 function statusArabic(st) {
-  return st === 'mastered' ? '🟢 متقن' : st === 'shaky' ? '🟡 مهزوز' : st === 'weak' ? '🔴 ضعيف' : '⚪ غير محفوظ';
+  return st === 'mastered' ? 'متقن' : st === 'shaky' ? 'مهزوز' : st === 'weak' ? 'ضعيف' : 'غير محفوظ';
 }
 function escapeHtml(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -2793,11 +3168,18 @@ function escapeAttr(s) {
   return escapeHtml(s).replace(/'/g, '&#39;');
 }
 
+function renderAll() {
+  renderGlobalStats();
+  renderMushaf();
+  if (document.getElementById('tab-review').classList.contains('active')) renderReview();
+  if (document.getElementById('tab-mutashabihat').classList.contains('active')) renderMyMutashabihat();
+  if (document.getElementById('tab-backup').classList.contains('active')) refreshReportPreview();
+}
+
 // Boot
 applyTheme();
 initQuickFillSelects();
-renderGlobalStats();
-renderMushaf();
+renderAll();
 </script>
 </body>
 </html>
