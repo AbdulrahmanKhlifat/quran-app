@@ -7,22 +7,25 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="مقياس الحفظ" />
+  <meta name="apple-mobile-web-app-title" content="أتقن" />
   <meta name="description" content="مِقياس الحِفظ — تطبيق تفاعلي هجين لمتابعة وتثبيت حفظ القرآن الكريم بالصفحات والسور والأجزاء، مع قارئ المصحف وعلامات الآيات (Bookmarks) والتكرار المتباعد ودليل المتشابهات." />
 
   <!-- Open Graph / LinkedIn Share Metadata -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="مِقياس الحِفظ — تطبيق ذكي لتثبيت ومراجعة القرآن الكريم" />
+  <meta property="og:title" content="أتقن — مقياس حفظ القرآن الكريم" />
+  <meta property="og:image" content="https://abdulrahmankhlifat.github.io/quran-app/icon.png" />
   <meta property="og:description" content="نظام هجين (114 سورة × 604 صفحات) للتكرار المتباعد، اختبار عشوائي موزون، قارئ صفحات المصحف مع تحديد آيات الأخطاء، ودليل متشابهات ذكي. يعمل أوفلاين بدون تسجيل." />
   <meta property="og:locale" content="ar_AR" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="مِقياس الحِفظ — متابعة وتثبيت حفظ القرآن الكريم" />
+  <meta name="twitter:title" content="أتقن — مقياس حفظ القرآن الكريم" />
+  <meta name="twitter:image" content="https://abdulrahmankhlifat.github.io/quran-app/icon.png" />
   <meta name="twitter:description" content="نظام هجين للتكرار المتباعد، قارئ المصحف وعلامات الآيات، المُمتحِن الذكي، ودليل المتشابهات." />
 
-  <title>مِقياس الحِفظ — متابعة وتثبيت حفظ القرآن الكريم</title>
+  <title>أتقن — مقياس حفظ القرآن الكريم</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23071216'/%3E%3Crect x='6' y='6' width='116' height='116' rx='24' fill='%230f2622' stroke='%2310b981' stroke-width='4'/%3E%3Cpath d='M33 38c0-4 4-8 8-8h18c6 0 10 4 10 10v53c-3-4-8-6-13-6H41c-4 0-8-4-8-8V38z' fill='%2310b981'/%3E%3Cpath d='M95 38c0-4-4-8-8-8H69c-6 0-10 4-10 10v53c3-4 8-6 13-6h15c4 0 8-4 8-8V38z' fill='%23eab308'/%3E%3C/svg%3E" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23071216'/%3E%3Crect x='6' y='6' width='116' height='116' rx='24' fill='%230f2622' stroke='%2310b981' stroke-width='4'/%3E%3Cpath d='M33 38c0-4 4-8 8-8h18c6 0 10 4 10 10v53c-3-4-8-6-13-6H41c-4 0-8-4-8-8V38z' fill='%2310b981'/%3E%3Cpath d='M95 38c0-4-4-8-8-8H69c-6 0-10 4-10 10v53c3-4 8-6 13-6h15c4 0 8-4 8-8V38z' fill='%23eab308'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
+  <link rel="apple-touch-icon" href="icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
@@ -833,12 +836,16 @@
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
         </div>
         <div>
-          <h1>مِقياس الحِفظ</h1>
-          <p>متابعة وتثبيت حفظ القرآن الكريم</p>
+          <h1>أتقن</h1>
+          <p>مقياس حفظ القرآن الكريم</p>
         </div>
       </div>
 
       <div class="top-actions">
+        <button class="btn btn-primary btn-sm" id="pwaInstallBtn" style="display:none;padding:7px 12px;border-radius:999px;" onclick="triggerPwaInstall()" title="تثبيت التطبيق على جهازك">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>تثبيت</span>
+        </button>
         <button class="icon-circle gold" onclick="openBookmarksView()" title="الآيات المعلّمة">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
           <span class="icon-badge empty" id="topBmCount">0</span>
@@ -880,7 +887,7 @@
     <!-- Visitor Onboarding Strip (shown only when empty and not in demo mode) -->
     <section class="welcome-card" id="welcomeCard" style="display:none;">
       <div>
-        <h3>أهلاً بك في مِقياس الحِفظ</h3>
+        <h3>أهلاً بك في أتقن — مقياس الحفظ</h3>
         <p>جرّب التطبيق فوراً ببيانات تجريبية جاهزة، أو حدّد مقدار حفظك الحالي بضغطة زر.</p>
       </div>
       <div class="actions-row">
@@ -3174,6 +3181,43 @@ function renderAll() {
   if (document.getElementById('tab-review').classList.contains('active')) renderReview();
   if (document.getElementById('tab-mutashabihat').classList.contains('active')) renderMyMutashabihat();
   if (document.getElementById('tab-backup').classList.contains('active')) refreshReportPreview();
+}
+
+
+// ========================
+// 14. PWA SERVICE WORKER & INSTALL PROMPT
+// ========================
+let deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const btn = document.getElementById('pwaInstallBtn');
+  if (btn) btn.style.display = 'inline-flex';
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  const btn = document.getElementById('pwaInstallBtn');
+  if (btn) btn.style.display = 'none';
+  showToast('تم تثبيت تطبيق أتقن على جهازك بنجاح');
+});
+
+async function triggerPwaInstall() {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  const choice = await deferredInstallPrompt.userChoice;
+  if (choice && choice.outcome === 'accepted') {
+    deferredInstallPrompt = null;
+    const btn = document.getElementById('pwaInstallBtn');
+    if (btn) btn.style.display = 'none';
+  }
+}
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
 }
 
 // Boot
