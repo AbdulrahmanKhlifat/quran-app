@@ -1,6 +1,6 @@
 {
-  "name": "مِقياس الحِفظ — متابعة وتثبيت حفظ القرآن الكريم",
-  "short_name": "مقياس الحفظ",
+  "name": "أتقن — مقياس حفظ القرآن الكريم",
+  "short_name": "أتقن",
   "description": "تطبيق ويب تفاعلي هجين لمتابعة وتثبيت حفظ القرآن الكريم بالصفحات والسور والأجزاء، مع قارئ المصحف وعلامات الآيات والتكرار المتباعد والمتشابهات.",
   "start_url": "./index.html",
   "scope": "./",
@@ -12,9 +12,9 @@
   "theme_color": "#071216",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23071216'/%3E%3Crect x='24' y='24' width='464' height='464' rx='96' fill='%230f2622' stroke='%2310b981' stroke-width='14'/%3E%3Cpath d='M132 152c0-18 14-32 32-32h72c22 0 40 18 40 40v212c-12-16-30-24-52-24h-60c-18 0-32-14-32-32V152z' fill='%2310b981' opacity='0.95'/%3E%3Cpath d='M380 152c0-18-14-32-32-32h-72c-22 0-40 18-40 40v212c12-16 30-24 52-24h60c18 0 32-14 32-32V152z' fill='%23eab308' opacity='0.95'/%3E%3C/svg%3E",
+      "src": "./icon.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]
