@@ -721,6 +721,10 @@
       display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
       margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
     }
+    @media (max-width: 480px) {
+      .reader-toolbar .btn-sm { padding: 6px 9px; font-size: 0.74rem; }
+      .reader-audio-bar .audio-select { min-width: 120px; }
+    }
     .mushaf-sheet {
       background: var(--mushaf-paper);
       border: 1.5px solid var(--mushaf-border);
@@ -1177,6 +1181,340 @@
       border: 1px solid var(--border-strong);
       box-shadow: var(--shadow);
     }
+
+    /* === TAJWEED INTERACTIVE MODE (CSS-ONLY FOCUS FILTERS) === */
+    .btn-tajweed-on {
+      background: rgba(34, 197, 94, 0.16) !important;
+      border-color: rgba(34, 197, 94, 0.5) !important;
+      color: #22c55e !important;
+    }
+    [data-theme="light"] .btn-tajweed-on {
+      background: #dcfce7 !important;
+      border-color: #4ade80 !important;
+      color: #15803d !important;
+    }
+    .btn-audio-on {
+      background: var(--primary-soft) !important;
+      border-color: var(--primary-border) !important;
+      color: var(--primary) !important;
+    }
+
+    .tajweed-bar {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 9px 11px;
+      margin-bottom: 10px;
+    }
+    .tajweed-bar-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 7px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-weight: 700;
+      flex-wrap: wrap;
+    }
+    .tajweed-pill {
+      white-space: nowrap;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background-color 0.14s, border-color 0.14s, color 0.14s;
+    }
+    .tajweed-pill.active {
+      background: var(--surface-elev);
+      border-color: var(--primary-border);
+      color: var(--text);
+      font-weight: 800;
+    }
+    .tj-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .tj-dot-ghunnah { background: #22c55e; }
+    .tj-dot-ikhafa { background: #f59e0b; }
+    .tj-dot-qalqalah { background: #38bdf8; }
+    .tj-dot-madd { background: #fb7185; }
+
+    /* Palette variables (dark default + light paper contrast) */
+    :root {
+      --tj-ghunnah: #34d399;
+      --tj-ghunnah-bg: rgba(52, 211, 153, 0.14);
+      --tj-idgham-wo: #94a3b8;
+      --tj-idgham-wo-bg: rgba(148, 163, 184, 0.14);
+      --tj-ikhafa: #fbbf24;
+      --tj-ikhafa-bg: rgba(251, 191, 36, 0.14);
+      --tj-iqlab: #2dd4bf;
+      --tj-iqlab-bg: rgba(45, 212, 191, 0.14);
+      --tj-qalqalah: #38bdf8;
+      --tj-qalqalah-bg: rgba(56, 189, 248, 0.16);
+      --tj-madd-strong: #fb7185;
+      --tj-madd-strong-bg: rgba(251, 113, 133, 0.16);
+      --tj-madd-perm: #e879f9;
+      --tj-madd-perm-bg: rgba(232, 121, 249, 0.14);
+      --tj-madd-norm: #f9a8d4;
+      --tj-madd-norm-bg: rgba(249, 168, 212, 0.12);
+    }
+    [data-theme="light"] {
+      --tj-ghunnah: #15803d;
+      --tj-ghunnah-bg: rgba(22, 163, 74, 0.12);
+      --tj-idgham-wo: #64748b;
+      --tj-idgham-wo-bg: rgba(100, 116, 139, 0.12);
+      --tj-ikhafa: #b45309;
+      --tj-ikhafa-bg: rgba(217, 119, 6, 0.12);
+      --tj-iqlab: #0f766e;
+      --tj-iqlab-bg: rgba(13, 148, 136, 0.12);
+      --tj-qalqalah: #0369a1;
+      --tj-qalqalah-bg: rgba(2, 132, 199, 0.12);
+      --tj-madd-strong: #be123c;
+      --tj-madd-strong-bg: rgba(225, 29, 72, 0.11);
+      --tj-madd-perm: #86198f;
+      --tj-madd-perm-bg: rgba(162, 28, 175, 0.1);
+      --tj-madd-norm: #be185d;
+      --tj-madd-norm-bg: rgba(219, 39, 119, 0.08);
+    }
+
+    tajweed {
+      color: inherit;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+
+    /* ALL rules colored when filter="all" */
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="all"] tajweed.ghunnah,
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="all"] tajweed.idgham_ghunnah,
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="all"] tajweed.idgham_shafawi,
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="all"] tajweed.idgham_mutajanisayn,
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="all"] tajweed.idgham_mutaqaribayn {
+      color: var(--tj-ghunnah);
+    }
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="all"] tajweed.idgham_wo_ghunnah {
+      color: var(--tj-idgham-wo);
+      text-decoration: underline dotted var(--tj-idgham-wo);
+      text-underline-offset: 4px;
+    }
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="all"] tajweed.ikhafa,
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="all"] tajweed.ikhafa_shafawi {
+      color: var(--tj-ikhafa);
+    }
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="all"] tajweed.iqlab {
+      color: var(--tj-iqlab);
+    }
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="all"] tajweed.qalqalah {
+      color: var(--tj-qalqalah);
+    }
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="all"] tajweed.madda_necessary,
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="all"] tajweed.madda_obligatory {
+      color: var(--tj-madd-strong);
+    }
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="all"] tajweed.madda_permissible {
+      color: var(--tj-madd-perm);
+    }
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="all"] tajweed.madda_normal {
+      color: var(--tj-madd-norm);
+    }
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="all"] tajweed.ham_wasl,
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="all"] tajweed.laam_shamsiyah,
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="all"] tajweed.slnt {
+      opacity: 0.62;
+    }
+
+    /* Single-rule focus filters (60fps pure CSS — zero DOM rebuild!) */
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="ghunnah"] tajweed.ghunnah,
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="ghunnah"] tajweed.idgham_ghunnah,
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="ghunnah"] tajweed.idgham_shafawi,
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="ghunnah"] tajweed.idgham_mutajanisayn,
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="ghunnah"] tajweed.idgham_mutaqaribayn {
+      color: var(--tj-ghunnah);
+      background: var(--tj-ghunnah-bg);
+    }
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="ghunnah"] tajweed.idgham_wo_ghunnah {
+      color: var(--tj-idgham-wo);
+      background: var(--tj-idgham-wo-bg);
+    }
+
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="ikhafa"] tajweed.ikhafa,
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="ikhafa"] tajweed.ikhafa_shafawi {
+      color: var(--tj-ikhafa);
+      background: var(--tj-ikhafa-bg);
+    }
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="ikhafa"] tajweed.iqlab {
+      color: var(--tj-iqlab);
+      background: var(--tj-iqlab-bg);
+    }
+
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="qalqalah"] tajweed.qalqalah {
+      color: var(--tj-qalqalah);
+      background: var(--tj-qalqalah-bg);
+    }
+
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="madd"] tajweed.madda_necessary,
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="madd"] tajweed.madda_obligatory {
+      color: var(--tj-madd-strong);
+      background: var(--tj-madd-strong-bg);
+    }
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="madd"] tajweed.madda_permissible {
+      color: var(--tj-madd-perm);
+      background: var(--tj-madd-perm-bg);
+    }
+    .mushaf-sheet.tajweed-on[data-tajweed-filter="madd"] tajweed.madda_normal {
+      color: var(--tj-madd-norm);
+      background: var(--tj-madd-norm-bg);
+    }
+
+    /* Never leak Tajweed colors in Mask/Test mode */
+    .mushaf-sheet.mask-active tajweed {
+      color: inherit !important;
+      background: none !important;
+      text-decoration: none !important;
+      opacity: 1 !important;
+      pointer-events: none;
+    }
+
+    /* Active playing ayah highlight */
+    .ayah-span.playing-ayah {
+      background: var(--primary-soft);
+      box-shadow: inset 0 -2px 0 var(--primary);
+    }
+
+    /* Tap-to-Explain Card */
+    .tj-explain-card {
+      background: var(--surface-2);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 15px;
+      padding: 13px 14px;
+      margin-top: 12px;
+    }
+    .tj-explain-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .tj-rule-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 900;
+      font-size: 0.94rem;
+    }
+    .tj-sample {
+      font-family: 'Amiri', serif;
+      font-size: 1.35rem;
+      padding: 2px 10px;
+      border-radius: 8px;
+      background: var(--mushaf-paper);
+      border: 1px solid var(--mushaf-border);
+      display: inline-block;
+      margin-left: 6px;
+    }
+    .tj-subtype-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 10px;
+      margin: 4px 0 10px;
+    }
+
+    /* Compact Audio Player Bar inside Reader */
+    .reader-audio-bar {
+      background: var(--surface-2);
+      border: 1px solid var(--primary-border);
+      border-radius: 14px;
+      padding: 9px 11px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .audio-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .audio-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .audio-btn {
+      width: 32px; height: 32px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      display: grid; place-items: center;
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+    .audio-btn.primary {
+      width: 36px; height: 34px;
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-ink);
+    }
+    .audio-btn:active { transform: scale(0.94); }
+    .audio-status {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text);
+      min-width: 0;
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .audio-row-bottom {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .audio-select {
+      flex: 1;
+      min-width: 150px;
+      padding: 5px 8px;
+      font-size: 0.76rem;
+      border-radius: 9px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+    }
+    .audio-chip {
+      padding: 5px 9px;
+      border-radius: 9px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .audio-chip.active {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+      color: var(--primary);
+    }
+    .storage-meta {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+      padding: 8px 11px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
   </style>
 </head>
 <body>
@@ -1571,6 +1909,7 @@
 
       <div class="card">
         <div class="card-title" style="color:var(--weak);">إدارة التخزين</div>
+        <div class="storage-meta" id="storageUsageText">المساحة المستخدمة محلياً: جاري الحساب...</div>
         <div class="actions-row">
           <button class="btn btn-outline btn-sm" onclick="clearQuranCache()">مسح ذاكرة صفحات المصحف المؤقتة</button>
           <button class="btn btn-danger btn-sm" onclick="resetAllData()">تصفير جميع البيانات</button>
@@ -1670,8 +2009,10 @@
       <div class="modal-body">
         <div class="reader-toolbar">
           <div class="actions-row">
-            <button class="btn btn-outline btn-sm" id="btnMaskToggle" onclick="toggleReaderMask()">وضع الاختبار (إخفاء)</button>
+            <button class="btn btn-outline btn-sm" id="btnMaskToggle" onclick="toggleReaderMask()">وضع الاختبار</button>
             <button class="btn btn-outline btn-sm" id="btnRevealAll" style="display:none;" onclick="revealAllMasked()">إظهار الكل</button>
+            <button class="btn btn-outline btn-sm" id="btnTajweedToggle" onclick="toggleTajweedMode()">تجويد</button>
+            <button class="btn btn-outline btn-sm" id="btnAudioToggle" onclick="toggleAudioBar()">استماع</button>
             <div class="font-stepper" title="تغيير حجم خط المصحف">
               <button onclick="adjustReaderFont(1)" aria-label="تكبير الخط">أ+</button>
               <button onclick="adjustReaderFont(-1)" aria-label="تصغير الخط">أ-</button>
@@ -1680,16 +2021,48 @@
           <div class="actions-row" id="readerStatusBtns"></div>
         </div>
 
+        <div class="tajweed-bar" id="tajweedBar" style="display:none;">
+          <div class="tajweed-bar-head">
+            <span>وضع التجويد التفاعلي — اختر حكماً للتركيز أو اضغط على حرف ملوّن لشرحه</span>
+            <span id="tajweedStatusNote" style="color:var(--primary);"></span>
+          </div>
+          <div class="pills" id="tajweedFilterPills">
+            <button class="tajweed-pill active" data-tjf="all" onclick="setTajweedFilter('all')">الكل</button>
+            <button class="tajweed-pill" data-tjf="ghunnah" onclick="setTajweedFilter('ghunnah')"><i class="tj-dot tj-dot-ghunnah"></i>الغنة والإدغام</button>
+            <button class="tajweed-pill" data-tjf="ikhafa" onclick="setTajweedFilter('ikhafa')"><i class="tj-dot tj-dot-ikhafa"></i>الإخفاء والإقلاب</button>
+            <button class="tajweed-pill" data-tjf="qalqalah" onclick="setTajweedFilter('qalqalah')"><i class="tj-dot tj-dot-qalqalah"></i>القلقلة</button>
+            <button class="tajweed-pill" data-tjf="madd" onclick="setTajweedFilter('madd')"><i class="tj-dot tj-dot-madd"></i>المدود</button>
+          </div>
+        </div>
+
+        <div class="reader-audio-bar" id="readerAudioBar" style="display:none;">
+          <div class="audio-row-top">
+            <div class="audio-controls">
+              <button class="audio-btn primary" id="audioPlayBtn" onclick="toggleAudioPlay()" title="تشغيل / إيقاف مؤقت">▶</button>
+              <button class="audio-btn" onclick="stepAudioAyah(-1)" title="الآية السابقة">⏮</button>
+              <button class="audio-btn" onclick="stepAudioAyah(1)" title="الآية التالية">⏭</button>
+              <button class="audio-btn" onclick="stopAudioPlayback()" title="إيقاف">■</button>
+            </div>
+            <div class="audio-status" id="audioStatusText">جاهز لتلاوة الصفحة</div>
+          </div>
+          <div class="audio-row-bottom">
+            <select id="reciterSelect" class="audio-select" onchange="changeReciter(this.value)" aria-label="اختيار القارئ"></select>
+            <button class="audio-chip" id="audioRepeatBtn" onclick="cycleAudioRepeat()" title="تكرار الآية">تكرار: 1x</button>
+            <button class="audio-chip" id="audioSpeedBtn" onclick="cycleAudioSpeed()" title="سرعة التلاوة">1x</button>
+          </div>
+        </div>
+
         <div class="help-text" style="margin-bottom:10px;" id="readerHintText">
           اضغط على <b>أي آية</b> لتعليمها · اسحب يميناً أو يساراً لتقليب الصفحات.
         </div>
 
         <div id="readerMutBar"></div>
 
-        <div class="mushaf-sheet" id="mushafSheet">
+        <div class="mushaf-sheet" id="mushafSheet" data-tajweed-filter="all">
           <div class="empty-state">جاري تحميل نص الصفحة...</div>
         </div>
 
+        <div id="tajweedExplainContainer"></div>
         <div id="ayahEditorContainer"></div>
 
         <div class="reader-bottom-nav">
@@ -1869,6 +2242,47 @@ const BOOKMARK_REASONS = {
   general: { label: 'علامة مرجعية', tagClass: 'tag-m' }
 };
 
+const TAJWEED_SUBTYPES = {
+  madd: 'مدود',
+  ghunnah: 'غنة / إدغام',
+  ikhafa: 'إخفاء / إقلاب',
+  qalqalah: 'قلقلة',
+  tafkheem: 'تفخيم / ترقيق',
+  tashkeel: 'تشكيل / حركة'
+};
+
+const TAJWEED_RULES = {
+  ghunnah: { name: 'غنّة مشدّدة', group: 'ghunnah', colorVar: '--tj-ghunnah', desc: 'صوت رخيم يخرج من الخيشوم عند النون أو الميم المشدّدة بمقدار حركتين.' },
+  idgham_ghunnah: { name: 'إدغام بغنّة', group: 'ghunnah', colorVar: '--tj-ghunnah', desc: 'دمج النون الساكنة أو التنوين في حروف (ينمو) مع غنّة بمقدار حركتين.' },
+  idgham_shafawi: { name: 'إدغام شفوي', group: 'ghunnah', colorVar: '--tj-ghunnah', desc: 'دمج الميم الساكنة في ميم متحركة بعدها فتصيران ميماً مشدّدة مع غنّة حركتين.' },
+  idgham_wo_ghunnah: { name: 'إدغام بلا غنّة', group: 'ghunnah', colorVar: '--tj-idgham-wo', desc: 'دمج النون الساكنة أو التنوين في اللام أو الراء دمجاً كاملاً بدون غنّة.' },
+  idgham_mutajanisayn: { name: 'إدغام متجانسين', group: 'ghunnah', colorVar: '--tj-ghunnah', desc: 'دمج حرفين اتفقا مخرجاً واختلفا صفةً في حرف واحد مشدّد.' },
+  idgham_mutaqaribayn: { name: 'إدغام متقاربين', group: 'ghunnah', colorVar: '--tj-ghunnah', desc: 'دمج حرفين تقاربا مخرجاً وصفةً في الثاني مشدّداً.' },
+  ikhafa: { name: 'إخفاء حقيقي', group: 'ikhafa', colorVar: '--tj-ikhafa', desc: 'النطق بالنون الساكنة أو التنوين بصفة بين الإظهار والإدغام مع غنّة حركتين.' },
+  ikhafa_shafawi: { name: 'إخفاء شفوي', group: 'ikhafa', colorVar: '--tj-ikhafa', desc: 'إخفاء الميم الساكنة عند حرف الباء مع غنّة حركتين وتلامس لطيف للشفتين.' },
+  iqlab: { name: 'إقلاب', group: 'ikhafa', colorVar: '--tj-iqlab', desc: 'قلب النون الساكنة أو التنوين ميماً مخفاة عند حرف الباء مع غنّة حركتين.' },
+  qalqalah: { name: 'قلقلة', group: 'qalqalah', colorVar: '--tj-qalqalah', desc: 'اضطراب الصوت عند النطق بأحد حروف (قطب جد) ساكناً حتى يُسمع له نبرة واضحة.' },
+  madda_necessary: { name: 'مدّ لازم', group: 'madd', colorVar: '--tj-madd-strong', desc: 'إطالة الصوت بمقدار 6 حركات لزوماً لوجود سكون أصلي أو شدّة بعد حرف المد.' },
+  madda_obligatory: { name: 'مدّ واجب', group: 'madd', colorVar: '--tj-madd-strong', desc: 'إطالة الصوت 4–5 حركات عند التقاء حرف المد بالهمزة في كلمة واحدة (أو منفصل حسب الضبط).' },
+  madda_permissible: { name: 'مدّ جائز', group: 'madd', colorVar: '--tj-madd-perm', desc: 'مدّ منفصل أو عارض للسكون؛ يُمدّ 2 أو 4 أو 6 حركات بحسب القراءة وموضع الوقف.' },
+  madda_normal: { name: 'مدّ طبيعي', group: 'madd', colorVar: '--tj-madd-norm', desc: 'إطالة الصوت بمقدار حركتين فقط لعدم وجود همز أو سكون بعد حرف المد.' },
+  ham_wasl: { name: 'همزة وصل', group: 'helper', colorVar: '--muted', desc: 'تُنطق عند البدء بالكلمة وتسقط لفظاً عند وصلها بما قبلها.' },
+  laam_shamsiyah: { name: 'لام شمسية', group: 'helper', colorVar: '--muted', desc: 'لام التعريف التي تُكتب ولا تُنطق، وتُدغم في الحرف الشمسي الذي يليها.' },
+  slnt: { name: 'حرف صامت', group: 'helper', colorVar: '--muted', desc: 'حرف مرسوم في المصحف العثماني ويسقط نطقه في درج الكلام.' }
+};
+
+const RECITERS = [
+  { id: 'Husary_Muallim_128kbps', name: 'محمود خليل الحصري (المعلّم — للتجويد)' },
+  { id: 'Husary_128kbps', name: 'محمود خليل الحصري (مرتّل)' },
+  { id: 'Minshawy_Murattal_128kbps', name: 'محمد صديق المنشاوي (مرتّل)' },
+  { id: 'Alafasy_128kbps', name: 'مشاري راشد العفاسي' },
+  { id: 'Yasser_Ad-Dussary_128kbps', name: 'ياسر الدوسري' },
+  { id: 'Abdul_Basit_Murattal_64kbps', name: 'عبد الباسط عبد الصمد (خفيف)' }
+];
+
+const AUDIO_SPEEDS = [0.85, 1, 1.25];
+const AUDIO_REPEATS = [1, 3, 0]; // 0 = continuous loop on single ayah
+
 const MUTASHABIHAT_LIBRARY = [
   { cat: "البقرة وآل عمران والنساء", p1: 9, p2: 53, note: "البقرة (61) وآل عمران (21/112): ضربت عليهم الذلة والمسكنة / ويقتلون النبيين بغير حق" },
   { cat: "البقرة وآل عمران والنساء", p1: 12, p2: 53, note: "البقرة (80): أياماً معدودة — آل عمران (24): أياماً معدودات" },
@@ -1908,14 +2322,26 @@ const MUTASHABIHAT_LIBRARY = [
 const STORAGE_KEY = 'miqyas_hifz_v3';
 const API_KEY_STORAGE = 'miqyas_gemini_key';
 const QURAN_CACHE_KEY = 'miqyas_quran_page_cache_v1';
+const TAJWEED_CACHE_KEY = 'miqyas_tajweed_cache_v1';
 const LAST_PAGE_KEY = 'miqyas_last_page_v1';
+const QURAN_CACHE_MAX = 65;
+const TAJWEED_CACHE_MAX = 40;
 
 function defaultState() {
   return {
     pages: {},
     mutashabihat: [],
     ayahBookmarks: {},
-    settings: { dailyTarget: 10, staleDays: 30, theme: 'dark', readerFontSize: 1.56 },
+    settings: {
+      dailyTarget: 10,
+      staleDays: 30,
+      theme: 'dark',
+      readerFontSize: 1.56,
+      tajweedFilter: 'all',
+      reciter: 'Husary_Muallim_128kbps',
+      audioSpeed: 1,
+      audioRepeat: 1
+    },
     dailyLog: {}
   };
 }
@@ -1939,9 +2365,31 @@ let readerPage = null;
 let readerAyahs = [];
 let readerSelectedKey = null;
 let readerSelectedReason = 'forget';
+let readerSelectedTajweedType = '';
 let readerMaskMode = false;
 let readerRevealStage = Object.create(null); // 0=hidden, 1=first 2 words hint, 2=full
 let readerMutExpanded = false;
+let readerTajweedMode = false;
+let readerTajweedMap = null;
+let readerTajweedLoading = false;
+let readerActiveTjRule = null;
+
+// Unified shared audio engine (streaming only — zero permanent storage!)
+const quranAudio = new Audio();
+quranAudio.preload = 'auto';
+const preloadAudio = new Audio();
+preloadAudio.preload = 'auto';
+let audioState = {
+  barOpen: false,
+  playing: false,
+  loading: false,
+  mode: 'page', // 'page' | 'ayah'
+  page: null,
+  ayahKey: null,
+  ayahIndex: -1,
+  repeatLeft: 1,
+  seqId: 0
+};
 let quizMode = 'pages'; // 'pages' | 'ayah'
 let fullMapFilter = 'all';
 let fullMapSelectedPage = null;
@@ -1976,7 +2424,8 @@ function releaseWakeLock() {
 function syncWakeLock() {
   const readerOpen = Boolean(readerPage);
   const quizOpen = Boolean(quizState && quizState.index < quizState.pages.length);
-  if (readerOpen || quizOpen) acquireWakeLock();
+  const audioPlaying = Boolean(audioState && audioState.playing);
+  if (readerOpen || quizOpen || audioPlaying) acquireWakeLock();
   else releaseWakeLock();
 }
 
@@ -2100,7 +2549,20 @@ function loadState() {
 
 function saveState() {
   if (isDemoMode) return; // Never overwrite real user localStorage while in Demo Mode!
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  const payload = JSON.stringify(state);
+  try {
+    localStorage.setItem(STORAGE_KEY, payload);
+  } catch (err) {
+    // Auto-free temporary page & tajweed caches if localStorage hits quota
+    try {
+      localStorage.removeItem(TAJWEED_CACHE_KEY);
+      localStorage.removeItem(QURAN_CACHE_KEY);
+      localStorage.setItem(STORAGE_KEY, payload);
+      showToast('تم تفريغ ذاكرة الصفحات المؤقتة تلقائياً لحماية بياناتك');
+    } catch {
+      showToast('مساحة التخزين ممتلئة! يرجى تصدير نسخة احتياطية JSON');
+    }
+  }
 }
 
 function buildDemoState() {
@@ -2446,6 +2908,7 @@ function toggleTheme() {
 }
 
 function switchTab(tab) {
+  if (audioState && audioState.playing && !readerPage) stopAudioPlayback();
   document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
   document.getElementById('tab-' + tab).classList.add('active');
   document.querySelectorAll('.dtab, .mtab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -2712,12 +3175,14 @@ function renderBookmarksList() {
 
   container.innerHTML = filtered.map(b => {
     const r = BOOKMARK_REASONS[b.reason] || BOOKMARK_REASONS.general;
+    const tjLbl = (b.reason === 'tajweed' && b.tajweedType && TAJWEED_SUBTYPES[b.tajweedType])
+      ? ` · ${TAJWEED_SUBTYPES[b.tajweedType]}` : '';
     return `
       <div class="list-item">
         <div class="list-item-head">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <b>سورة ${escapeHtml(b.surahName || getSurahName(b.surah))} — آية ${b.ayah}</b>
-            <span class="tag ${r.tagClass}">${r.label}</span>
+            <span class="tag ${r.tagClass}">${r.label}${tjLbl}</span>
             <span class="surah-num">ص ${b.page}</span>
           </div>
           <button class="btn btn-danger btn-sm" onclick="removeBookmark('${escapeAttr(b.key)}')">إزالة</button>
@@ -2881,10 +3346,12 @@ function renderPageDetail(p) {
 
   let bmHtml = pageBms.map(b => {
     const r = BOOKMARK_REASONS[b.reason] || BOOKMARK_REASONS.general;
+    const tjLbl = (b.reason === 'tajweed' && b.tajweedType && TAJWEED_SUBTYPES[b.tajweedType])
+      ? ` · ${TAJWEED_SUBTYPES[b.tajweedType]}` : '';
     return `
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:0.8rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-          <span><b>${escapeHtml(b.surahName)} (${b.ayah})</b> <span class="tag ${r.tagClass}">${r.label}</span></span>
+          <span><b>${escapeHtml(b.surahName)} (${b.ayah})</b> <span class="tag ${r.tagClass}">${r.label}${tjLbl}</span></span>
           <button class="btn btn-soft btn-sm" onclick="openPageReader(${p}, '${escapeAttr(b.key)}')">عرض الآية</button>
         </div>
         ${b.note ? `<div style="color:var(--muted);margin-top:4px;">${escapeHtml(b.note)}</div>` : ''}
@@ -3030,24 +3497,525 @@ function jumpToPage(p) {
 // ========================
 // 7. QURAN PAGE READER (API + OFFLINE CACHE + AYAH BOOKMARKS)
 // ========================
-function getPageCache() {
-  try { return JSON.parse(localStorage.getItem(QURAN_CACHE_KEY) || '{}'); } catch { return {}; }
+function _readCacheObj(storageKey) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(storageKey) || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch { return {}; }
 }
 
-function savePageToCache(pageNum, ayahs) {
+function _writeCacheLRU(storageKey, maxEntries, pageNum, value) {
+  const k = String(pageNum);
+  const cache = _readCacheObj(storageKey);
+  if (Object.prototype.hasOwnProperty.call(cache, k)) delete cache[k];
+  cache[k] = value;
+  let keys = Object.keys(cache);
+  while (keys.length > maxEntries) {
+    delete cache[keys.shift()];
+  }
+  while (keys.length >= 0) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(cache));
+      return;
+    } catch {
+      if (!keys.length) return;
+      delete cache[keys.shift()];
+    }
+  }
+}
+
+function _touchCacheLRU(storageKey, pageNum) {
   try {
-    const cache = getPageCache();
+    const cache = _readCacheObj(storageKey);
+    const k = String(pageNum);
+    if (!Object.prototype.hasOwnProperty.call(cache, k)) return null;
+    const val = cache[k];
+    // Refresh recency only when needed (avoid unnecessary writes if already last)
     const keys = Object.keys(cache);
-    if (keys.length >= 65) delete cache[keys[0]];
-    cache[String(pageNum)] = ayahs;
-    localStorage.setItem(QURAN_CACHE_KEY, JSON.stringify(cache));
-  } catch {}
+    if (keys[keys.length - 1] !== k) {
+      delete cache[k];
+      cache[k] = val;
+      try { localStorage.setItem(storageKey, JSON.stringify(cache)); } catch {}
+    }
+    return val;
+  } catch { return null; }
+}
+
+function getPageCache() { return _readCacheObj(QURAN_CACHE_KEY); }
+function savePageToCache(pageNum, ayahs) { _writeCacheLRU(QURAN_CACHE_KEY, QURAN_CACHE_MAX, pageNum, ayahs); }
+function getTajweedCache() { return _readCacheObj(TAJWEED_CACHE_KEY); }
+function saveTajweedToCache(pageNum, tjMap) { _writeCacheLRU(TAJWEED_CACHE_KEY, TAJWEED_CACHE_MAX, pageNum, tjMap); }
+
+function getStorageBytes(str) {
+  if (!str) return 0;
+  try { return new Blob([str]).size; } catch { return str.length * 2; }
+}
+
+function updateStorageUsageUI() {
+  const el = document.getElementById('storageUsageText');
+  if (!el) return;
+  try {
+    const dataRaw = localStorage.getItem(STORAGE_KEY) || '';
+    const qRaw = localStorage.getItem(QURAN_CACHE_KEY) || '';
+    const tRaw = localStorage.getItem(TAJWEED_CACHE_KEY) || '';
+    const dataKB = (getStorageBytes(dataRaw) / 1024).toFixed(1);
+    const cachePages = Object.keys(_readCacheObj(QURAN_CACHE_KEY)).length;
+    const tjPages = Object.keys(_readCacheObj(TAJWEED_CACHE_KEY)).length;
+    const cacheKB = ((getStorageBytes(qRaw) + getStorageBytes(tRaw)) / 1024).toFixed(0);
+    const totalKB = ((getStorageBytes(dataRaw) + getStorageBytes(qRaw) + getStorageBytes(tRaw)) / 1024).toFixed(0);
+    el.textContent = `المساحة المستخدمة محلياً: ~${totalKB} KB من ~5,120 KB (بياناتك: ${dataKB} KB · كاش القراءة: ${cachePages} ص · كاش التجويد: ${tjPages} ص ≈ ${cacheKB} KB · الصوتيات: بث مباشر 0 KB)`;
+  } catch {
+    el.textContent = 'المساحة المستخدمة محلياً: خفيفة وآمنة.';
+  }
 }
 
 function clearQuranCache() {
   localStorage.removeItem(QURAN_CACHE_KEY);
-  showToast('تم مسح ذاكرة الصفحات المؤقتة بنجاح');
+  localStorage.removeItem(TAJWEED_CACHE_KEY);
+  readerTajweedMap = null;
+  updateStorageUsageUI();
+  showToast('تم مسح ذاكرة الصفحات والتجويد المؤقتة بنجاح');
 }
+
+// === TAJWEED NORMALIZATION, SANITIZER (DOMParser ALLOWLIST) & FETCHER ===
+function normalizeTajweedClass(rawCls) {
+  if (!rawCls) return '';
+  const cls = String(rawCls).trim().split(/\s+/)[0].toLowerCase();
+  const aliases = {
+    qalaqah: 'qalqalah',
+    qalqala: 'qalqalah',
+    qalqalah: 'qalqalah',
+    madda_obligatory_mottasel: 'madda_obligatory',
+    madda_obligatory_monfasel: 'madda_permissible',
+    madda_obligatory: 'madda_obligatory',
+    madda_necessary: 'madda_necessary',
+    madda_permissible: 'madda_permissible',
+    madda_normal: 'madda_normal',
+    ikhafa: 'ikhafa',
+    ikhfa: 'ikhafa',
+    ikhfa_shafawi: 'ikhafa_shafawi',
+    ikhafa_shafawi: 'ikhafa_shafawi',
+    idgham_bighunnah: 'idgham_ghunnah',
+    iqlab: 'iqlab',
+    ghunnah: 'ghunnah',
+    idgham_ghunnah: 'idgham_ghunnah',
+    idgham_wo_ghunnah: 'idgham_wo_ghunnah',
+    idgham_shafawi: 'idgham_shafawi',
+    idgham_mutajanisayn: 'idgham_mutajanisayn',
+    idgham_mutaqaribayn: 'idgham_mutaqaribayn',
+    ham_wasl: 'ham_wasl',
+    laam_shamsiyah: 'laam_shamsiyah',
+    slnt: 'slnt'
+  };
+  const mapped = aliases[cls] || '';
+  return (mapped && Object.prototype.hasOwnProperty.call(TAJWEED_RULES, mapped)) ? mapped : '';
+}
+
+function sanitizeTajweedNode(node) {
+  if (node.nodeType === 3) return escapeHtml(node.nodeValue || '');
+  if (node.nodeType !== 1) return '';
+  const tag = node.tagName.toLowerCase();
+  if (tag === 'script' || tag === 'style') return '';
+  if (node.classList && node.classList.contains('end')) return '';
+  let inner = '';
+  for (let i = 0; i < node.childNodes.length; i++) {
+    inner += sanitizeTajweedNode(node.childNodes[i]);
+  }
+  if (tag === 'tajweed') {
+    const norm = normalizeTajweedClass(node.getAttribute('class'));
+    if (norm) return `<tajweed class="${norm}" data-tj="${norm}">${inner}</tajweed>`;
+  }
+  return inner;
+}
+
+function sanitizeTajweedHtml(rawHtml) {
+  try {
+    const doc = new DOMParser().parseFromString(`<div>${String(rawHtml || '')}</div>`, 'text/html');
+    const root = doc.body.firstElementChild;
+    if (!root) return '';
+    return sanitizeTajweedNode(root).trim();
+  } catch {
+    return '';
+  }
+}
+
+function convertAlQuranCloudTajweed(rawStr) {
+  const codeMap = {
+    h: 'ham_wasl',
+    s: 'slnt',
+    l: 'laam_shamsiyah',
+    n: 'madda_normal',
+    p: 'madda_permissible',
+    m: 'madda_necessary',
+    o: 'madda_obligatory',
+    q: 'qalqalah',
+    c: 'ikhafa_shafawi',
+    f: 'ikhafa',
+    w: 'idgham_shafawi',
+    i: 'iqlab',
+    a: 'idgham_ghunnah',
+    u: 'idgham_wo_ghunnah',
+    d: 'idgham_mutajanisayn',
+    b: 'idgham_mutaqaribayn',
+    g: 'ghunnah'
+  };
+  let out = String(rawStr || '');
+  for (let pass = 0; pass < 4; pass++) {
+    const next = out.replace(/\[([a-z])(?::\d+)?\[([^\[\]]*)\]/gi, (_, code, content) => {
+      const cls = codeMap[String(code).toLowerCase()];
+      if (!cls) return content;
+      return `<tajweed class="${cls}">${content}</tajweed>`;
+    });
+    if (next === out) break;
+    out = next;
+  }
+  return sanitizeTajweedHtml(out);
+}
+
+function stripLeadingBasmalaFromTajweed(cleanHtml, surahNum, ayahNum) {
+  if (surahNum === 1 || surahNum === 9 || ayahNum !== 1) return cleanHtml;
+  try {
+    const doc = new DOMParser().parseFromString(`<div>${cleanHtml}</div>`, 'text/html');
+    const root = doc.body.firstElementChild;
+    if (!root) return cleanHtml;
+    const plain = (root.textContent || '').trim();
+    const normPlain = plain.replace(/[\u0640\u064B-\u065F\u0670\u06D6-\u06ED]/g, '').replace(/[ٱأإآ]/g, 'ا').replace(/[ىی]/g, 'ي');
+    if (!normPlain.startsWith('بسم الله الرحمن الرحيم')) return cleanHtml;
+    // Consume characters until the end of "الرحيم" (4 words)
+    let wordCount = 0;
+    let inWord = false;
+    function consume(node) {
+      if (wordCount >= 4) return false;
+      if (node.nodeType === 3) {
+        const s = node.nodeValue || '';
+        let idx = 0;
+        while (idx < s.length && wordCount < 4) {
+          const ch = s[idx];
+          const isWs = /\s/.test(ch);
+          if (!isWs && !inWord) inWord = true;
+          else if (isWs && inWord) { wordCount++; inWord = false; }
+          idx++;
+        }
+        while (idx < s.length && /\s/.test(s[idx])) idx++;
+        node.nodeValue = s.slice(idx);
+        return node.nodeValue.length === 0;
+      }
+      if (node.nodeType === 1) {
+        const children = Array.from(node.childNodes);
+        for (const child of children) {
+          if (wordCount >= 4) break;
+          if (consume(child)) child.remove();
+        }
+        return node.childNodes.length === 0;
+      }
+      return false;
+    }
+    consume(root);
+    return sanitizeTajweedNode(root).trim();
+  } catch {
+    return cleanHtml;
+  }
+}
+
+async function fetchTajweedPage(pageNum) {
+  const cached = _touchCacheLRU(TAJWEED_CACHE_KEY, pageNum);
+  if (cached && typeof cached === 'object' && Object.keys(cached).length) {
+    return cached;
+  }
+  // Primary: Quran.com API v4 (clean HTML tajweed tags)
+  try {
+    const res = await fetch(`https://api.quran.com/api/v4/verses/by_page/${pageNum}?fields=text_uthmani_tajweed&per_page=50`);
+    if (res.ok) {
+      const json = await res.json();
+      const verses = json?.verses || [];
+      if (verses.length) {
+        const map = {};
+        verses.forEach(v => {
+          const cleaned = sanitizeTajweedHtml(v.text_uthmani_tajweed || '');
+          if (cleaned) map[v.verse_key] = cleaned;
+        });
+        if (Object.keys(map).length) {
+          saveTajweedToCache(pageNum, map);
+          return map;
+        }
+      }
+    }
+  } catch {}
+
+  // Fallback: AlQuran Cloud (quran-tajweed bracket codes)
+  const res2 = await fetch(`https://api.alquran.cloud/v1/page/${pageNum}/quran-tajweed`);
+  if (!res2.ok) throw new Error('تعذر جلب بيانات التجويد');
+  const json2 = await res2.json();
+  const rawAyahs = json2?.data?.ayahs || [];
+  if (!rawAyahs.length) throw new Error('لم تتوفر بيانات تجويد لهذه الصفحة');
+  const map2 = {};
+  rawAyahs.forEach(a => {
+    const sNum = a.surah.number;
+    const aNum = a.numberInSurah;
+    const converted = convertAlQuranCloudTajweed(a.text || '');
+    map2[`${sNum}:${aNum}`] = stripLeadingBasmalaFromTajweed(converted, sNum, aNum);
+  });
+  saveTajweedToCache(pageNum, map2);
+  return map2;
+}
+
+// === EVERYAYAH STREAMING AUDIO ENGINE ===
+function pad3(n) { return String(n).padStart(3, '0'); }
+
+function getActiveReciter() {
+  const saved = state.settings.reciter;
+  return RECITERS.some(r => r.id === saved) ? saved : RECITERS[0].id;
+}
+
+function getAyahAudioUrl(surah, ayah, reciterId = null) {
+  const rec = reciterId || getActiveReciter();
+  return `https://everyayah.com/data/${rec}/${pad3(surah)}${pad3(ayah)}.mp3`;
+}
+
+function initReciterSelect() {
+  const sel = document.getElementById('reciterSelect');
+  if (!sel) return;
+  sel.innerHTML = RECITERS.map(r => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join('');
+  sel.value = getActiveReciter();
+  syncAudioBarUI();
+}
+
+function syncAudioBarUI() {
+  const bar = document.getElementById('readerAudioBar');
+  const toggleBtn = document.getElementById('btnAudioToggle');
+  const playBtn = document.getElementById('audioPlayBtn');
+  const statusEl = document.getElementById('audioStatusText');
+  const repBtn = document.getElementById('audioRepeatBtn');
+  const spdBtn = document.getElementById('audioSpeedBtn');
+  const recSel = document.getElementById('reciterSelect');
+
+  if (bar) bar.style.display = audioState.barOpen ? 'flex' : 'none';
+  if (toggleBtn) {
+    toggleBtn.classList.toggle('btn-audio-on', audioState.barOpen || audioState.playing);
+    toggleBtn.textContent = audioState.playing ? '⏸ استماع' : 'استماع';
+  }
+  if (playBtn) playBtn.textContent = audioState.loading ? '…' : (audioState.playing ? '⏸' : '▶');
+  if (recSel) recSel.value = getActiveReciter();
+
+  const rep = state.settings.audioRepeat !== undefined ? Number(state.settings.audioRepeat) : 1;
+  if (repBtn) {
+    repBtn.textContent = rep === 0 ? 'تكرار: مستمر' : `تكرار: ${rep}x`;
+    repBtn.classList.toggle('active', rep !== 1);
+  }
+  const spd = Number(state.settings.audioSpeed) || 1;
+  if (spdBtn) {
+    spdBtn.textContent = `${spd}x`;
+    spdBtn.classList.toggle('active', spd !== 1);
+  }
+
+  if (statusEl) {
+    if (audioState.loading) {
+      statusEl.textContent = 'جاري تحميل التلاوة...';
+    } else if (audioState.playing && audioState.ayahKey) {
+      const a = readerAyahs.find(x => x.key === audioState.ayahKey);
+      const repNote = rep === 0 ? ' (تكرار مستمر)' : (rep > 1 ? ` (متبقٍ ${audioState.repeatLeft})` : '');
+      statusEl.textContent = a ? `يتلو: ${a.surahName} — آية ${a.ayah}${repNote}` : 'جاري التلاوة...';
+    } else if (audioState.ayahKey && audioState.page === readerPage) {
+      const a = readerAyahs.find(x => x.key === audioState.ayahKey);
+      statusEl.textContent = a ? `متوقف مؤقتاً: ${a.surahName} — آية ${a.ayah}` : 'متوقف مؤقتاً';
+    } else {
+      statusEl.textContent = readerPage ? `جاهز لتلاوة صفحة ${readerPage}` : 'جاهز للتلاوة';
+    }
+  }
+}
+
+function updatePlayingAyahHighlight() {
+  const sheet = document.getElementById('mushafSheet');
+  if (!sheet) return;
+  sheet.querySelectorAll('.ayah-span.playing-ayah').forEach(el => el.classList.remove('playing-ayah'));
+  if (!audioState.ayahKey || audioState.page !== readerPage) return;
+  const target = sheet.querySelector(`.ayah-span[data-key="${audioState.ayahKey}"]`);
+  if (target) {
+    target.classList.add('playing-ayah');
+    target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
+function _playAyahInternal(surah, ayah, key, mode, pageNum, resetRepeat = true) {
+  const rep = state.settings.audioRepeat !== undefined ? Number(state.settings.audioRepeat) : 1;
+  const spd = Number(state.settings.audioSpeed) || 1;
+  const mySeq = ++audioState.seqId;
+
+  audioState.mode = mode;
+  audioState.page = pageNum;
+  audioState.ayahKey = key;
+  audioState.ayahIndex = (pageNum === readerPage && readerAyahs.length)
+    ? readerAyahs.findIndex(a => a.key === key)
+    : -1;
+  if (resetRepeat) audioState.repeatLeft = rep;
+  audioState.loading = true;
+  audioState.playing = false;
+
+  const url = getAyahAudioUrl(surah, ayah);
+  quranAudio.pause();
+  quranAudio.src = url;
+  quranAudio.playbackRate = spd;
+  syncAudioBarUI();
+  updatePlayingAyahHighlight();
+
+  quranAudio.play().then(() => {
+    if (audioState.seqId !== mySeq) return;
+    audioState.loading = false;
+    audioState.playing = true;
+    syncAudioBarUI();
+    syncWakeLock();
+    // Preload next ayah silently in page mode for smoother transitions
+    if (mode === 'page' && pageNum === readerPage && audioState.ayahIndex >= 0 && audioState.ayahIndex + 1 < readerAyahs.length) {
+      const nextA = readerAyahs[audioState.ayahIndex + 1];
+      preloadAudio.src = getAyahAudioUrl(nextA.surah, nextA.ayah);
+    }
+  }).catch((err) => {
+    if (audioState.seqId !== mySeq) return;
+    if (err && err.name === 'AbortError') return;
+    audioState.loading = false;
+    audioState.playing = false;
+    syncAudioBarUI();
+    syncWakeLock();
+    showToast('تعذر تشغيل التلاوة — تحقق من الاتصال بالإنترنت');
+  });
+}
+
+function playSingleAyah(surah, ayah, key, openBar = true) {
+  if (openBar && readerPage) audioState.barOpen = true;
+  _playAyahInternal(Number(surah), Number(ayah), key || `${surah}:${ayah}`, 'ayah', readerPage, true);
+}
+
+function toggleAudioBar() {
+  audioState.barOpen = !audioState.barOpen;
+  if (audioState.barOpen && !audioState.playing && readerAyahs.length) {
+    // Do not force autoplay unexpectedly if paused; just reveal bar ready to play
+    syncAudioBarUI();
+  } else if (!audioState.barOpen && audioState.playing) {
+    stopAudioPlayback();
+  } else {
+    syncAudioBarUI();
+  }
+}
+
+function toggleAudioPlay() {
+  if (audioState.playing) {
+    quranAudio.pause();
+    audioState.playing = false;
+    audioState.loading = false;
+    syncAudioBarUI();
+    syncWakeLock();
+    return;
+  }
+  if (audioState.ayahKey && audioState.page === readerPage && quranAudio.src) {
+    const mySeq = ++audioState.seqId;
+    quranAudio.playbackRate = Number(state.settings.audioSpeed) || 1;
+    quranAudio.play().then(() => {
+      if (audioState.seqId !== mySeq) return;
+      audioState.playing = true;
+      syncAudioBarUI();
+      syncWakeLock();
+    }).catch(() => {
+      showToast('تعذر استئناف التلاوة');
+    });
+    return;
+  }
+  if (!readerAyahs.length) {
+    showToast('انتظر تحميل آيات الصفحة أولاً');
+    return;
+  }
+  const first = readerAyahs[0];
+  audioState.barOpen = true;
+  _playAyahInternal(first.surah, first.ayah, first.key, 'page', readerPage, true);
+}
+
+function stepAudioAyah(delta) {
+  if (!readerAyahs.length) return;
+  let idx = audioState.ayahIndex;
+  if (idx < 0) idx = delta > 0 ? 0 : readerAyahs.length - 1;
+  else idx += delta;
+  if (idx < 0 || idx >= readerAyahs.length) {
+    showToast(delta > 0 ? 'وصلت لآخر آية في الصفحة' : 'أنت عند أول آية في الصفحة');
+    return;
+  }
+  const target = readerAyahs[idx];
+  _playAyahInternal(target.surah, target.ayah, target.key, 'page', readerPage, true);
+}
+
+function stopAudioPlayback() {
+  audioState.seqId++;
+  try { quranAudio.pause(); quranAudio.removeAttribute('src'); quranAudio.load(); } catch {}
+  audioState.playing = false;
+  audioState.loading = false;
+  audioState.ayahKey = null;
+  audioState.ayahIndex = -1;
+  updatePlayingAyahHighlight();
+  syncAudioBarUI();
+  syncWakeLock();
+}
+
+function changeReciter(reciterId) {
+  if (!RECITERS.some(r => r.id === reciterId)) return;
+  state.settings.reciter = reciterId;
+  saveState();
+  if (audioState.ayahKey && (audioState.playing || audioState.loading)) {
+    const parts = audioState.ayahKey.split(':');
+    _playAyahInternal(Number(parts[0]), Number(parts[1]), audioState.ayahKey, audioState.mode, audioState.page, true);
+  }
+}
+
+function cycleAudioSpeed() {
+  const cur = Number(state.settings.audioSpeed) || 1;
+  const idx = AUDIO_SPEEDS.indexOf(cur);
+  const next = AUDIO_SPEEDS[(idx + 1) % AUDIO_SPEEDS.length];
+  state.settings.audioSpeed = next;
+  quranAudio.playbackRate = next;
+  saveState();
+  syncAudioBarUI();
+}
+
+function cycleAudioRepeat() {
+  const cur = state.settings.audioRepeat !== undefined ? Number(state.settings.audioRepeat) : 1;
+  const idx = AUDIO_REPEATS.indexOf(cur);
+  const next = AUDIO_REPEATS[(idx + 1) % AUDIO_REPEATS.length];
+  state.settings.audioRepeat = next;
+  audioState.repeatLeft = next;
+  saveState();
+  syncAudioBarUI();
+}
+
+quranAudio.addEventListener('ended', () => {
+  if (!audioState.ayahKey) return;
+  const rep = state.settings.audioRepeat !== undefined ? Number(state.settings.audioRepeat) : 1;
+  if (rep === 0) {
+    quranAudio.currentTime = 0;
+    quranAudio.play().catch(() => stopAudioPlayback());
+    return;
+  }
+  if (audioState.repeatLeft > 1) {
+    audioState.repeatLeft--;
+    syncAudioBarUI();
+    quranAudio.currentTime = 0;
+    quranAudio.play().catch(() => stopAudioPlayback());
+    return;
+  }
+  if (audioState.mode === 'page' && audioState.page === readerPage && audioState.ayahIndex >= 0 && audioState.ayahIndex + 1 < readerAyahs.length) {
+    const nextA = readerAyahs[audioState.ayahIndex + 1];
+    _playAyahInternal(nextA.surah, nextA.ayah, nextA.key, 'page', readerPage, true);
+    return;
+  }
+  const wasPage = audioState.mode === 'page';
+  stopAudioPlayback();
+  if (wasPage) showToast('انتهت تلاوة الصفحة');
+});
+
+quranAudio.addEventListener('error', () => {
+  if (!audioState.ayahKey || !audioState.loading && !audioState.playing) return;
+  audioState.playing = false;
+  audioState.loading = false;
+  syncAudioBarUI();
+  syncWakeLock();
+  showToast('تعذر تحميل ملف الصوت لهذه الآية');
+});
 
 function stripLeadingBasmala(text, surahNum, ayahNum) {
   if (surahNum === 1 || surahNum === 9 || ayahNum !== 1) return text;
@@ -3057,9 +4025,9 @@ function stripLeadingBasmala(text, surahNum, ayahNum) {
 }
 
 async function fetchQuranPage(pageNum) {
-  const cache = getPageCache();
-  if (cache[String(pageNum)] && Array.isArray(cache[String(pageNum)]) && cache[String(pageNum)].length) {
-    return cache[String(pageNum)];
+  const cached = _touchCacheLRU(QURAN_CACHE_KEY, pageNum);
+  if (Array.isArray(cached) && cached.length) {
+    return cached;
   }
   try {
     const res = await fetch(`https://api.alquran.cloud/v1/page/${pageNum}/quran-uthmani`);
@@ -3186,16 +4154,23 @@ async function loadMutComparePage(pageNum, targetId) {
 }
 
 async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
+  stopAudioPlayback();
   readerPage = Math.max(1, Math.min(604, Number(pageNum)));
+  const currentReqPage = readerPage;
   if (!isDemoMode) saveLastReadPage(readerPage);
   readerSelectedKey = highlightAyahKey;
+  readerActiveTjRule = null;
   readerMaskMode = false;
   readerRevealStage = Object.create(null);
   readerMutExpanded = false;
+  readerTajweedMap = null;
   document.getElementById('readerModal').classList.add('open');
   document.getElementById('ayahEditorContainer').innerHTML = '';
+  document.getElementById('tajweedExplainContainer').innerHTML = '';
   applyReaderFontSize();
   syncReaderHeader();
+  syncTajweedUI();
+  syncAudioBarUI();
   renderReaderMutBar();
   syncWakeLock();
 
@@ -3204,14 +4179,21 @@ async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
   sheet.innerHTML = `<div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.92rem;">جاري تحميل نص صفحة ${readerPage} من المصحف...</div>`;
 
   try {
-    readerAyahs = await fetchQuranPage(readerPage);
+    readerAyahs = await fetchQuranPage(currentReqPage);
+    if (readerPage !== currentReqPage) return;
+    if (readerTajweedMode) {
+      loadTajweedForCurrentPage(true);
+    }
     renderReaderSheet();
     if (slideDir) {
       void sheet.offsetWidth;
       sheet.classList.add(slideDir > 0 ? 'slide-next' : 'slide-prev');
     }
     if (highlightAyahKey) selectReaderAyah(highlightAyahKey);
-    if (readerPage < 604) fetchQuranPage(readerPage + 1).catch(() => {});
+    if (currentReqPage < 604) {
+      fetchQuranPage(currentReqPage + 1).catch(() => {});
+      if (readerTajweedMode) fetchTajweedPage(currentReqPage + 1).catch(() => {});
+    }
   } catch (err) {
     sheet.innerHTML = `
       <div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.88rem;">
@@ -3223,10 +4205,13 @@ async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
 }
 
 function closePageReader() {
+  stopAudioPlayback();
   document.getElementById('readerModal').classList.remove('open');
   readerPage = null;
   readerSelectedKey = null;
+  readerActiveTjRule = null;
   readerMutExpanded = false;
+  document.getElementById('tajweedExplainContainer').innerHTML = '';
   syncWakeLock();
   renderGlobalStats();
   if (activeUnit) renderUnitModal();
@@ -3280,11 +4265,135 @@ function setReaderPageStatus(st) {
   }
 }
 
+function syncTajweedUI() {
+  const btn = document.getElementById('btnTajweedToggle');
+  const bar = document.getElementById('tajweedBar');
+  const note = document.getElementById('tajweedStatusNote');
+  const sheet = document.getElementById('mushafSheet');
+  const filter = state.settings.tajweedFilter || 'all';
+
+  if (btn) {
+    btn.classList.toggle('btn-tajweed-on', readerTajweedMode);
+    btn.textContent = readerTajweedLoading ? 'تجويد...' : 'تجويد';
+  }
+  if (bar) bar.style.display = (readerTajweedMode && !readerMaskMode) ? 'block' : 'none';
+  if (note) {
+    note.textContent = readerTajweedLoading ? 'جاري التحميل...' : (readerTajweedMap ? 'جاهز ✓' : '');
+  }
+  document.querySelectorAll('#tajweedFilterPills .tajweed-pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.tjf === filter);
+  });
+  if (sheet) {
+    sheet.dataset.tajweedFilter = filter;
+    sheet.classList.toggle('tajweed-on', readerTajweedMode && Boolean(readerTajweedMap));
+    sheet.classList.toggle('mask-active', readerMaskMode);
+  }
+}
+
+async function loadTajweedForCurrentPage(silent = false) {
+  if (!readerPage) return;
+  const targetPage = readerPage;
+  readerTajweedLoading = true;
+  syncTajweedUI();
+  try {
+    const map = await fetchTajweedPage(targetPage);
+    if (readerPage !== targetPage) return;
+    readerTajweedMap = map;
+    readerTajweedLoading = false;
+    syncTajweedUI();
+    renderReaderSheet();
+    if (targetPage < 604) fetchTajweedPage(targetPage + 1).catch(() => {});
+  } catch {
+    if (readerPage !== targetPage) return;
+    readerTajweedLoading = false;
+    readerTajweedMap = null;
+    readerTajweedMode = false;
+    syncTajweedUI();
+    if (!silent) showToast('تعذر تحميل أحكام التجويد (تأكد من الاتصال بالإنترنت في المرة الأولى)');
+  }
+}
+
+function toggleTajweedMode() {
+  if (readerMaskMode) {
+    showToast('أوقف وضع الاختبار أولاً لعرض ألوان التجويد');
+    return;
+  }
+  haptic(8);
+  readerTajweedMode = !readerTajweedMode;
+  readerActiveTjRule = null;
+  document.getElementById('tajweedExplainContainer').innerHTML = '';
+  if (readerTajweedMode) {
+    if (readerTajweedMap) {
+      syncTajweedUI();
+      renderReaderSheet();
+    } else {
+      loadTajweedForCurrentPage(false);
+    }
+  } else {
+    syncTajweedUI();
+    renderReaderSheet();
+  }
+}
+
+function setTajweedFilter(filter) {
+  state.settings.tajweedFilter = filter;
+  saveState();
+  haptic(8);
+  // Pure CSS switch — zero DOM rebuild!
+  syncTajweedUI();
+  closeTajweedExplain();
+}
+
+function doesRuleMatchFilter(ruleKey, filter) {
+  const info = TAJWEED_RULES[ruleKey];
+  if (!info) return false;
+  if (filter === 'all') return true;
+  return info.group === filter;
+}
+
+function closeTajweedExplain() {
+  readerActiveTjRule = null;
+  const box = document.getElementById('tajweedExplainContainer');
+  if (box) box.innerHTML = '';
+}
+
+function renderTajweedExplain(ayahObj, ruleKey, sampleText) {
+  const info = TAJWEED_RULES[ruleKey];
+  const box = document.getElementById('tajweedExplainContainer');
+  if (!info || !box || !ayahObj) return;
+  readerActiveTjRule = { key: ayahObj.key, ruleKey };
+  // Close bookmark editor so screen stays focused and clean
+  readerSelectedKey = null;
+  document.getElementById('ayahEditorContainer').innerHTML = '';
+
+  box.innerHTML = `
+    <div class="tj-explain-card">
+      <div class="tj-explain-head">
+        <div class="tj-rule-title" style="color:var(${info.colorVar});">
+          <span class="tj-dot" style="background:var(${info.colorVar});"></span>
+          <span>${escapeHtml(info.name)}</span>
+          ${sampleText ? `<span class="tj-sample" style="color:var(${info.colorVar});">${escapeHtml(sampleText)}</span>` : ''}
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="closeTajweedExplain()">إغلاق</button>
+      </div>
+      <div style="font-size:0.84rem;color:var(--text);margin-bottom:10px;line-height:1.6;">${escapeHtml(info.desc)}</div>
+      <div style="font-size:0.74rem;color:var(--muted);margin-bottom:8px;">سورة ${escapeHtml(ayahObj.surahName)} — آية ${ayahObj.ayah}</div>
+      <div class="actions-row">
+        <button class="btn btn-primary btn-sm" onclick="playSingleAyah(${ayahObj.surah}, ${ayahObj.ayah}, '${escapeAttr(ayahObj.key)}', true)">▶ سماع الآية</button>
+        <button class="btn btn-soft btn-sm" onclick="closeTajweedExplain(); selectReaderAyah('${escapeAttr(ayahObj.key)}', 'tajweed', '${escapeAttr(TAJWEED_SUBTYPES[info.group] ? info.group : '')}');">تعليم الآية (ملاحظة تجويد)</button>
+      </div>
+    </div>
+  `;
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
 function toggleReaderMask() {
   readerMaskMode = !readerMaskMode;
   readerRevealStage = Object.create(null);
+  if (readerMaskMode) closeTajweedExplain();
   haptic(8);
   syncReaderHeader();
+  syncTajweedUI();
   renderReaderSheet();
 }
 
@@ -3311,22 +4420,26 @@ function renderReaderSheet() {
     const bm = state.ayahBookmarks[a.key];
     const bmClass = bm ? `bm-${bm.reason || 'general'}` : '';
     const activeClass = readerSelectedKey === a.key ? 'active-ayah' : '';
+    const playClass = (audioState.ayahKey === a.key && audioState.page === readerPage) ? 'playing-ayah' : '';
     const stage = readerMaskMode ? (readerRevealStage[a.key] || 0) : 2;
 
     if (stage === 0) {
-      html += `<span class="ayah-span ${bmClass} ${activeClass} masked-ayah" onclick="handleReaderAyahClick('${a.key}')">${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
+      html += `<span class="ayah-span ${bmClass} ${activeClass} ${playClass} masked-ayah" data-key="${a.key}" onclick="handleReaderAyahClick('${a.key}', event)">${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
     } else if (stage === 1) {
       const parts = splitFirstTwoWords(a.text);
-      html += `<span class="ayah-span ${bmClass} ${activeClass} hinted-ayah" onclick="handleReaderAyahClick('${a.key}')">${escapeHtml(parts.head)}${parts.rest ? ` <span class="ayah-hint-rest">${escapeHtml(parts.rest)}</span>` : ''}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
+      html += `<span class="ayah-span ${bmClass} ${activeClass} ${playClass} hinted-ayah" data-key="${a.key}" onclick="handleReaderAyahClick('${a.key}', event)">${escapeHtml(parts.head)}${parts.rest ? ` <span class="ayah-hint-rest">${escapeHtml(parts.rest)}</span>` : ''}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
     } else {
-      html += `<span class="ayah-span ${bmClass} ${activeClass}" onclick="handleReaderAyahClick('${a.key}')">${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
+      const innerHtml = (readerTajweedMode && !readerMaskMode && readerTajweedMap && readerTajweedMap[a.key])
+        ? readerTajweedMap[a.key]
+        : escapeHtml(a.text);
+      html += `<span class="ayah-span ${bmClass} ${activeClass} ${playClass}" data-key="${a.key}" onclick="handleReaderAyahClick('${a.key}', event)">${innerHtml}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
     }
   });
 
   sheet.innerHTML = html;
 }
 
-function handleReaderAyahClick(key) {
+function handleReaderAyahClick(key, ev) {
   if (readerMaskMode) {
     const stage = readerRevealStage[key] || 0;
     if (stage === 0) {
@@ -3344,15 +4457,37 @@ function handleReaderAyahClick(key) {
       return;
     }
   }
+  // Tap-to-explain when Tajweed mode is active and user tapped a highlighted rule
+  if (readerTajweedMode && !readerMaskMode && ev && ev.target) {
+    const tjEl = ev.target.closest('tajweed');
+    if (tjEl) {
+      const ruleKey = tjEl.dataset.tj || normalizeTajweedClass(tjEl.getAttribute('class'));
+      const activeFilter = state.settings.tajweedFilter || 'all';
+      if (ruleKey && doesRuleMatchFilter(ruleKey, activeFilter)) {
+        const ayahObj = readerAyahs.find(a => a.key === key);
+        if (ayahObj) {
+          haptic(8);
+          renderTajweedExplain(ayahObj, ruleKey, tjEl.textContent || '');
+          return;
+        }
+      }
+    }
+  }
   selectReaderAyah(key);
 }
 
-function selectReaderAyah(key) {
+function selectReaderAyah(key, forcedReason = null, forcedTjType = '') {
+  closeTajweedExplain();
   readerSelectedKey = key;
   const ayahObj = readerAyahs.find(a => a.key === key);
   if (!ayahObj) return;
   const existing = state.ayahBookmarks[key];
-  readerSelectedReason = existing ? existing.reason : 'forget';
+  readerSelectedReason = forcedReason || (existing ? existing.reason : 'forget');
+  if (forcedTjType && Object.prototype.hasOwnProperty.call(TAJWEED_SUBTYPES, forcedTjType)) {
+    readerSelectedTajweedType = forcedTjType;
+  } else {
+    readerSelectedTajweedType = (existing && existing.reason === 'tajweed') ? (existing.tajweedType || '') : '';
+  }
   renderReaderSheet();
   renderAyahEditor(ayahObj, existing);
 }
@@ -3363,15 +4498,30 @@ function renderAyahEditor(ayahObj, existing) {
     <button class="reason-chip ${readerSelectedReason === k ? 'selected' : ''}" onclick="pickBookmarkReason('${k}')">${info.label}</button>
   `).join('');
 
+  const tjChipsHtml = readerSelectedReason === 'tajweed' ? `
+    <div class="tj-subtype-wrap">
+      <div style="font-size:0.74rem;font-weight:700;color:var(--muted);margin-bottom:6px;">نوع الخطأ التجويدي (اختياري — يُحسب في تقريرك):</div>
+      <div class="reason-chips" style="margin:0;">
+        ${Object.entries(TAJWEED_SUBTYPES).map(([k, lbl]) => `
+          <button class="reason-chip ${readerSelectedTajweedType === k ? 'selected' : ''}" onclick="pickTajweedSubtype('${k}')">${lbl}</button>
+        `).join('')}
+      </div>
+    </div>
+  ` : '';
+
   box.innerHTML = `
     <div class="ayah-editor-card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
         <div style="font-weight:800;font-size:0.92rem;">سورة ${escapeHtml(ayahObj.surahName)} — آية ${ayahObj.ayah}</div>
-        <button class="btn btn-outline btn-sm" onclick="closeAyahEditor()">إغلاق</button>
+        <div class="actions-row">
+          <button class="btn btn-soft btn-sm" onclick="playSingleAyah(${ayahObj.surah}, ${ayahObj.ayah}, '${escapeAttr(ayahObj.key)}', true)">▶ سماع</button>
+          <button class="btn btn-outline btn-sm" onclick="closeAyahEditor()">إغلاق</button>
+        </div>
       </div>
       <div class="ayah-quote">${escapeHtml(ayahObj.text)} <span class="ayah-end">﴿${ayahObj.ayah}﴾</span></div>
       <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-top:8px;">سبب التحديد:</div>
       <div class="reason-chips">${chipsHtml}</div>
+      ${tjChipsHtml}
       <input type="text" id="bmNoteInput" class="input" style="width:100%;margin-bottom:10px;" value="${escapeAttr(existing?.note || '')}" placeholder="ملاحظة سريعة (مثلاً: نهاية الآية عليماً حكيماً، أو أخلطها مع...)" />
       <div class="actions-row">
         <button class="btn btn-primary btn-sm" onclick="saveCurrentAyahBookmark()">${existing ? 'تحديث العلامة' : 'حفظ العلامة (Bookmark)'}</button>
@@ -3384,6 +4534,16 @@ function renderAyahEditor(ayahObj, existing) {
 
 function pickBookmarkReason(r) {
   readerSelectedReason = r;
+  if (r !== 'tajweed') readerSelectedTajweedType = '';
+  const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
+  if (!ayahObj) return;
+  const curNote = document.getElementById('bmNoteInput')?.value || '';
+  const existing = state.ayahBookmarks[readerSelectedKey];
+  renderAyahEditor(ayahObj, existing ? { ...existing, note: curNote } : { note: curNote });
+}
+
+function pickTajweedSubtype(sub) {
+  readerSelectedTajweedType = readerSelectedTajweedType === sub ? '' : sub;
   const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
   if (!ayahObj) return;
   const curNote = document.getElementById('bmNoteInput')?.value || '';
@@ -3395,7 +4555,7 @@ function saveCurrentAyahBookmark() {
   const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
   if (!ayahObj) return;
   const note = (document.getElementById('bmNoteInput')?.value || '').trim();
-  state.ayahBookmarks[ayahObj.key] = {
+  const record = {
     key: ayahObj.key,
     surah: ayahObj.surah,
     surahName: ayahObj.surahName,
@@ -3406,6 +4566,10 @@ function saveCurrentAyahBookmark() {
     note,
     updatedAt: todayStr()
   };
+  if (readerSelectedReason === 'tajweed' && readerSelectedTajweedType) {
+    record.tajweedType = readerSelectedTajweedType;
+  }
+  state.ayahBookmarks[ayahObj.key] = record;
   saveState();
   haptic(14);
   renderReaderSheet();
@@ -3682,6 +4846,7 @@ function startQuiz() {
 }
 
 async function loadAyahQuizQuestion(forceRandom = false) {
+  stopAudioPlayback();
   if (!quizState || quizState.index >= quizState.pages.length) {
     renderQuizCard();
     return;
@@ -3821,6 +4986,7 @@ function renderQuizCard() {
         ${ansHtml}
         <div class="actions-row" style="justify-content:center;margin-top:10px;">
           ${revealBtnLabel && followAyahs.length ? `<button class="btn btn-gold btn-sm" onclick="advanceAyahQuizReveal()">${revealBtnLabel}</button>` : ''}
+          <button class="btn btn-soft btn-sm" onclick="playSingleAyah(${promptAyah.surah}, ${promptAyah.ayah}, '${escapeAttr(promptAyah.key)}', false)">▶ سماع الآية</button>
           <button class="btn btn-soft btn-sm" onclick="openPageReader(${p}, '${escapeAttr(promptAyah.key)}')">فتح الصفحة كاملة</button>
           <button class="btn btn-outline btn-sm" onclick="loadAyahQuizQuestion(true)">آية أخرى من الصفحة</button>
         </div>
@@ -3885,6 +5051,7 @@ function renderQuizCard() {
 }
 
 function gradeQuiz(grade) {
+  stopAudioPlayback();
   haptic(10);
   const p = quizState.pages[quizState.index];
   const snap = snapshotPage(p);
@@ -3920,6 +5087,7 @@ function gradeQuiz(grade) {
 }
 
 function resetQuiz() {
+  stopAudioPlayback();
   quizState = null;
   syncWakeLock();
   document.getElementById('quizSetupCard').style.display = 'block';
@@ -4257,11 +5425,24 @@ function generateAnalysisReport() {
   }
   if (weakPages.length) r += `الصفحات الضعيفة (${weakPages.length}):\n${weakPages.slice(0, 35).join('، ')}\n\n`;
   if (shakyPages.length) r += `الصفحات المهزوزة (${shakyPages.length}):\n${shakyPages.slice(0, 35).join('، ')}\n\n`;
+  const tjCounts = {};
+  bms.forEach(b => {
+    if (b.reason === 'tajweed' && b.tajweedType && TAJWEED_SUBTYPES[b.tajweedType]) {
+      tjCounts[b.tajweedType] = (tjCounts[b.tajweedType] || 0) + 1;
+    }
+  });
+  const tjSorted = Object.entries(tjCounts).sort((a, b) => b[1] - a[1]);
+  if (tjSorted.length) {
+    r += `توزيع ملاحظات التجويد:\n` + tjSorted.map(([k, n]) => `- ${TAJWEED_SUBTYPES[k]}: ${n}`).join('\n') + `\n\n`;
+  }
+
   if (bms.length) {
     r += `أبرز الآيات المعلّمة (${bms.length}):\n`;
     bms.slice(0, 20).forEach(b => {
       const lbl = BOOKMARK_REASONS[b.reason]?.label || 'علامة';
-      r += `- ${b.surahName} (${b.ayah}) [ص ${b.page} - ${lbl}]${b.note ? ': ' + b.note : ''}\n`;
+      const tjSub = (b.reason === 'tajweed' && b.tajweedType && TAJWEED_SUBTYPES[b.tajweedType])
+        ? ` / ${TAJWEED_SUBTYPES[b.tajweedType]}` : '';
+      r += `- ${b.surahName} (${b.ayah}) [ص ${b.page} - ${lbl}${tjSub}]${b.note ? ': ' + b.note : ''}\n`;
     });
   }
   return r.trim();
@@ -4269,6 +5450,7 @@ function generateAnalysisReport() {
 
 function refreshReportPreview() {
   document.getElementById('reportPreview').value = generateAnalysisReport();
+  updateStorageUsageUI();
 }
 
 async function copyAnalysisReport() {
@@ -4711,6 +5893,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (document.getElementById('shareCardModal')?.classList.contains('open')) { closeShareCardModal(); return; }
     if (document.getElementById('readerModal')?.classList.contains('open')) {
+      if (readerActiveTjRule) { closeTajweedExplain(); return; }
       if (readerSelectedKey) { closeAyahEditor(); return; }
       closePageReader(); return;
     }
@@ -4731,6 +5914,8 @@ document.addEventListener('keydown', (e) => {
 // Boot
 applyTheme();
 initQuickFillSelects();
+initReciterSelect();
+updateStorageUsageUI();
 renderAll();
 </script>
 </body>
