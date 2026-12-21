@@ -71,7 +71,7 @@
       --flame-bg: rgba(251, 146, 60, 0.14);
       --mushaf-paper: #0c1a20;
       --mushaf-border: rgba(234, 179, 8, 0.25);
-      --nav-bg: rgba(8, 19, 24, 0.9);
+      --nav-bg: rgba(8, 19, 24, 0.96);
       --shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
       --radius: 18px;
       --nav-h: 72px;
@@ -116,27 +116,40 @@
       --flame-bg: #ffedd5;
       --mushaf-paper: #fdfbf4;
       --mushaf-border: #e5d8b8;
-      --nav-bg: rgba(255, 255, 255, 0.92);
+      --nav-bg: rgba(255, 255, 255, 0.96);
       --shadow: 0 4px 20px rgba(15, 36, 44, 0.06);
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body {
+    html {
       margin: 0; padding: 0;
-      font-family: 'Cairo', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
       background-color: var(--bg);
-      background-image:
-        radial-gradient(circle at 88% 0%, var(--bg-glow-1), transparent 46%),
-        radial-gradient(circle at 12% 24%, var(--bg-glow-2), transparent 42%);
-      background-attachment: fixed;
+      color: var(--text);
+    }
+    body {
+      position: relative;
+      z-index: 0;
+      margin: 0; padding: 0 0 calc(var(--nav-h) + 24px);
+      font-family: 'Cairo', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+      background: transparent;
       color: var(--text);
       min-height: 100vh;
       line-height: 1.55;
     }
-    body { padding-bottom: calc(var(--nav-h) + 24px); }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-image:
+        radial-gradient(circle at 88% 0%, var(--bg-glow-1), transparent 46%),
+        radial-gradient(circle at 12% 24%, var(--bg-glow-2), transparent 42%);
+    }
     @media (min-width: 860px) { body { padding-bottom: 40px; } }
 
     button, input, select, textarea { font-family: inherit; color: inherit; }
+    button, .surah-card, .page-tile, .stat-card.clickable { touch-action: manipulation; }
     button { cursor: pointer; border: none; background: none; }
     svg { display: block; flex-shrink: 0; }
 
@@ -159,8 +172,8 @@
     /* Modern Seamless Header */
     .topbar {
       background: var(--nav-bg);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
       border-bottom: 1px solid var(--border);
       padding: 12px 16px;
       position: sticky;
@@ -235,7 +248,7 @@
       font-size: 0.88rem;
       color: var(--muted);
       display: flex; align-items: center; justify-content: center; gap: 8px;
-      transition: all 0.16s;
+      transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.12s;
       position: relative;
     }
     .dtab:hover { border-color: var(--border-strong); color: var(--text); }
@@ -251,8 +264,8 @@
       bottom: 0; left: 0; right: 0;
       height: var(--nav-h);
       background: var(--nav-bg);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
       border-top: 1px solid var(--border);
       display: flex;
       align-items: center;
@@ -271,8 +284,9 @@
       font-size: 0.7rem;
       font-weight: 700;
       position: relative;
-      transition: background 0.15s, color 0.15s;
+      transition: background-color 0.14s, color 0.14s, transform 0.1s;
     }
+    .mtab:active { transform: scale(0.95); }
     .mtab.active {
       background: var(--primary-soft);
       color: var(--primary);
@@ -490,7 +504,7 @@
       font-weight: 700;
       color: var(--muted);
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      transition: all 0.15s;
+      transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.12s;
     }
     .seg-toggle button.active {
       background: var(--primary);
@@ -509,7 +523,7 @@
       background: var(--surface-2);
       border: 1px solid var(--border);
       color: var(--muted);
-      transition: all 0.15s;
+      transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.12s;
     }
     .pill:hover { border-color: var(--border-strong); color: var(--text); }
     .pill.active {
@@ -532,9 +546,48 @@
       border-radius: 16px;
       padding: 13px;
       cursor: pointer;
-      transition: transform 0.14s, border-color 0.16s, background 0.16s;
+      transition: transform 0.14s, border-color 0.16s, background-color 0.16s;
       display: flex; flex-direction: column; gap: 7px;
+      content-visibility: auto;
+      contain-intrinsic-size: auto 160px;
     }
+    .surah-read-btn {
+      margin-top: auto;
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      color: var(--primary);
+      font-size: 0.74rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background-color 0.14s, transform 0.1s;
+    }
+    .surah-read-btn:active { transform: scale(0.96); }
+    .surah-read-btn.urgent {
+      background: var(--gold-soft);
+      border-color: var(--gold-border);
+      color: var(--gold);
+    }
+    .quick-jump-bar {
+      display: none;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+    .quick-jump-bar.show { display: flex; }
     .surah-card:hover { border-color: var(--primary-border); background: var(--surface-2); transform: translateY(-2px); }
     .surah-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
     .surah-num {
@@ -562,15 +615,21 @@
     /* Modal / Drawer */
     .modal-backdrop {
       position: fixed; inset: 0;
-      background: rgba(3, 10, 14, 0.72);
+      background: rgba(3, 10, 14, 0.76);
       z-index: 100;
       display: none;
       align-items: flex-end;
       justify-content: center;
-      backdrop-filter: blur(5px);
     }
     @media (min-width: 720px) { .modal-backdrop { align-items: center; padding: 18px; } }
-    .modal-backdrop.open { display: flex; }
+    .modal-backdrop.open { display: flex; animation: fadeInBackdrop 0.16s ease-out; }
+    .modal-backdrop.open .modal { animation: slideUpModal 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+    @media (min-width: 720px) {
+      .modal-backdrop.open .modal { animation: scaleInModal 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+    }
+    @keyframes fadeInBackdrop { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUpModal { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes scaleInModal { from { opacity: 0; transform: scale(0.97) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
     .modal {
       background: var(--surface);
       border: 1px solid var(--border-strong);
@@ -594,7 +653,7 @@
       background: var(--surface-2); border: 1px solid var(--border);
       color: var(--text); display: grid; place-items: center; flex-shrink: 0;
     }
-    .modal-body { padding: 16px 18px 24px; overflow-y: auto; flex: 1; }
+    .modal-body { padding: 16px 18px 24px; overflow-y: auto; overscroll-behavior: contain; flex: 1; }
 
     /* Brush & Pages Grid */
     .brush-bar {
@@ -732,6 +791,17 @@
       margin-bottom: 10px;
       display: flex; flex-direction: column; gap: 9px;
       box-shadow: var(--shadow);
+      content-visibility: auto;
+      contain-intrinsic-size: auto 130px;
+    }
+    .reader-bottom-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
     }
     .list-item-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .actions-row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
@@ -784,13 +854,26 @@
       border-radius: 999px;
       font-size: 0.83rem; font-weight: 700;
       opacity: 0; pointer-events: none;
-      transition: all 0.25s;
+      transition: opacity 0.2s, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 260;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
-      white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+      display: flex; align-items: center; gap: 10px;
+      max-width: 92vw;
     }
     @media (min-width: 860px) { .toast { bottom: 26px; } }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast-msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .toast-undo {
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: #34d399;
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      pointer-events: auto;
+      flex-shrink: 0;
+    }
 
     .view-section { display: none; }
     .view-section.active { display: block; }
@@ -928,10 +1011,16 @@
           <h2>خريطة المصحف</h2>
           <p>قيّم صفحاتك بدقة، افتح نص الصفحة، وعلّم الآيات التي تتردد فيها لتثبيتها.</p>
         </div>
-        <button class="btn btn-primary" onclick="openQuickFill()">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          <span>تعبئة سريعة</span>
-        </button>
+        <div class="actions-row">
+          <button class="btn btn-soft" id="continueReadBtn" style="display:none;" onclick="continueLastRead()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+            <span id="continueReadLabel">متابعة القراءة</span>
+          </button>
+          <button class="btn btn-primary" onclick="openQuickFill()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>تعبئة سريعة</span>
+          </button>
+        </div>
       </div>
 
       <div class="filter-panel">
@@ -945,8 +1034,10 @@
           <span class="s-ico">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           </span>
-          <input type="search" id="searchInput" class="input search-input" placeholder="ابحث باسم السورة، رقم الصفحة، أو نص آية..." oninput="renderMushaf()" />
+          <input type="search" id="searchInput" class="input search-input" placeholder="ابحث باسم السورة، أو اكتب رقم صفحة (1–604) لفتحها..." oninput="onSearchInput()" />
         </div>
+
+        <div class="quick-jump-bar" id="quickJumpBar"></div>
 
         <div class="pills" id="filterPills">
           <button class="pill active" data-f="all" onclick="setFilter('all')">الكل</button>
@@ -1235,18 +1326,24 @@
       </div>
       <div class="modal-body">
         <div class="actions-row" style="justify-content:space-between;margin-bottom:12px;">
-          <div class="seg-toggle" style="margin-bottom:0;flex:1;min-width:210px;">
+          <div class="seg-toggle" style="margin-bottom:0;flex:1;min-width:230px;">
             <button id="toolBrushBtn" class="active" onclick="setUnitTool('brush')">تلوين سريع</button>
-            <button id="toolDetailBtn" onclick="setUnitTool('detail')">تفاصيل وقراءة</button>
+            <button id="toolReadBtn" onclick="setUnitTool('read')">فتح للقراءة</button>
+            <button id="toolDetailBtn" onclick="setUnitTool('detail')">تفاصيل</button>
           </div>
           <div class="actions-row">
+            <button class="btn btn-primary btn-sm" onclick="openActiveUnitSmartPage()">افتح للمراجعة</button>
             <button class="btn btn-soft btn-sm" onclick="markUnitAllMastered()">الكل متقن</button>
             <button class="btn btn-outline btn-sm" onclick="markUnitReviewedToday()">راجعت الكل</button>
           </div>
         </div>
 
+        <div class="help-text" id="readToolHint" style="display:none;margin-bottom:10px;background:var(--primary-soft);border:1px solid var(--primary-border);border-radius:12px;padding:9px 12px;color:var(--text);">
+          اضغط على أي صفحة بالأسفل لفتح نصها في القارئ فوراً بضغطة واحدة.
+        </div>
+
         <div class="brush-bar" id="brushPanel">
-          <div style="font-size:0.78rem;font-weight:700;color:var(--muted);">اختر الحالة ثم اضغط على أي صفحة لتغييرها فوراً:</div>
+          <div style="font-size:0.78rem;font-weight:700;color:var(--muted);">اختر الحالة ثم اضغط على أي صفحة (الضغط مجدداً على نفس الحالة يعيدها لحالتها السابقة):</div>
           <div class="brush-row">
             <button class="brush-btn st-mastered selected" data-st="mastered" onclick="selectBrush('mastered')">متقن</button>
             <button class="brush-btn st-shaky" data-st="shaky" onclick="selectBrush('shaky')">مهزوز</button>
@@ -1296,6 +1393,12 @@
         </div>
 
         <div id="ayahEditorContainer"></div>
+
+        <div class="reader-bottom-nav">
+          <button class="btn btn-outline btn-sm" id="readerPrevBottom" onclick="navigateReaderPage(-1)">→ الصفحة السابقة</button>
+          <span class="help-text" style="margin:0;" id="readerBottomNum"></span>
+          <button class="btn btn-primary btn-sm" id="readerNextBottom" onclick="navigateReaderPage(1)">الصفحة التالية ←</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1453,6 +1556,7 @@ const MUTASHABIHAT_LIBRARY = [
 const STORAGE_KEY = 'miqyas_hifz_v3';
 const API_KEY_STORAGE = 'miqyas_gemini_key';
 const QURAN_CACHE_KEY = 'miqyas_quran_page_cache_v1';
+const LAST_PAGE_KEY = 'miqyas_last_page_v1';
 
 function defaultState() {
   return {
@@ -1497,11 +1601,16 @@ function dateOffsetStr(daysAgo) {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 
+let _cachedDayStr = '';
+let _cachedDayMs = 0;
 function daysSince(dateStr) {
   if (!dateStr) return 9999;
-  const d1 = new Date(dateStr + 'T00:00:00');
-  const d2 = new Date(todayStr() + 'T00:00:00');
-  return Math.floor((d2 - d1) / 86400000);
+  const t = todayStr();
+  if (t !== _cachedDayStr) {
+    _cachedDayStr = t;
+    _cachedDayMs = new Date(t + 'T00:00:00').getTime();
+  }
+  return Math.floor((_cachedDayMs - new Date(dateStr + 'T00:00:00').getTime()) / 86400000);
 }
 
 function loadState() {
@@ -1596,11 +1705,11 @@ function getPage(p) {
   return state.pages[String(p)] || { status: 'none', note: '', lastReviewed: '' };
 }
 
-function setPageData(p, patch, logToday = false) {
+function setPageData(p, patch, logToday = false, skipSave = false) {
   const key = String(p);
   const cur = getPage(p);
   const next = { ...cur, ...patch };
-  if (next.status === 'none' && !next.note && !next.lastReviewed) {
+  if (next.status === 'none' && !next.note && !next.lastReviewed && next.prevStatus === undefined) {
     delete state.pages[key];
   } else {
     state.pages[key] = next;
@@ -1608,13 +1717,110 @@ function setPageData(p, patch, logToday = false) {
   if (logToday) {
     const t = todayStr();
     if (!state.dailyLog[t]) state.dailyLog[t] = [];
-    if (!state.dailyLog[t].includes(Number(p))) state.dailyLog[t].push(Number(p));
+    const numP = Number(p);
+    if (!state.dailyLog[t].includes(numP)) state.dailyLog[t].push(numP);
+  }
+  if (!skipSave) saveState();
+}
+
+function removePageFromTodayLog(p) {
+  const t = todayStr();
+  const arr = state.dailyLog[t];
+  if (!arr) return;
+  const idx = arr.indexOf(Number(p));
+  if (idx !== -1) arr.splice(idx, 1);
+}
+
+function snapshotPage(p) {
+  const key = String(p);
+  const exists = Object.prototype.hasOwnProperty.call(state.pages, key);
+  const t = todayStr();
+  const loggedToday = Boolean(state.dailyLog[t] && state.dailyLog[t].includes(Number(p)));
+  return { p: Number(p), data: exists ? { ...state.pages[key] } : null, loggedToday, logDate: t };
+}
+
+function restorePageSnapshot(snap) {
+  if (!snap) return;
+  const key = String(snap.p);
+  if (snap.data) {
+    state.pages[key] = { ...snap.data };
+  } else {
+    delete state.pages[key];
+  }
+  if (!snap.loggedToday && state.dailyLog[snap.logDate]) {
+    const idx = state.dailyLog[snap.logDate].indexOf(snap.p);
+    if (idx !== -1) state.dailyLog[snap.logDate].splice(idx, 1);
   }
   saveState();
 }
 
+// Smart status toggle: tapping the SAME status reverts to the previous status
+function applyPageStatusToggle(p, targetStatus, logToday = true) {
+  const key = String(p);
+  const cur = getPage(p);
+  const curStatus = cur.status || 'none';
+  const t = todayStr();
+
+  if (curStatus === targetStatus) {
+    if (curStatus === 'none' && (cur.prevStatus === undefined || cur.prevStatus === 'none')) {
+      return { reverted: false, changed: false, from: 'none', to: 'none' };
+    }
+    const prevStatus = (cur.prevStatus !== undefined && cur.prevStatus !== curStatus) ? cur.prevStatus : 'none';
+    const prevLastReviewed = cur.prevLastReviewed !== undefined
+      ? cur.prevLastReviewed
+      : (prevStatus === 'none' ? '' : (cur.lastReviewed || ''));
+
+    if (cur.addedLogDate === t) removePageFromTodayLog(p);
+
+    const restored = {
+      status: prevStatus,
+      note: cur.note || '',
+      lastReviewed: prevLastReviewed
+    };
+    if (restored.status === 'none' && !restored.note && !restored.lastReviewed) {
+      delete state.pages[key];
+    } else {
+      state.pages[key] = restored;
+    }
+    saveState();
+    return { reverted: true, changed: true, from: curStatus, to: prevStatus };
+  }
+
+  const alreadyLoggedToday = Boolean(state.dailyLog[t] && state.dailyLog[t].includes(Number(p)));
+  const patch = {
+    status: targetStatus,
+    prevStatus: curStatus,
+    prevLastReviewed: cur.lastReviewed || '',
+    addedLogDate: (logToday && targetStatus !== 'none' && !alreadyLoggedToday) ? t : ''
+  };
+  patch.lastReviewed = targetStatus !== 'none' ? t : '';
+  setPageData(p, patch, logToday && targetStatus !== 'none');
+  return { reverted: false, changed: true, from: curStatus, to: targetStatus };
+}
+
 function getBookmarksArray() {
   return Object.values(state.ayahBookmarks || {});
+}
+
+function getBookmarksCountMap() {
+  const map = Object.create(null);
+  const all = getBookmarksArray();
+  for (let i = 0; i < all.length; i++) {
+    const pg = all[i].page;
+    map[pg] = (map[pg] || 0) + 1;
+  }
+  return map;
+}
+
+function getMutashabihatCountMap() {
+  const map = Object.create(null);
+  const list = state.mutashabihat || [];
+  for (let i = 0; i < list.length; i++) {
+    const m = list[i];
+    map[m.p1] = (map[m.p1] || 0) + 1;
+    map[m.p2] = (map[m.p2] || 0) + 1;
+  }
+  return map;
 }
 
 function getBookmarksForPage(p) {
@@ -1623,8 +1829,51 @@ function getBookmarksForPage(p) {
     .sort((a, b) => (a.surah - b.surah) || (a.ayah - b.ayah));
 }
 
-function countBookmarksInRange(start, end) {
+function countBookmarksInRange(start, end, bmMap = null) {
+  if (bmMap) {
+    let total = 0;
+    for (let p = start; p <= end; p++) total += (bmMap[p] || 0);
+    return total;
+  }
   return getBookmarksArray().filter(b => b.page >= start && b.page <= end).length;
+}
+
+function getSmartPageForUnit(start, end, bmMap = null) {
+  let firstShaky = 0, firstBm = 0, firstOverdue = 0;
+  for (let p = start; p <= end; p++) {
+    const pd = getPage(p);
+    if (pd.status === 'weak') return { page: p, reason: 'weak' };
+    if (!firstShaky && pd.status === 'shaky') firstShaky = p;
+    if (!firstBm && (bmMap ? (bmMap[p] || 0) > 0 : getBookmarksForPage(p).length > 0)) firstBm = p;
+    if (!firstOverdue && isPageOverdue(p)) firstOverdue = p;
+  }
+  if (firstShaky) return { page: firstShaky, reason: 'shaky' };
+  if (firstBm) return { page: firstBm, reason: 'bookmark' };
+  if (firstOverdue) return { page: firstOverdue, reason: 'overdue' };
+  return { page: start, reason: 'start' };
+}
+
+function openActiveUnitSmartPage() {
+  if (!activeUnit) return;
+  const { start, end } = activeUnit.item;
+  const pick = getSmartPageForUnit(start, end, getBookmarksCountMap());
+  openPageReader(pick.page);
+}
+
+function getLastReadPage() {
+  try {
+    const p = parseInt(localStorage.getItem(LAST_PAGE_KEY) || '', 10);
+    return (p >= 1 && p <= 604) ? p : 0;
+  } catch { return 0; }
+}
+
+function saveLastReadPage(p) {
+  try { localStorage.setItem(LAST_PAGE_KEY, String(p)); } catch {}
+}
+
+function continueLastRead() {
+  const p = getLastReadPage() || 1;
+  openPageReader(p);
 }
 
 function isPageOverdue(p) {
@@ -1663,13 +1912,14 @@ function getUnitStats(start, end) {
   return { total, mastered, shaky, weak, none, overdue, memorized: mastered + shaky + weak, score };
 }
 
-function getDueQueueCount() {
+function getDueQueueCount(bmMap = null) {
   const t = todayStr();
+  const bmsByPage = bmMap || getBookmarksCountMap();
   let count = 0;
   for (let p = 1; p <= 604; p++) {
     const pd = getPage(p);
     if (pd.status === 'none') continue;
-    const bms = getBookmarksForPage(p).length;
+    const bms = bmsByPage[p] || 0;
     const overdue = isPageOverdue(p);
     if (pd.status === 'weak' || pd.status === 'shaky' || bms > 0 || overdue) {
       if (pd.lastReviewed === t && pd.status !== 'weak') continue;
@@ -1679,12 +1929,29 @@ function getDueQueueCount() {
   return count;
 }
 
-function showToast(msg) {
+window._toastUndoFn = null;
+function showToast(msg, undoFn = null, duration = 2600) {
   const el = document.getElementById('toast');
-  el.textContent = msg;
+  window._toastUndoFn = typeof undoFn === 'function' ? undoFn : null;
+  if (window._toastUndoFn) {
+    el.innerHTML = `<span class="toast-msg">${escapeHtml(msg)}</span><button class="toast-undo" onclick="runToastUndo()">تراجع</button>`;
+    duration = Math.max(duration, 4200);
+  } else {
+    el.innerHTML = `<span class="toast-msg">${escapeHtml(msg)}</span>`;
+  }
   el.classList.add('show');
   clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+  window._toastTimer = setTimeout(() => {
+    el.classList.remove('show');
+    window._toastUndoFn = null;
+  }, duration);
+}
+function runToastUndo() {
+  const fn = window._toastUndoFn;
+  window._toastUndoFn = null;
+  document.getElementById('toast').classList.remove('show');
+  clearTimeout(window._toastTimer);
+  if (fn) fn();
 }
 
 // ========================
@@ -1730,9 +1997,29 @@ function openBookmarksView() {
 // ========================
 function renderGlobalStats() {
   const st = getUnitStats(1, 604);
-  const completedSurahs = SURAHS.filter(s => getUnitStats(s.start, s.end).memorized === (s.end - s.start + 1)).length;
+  let completedSurahs = 0;
+  for (let i = 0; i < SURAHS.length; i++) {
+    const s = SURAHS[i];
+    let mem = true;
+    for (let p = s.start; p <= s.end; p++) {
+      if (getPage(p).status === 'none') { mem = false; break; }
+    }
+    if (mem) completedSurahs++;
+  }
+  const bmMap = getBookmarksCountMap();
   const bmCount = getBookmarksArray().length;
-  const dueCount = getDueQueueCount();
+  const dueCount = getDueQueueCount(bmMap);
+
+  const lastP = getLastReadPage();
+  const crBtn = document.getElementById('continueReadBtn');
+  if (crBtn) {
+    if (lastP) {
+      crBtn.style.display = 'inline-flex';
+      document.getElementById('continueReadLabel').textContent = `متابعة ص ${lastP}`;
+    } else {
+      crBtn.style.display = 'none';
+    }
+  }
 
   // Show onboarding welcome card for brand-new visitors with 0 pages
   const wc = document.getElementById('welcomeCard');
@@ -1831,20 +2118,46 @@ function normalizeAr(str) {
   return (str || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u065F\u0670]/g, '').trim();
 }
 
+let _searchTimer;
+function onSearchInput() {
+  clearTimeout(_searchTimer);
+  _searchTimer = setTimeout(renderMushaf, 120);
+}
+
+function updateQuickJumpBar(rawQ) {
+  const bar = document.getElementById('quickJumpBar');
+  if (!bar) return;
+  const digits = rawQ.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
+  const isPureNum = /^[0-9]+$/.test(digits);
+  const p = isPureNum ? parseInt(digits, 10) : 0;
+  if (p >= 1 && p <= 604) {
+    const names = getSurahsForPage(p).map(s => s.name).join(' / ');
+    bar.innerHTML = `<span>انتقال سريع: <b>صفحة ${p}</b> (${escapeHtml(names)})</span><button class="btn btn-primary btn-sm" onclick="openPageReader(${p})">فتح للقراءة</button>`;
+    bar.classList.add('show');
+  } else {
+    bar.classList.remove('show');
+  }
+}
+
 function renderMushaf() {
+  const rawQ = document.getElementById('searchInput').value;
+  updateQuickJumpBar(rawQ);
   if (mushafMode === 'bookmarks') {
     renderBookmarksList();
     return;
   }
-  const q = normalizeAr(document.getElementById('searchInput').value);
+  const qNormDigits = rawQ.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const q = normalizeAr(qNormDigits);
   const qNum = parseInt(q, 10);
   const list = mushafMode === 'surahs' ? SURAHS : JUZS;
+  const type = mushafMode === 'surahs' ? 'surah' : 'juz';
+  const bmMap = getBookmarksCountMap();
   const container = document.getElementById('mushafGrid');
   let html = '';
 
   list.forEach(item => {
     const st = getUnitStats(item.start, item.end);
-    const bmInUnit = countBookmarksInRange(item.start, item.end);
+    const bmInUnit = countBookmarksInRange(item.start, item.end, bmMap);
 
     if (currentFilter === 'needsWork' && (st.weak + st.shaky === 0)) return;
     if (currentFilter === 'bookmarks' && bmInUnit === 0) return;
@@ -1871,8 +2184,12 @@ function renderMushaf() {
     if (st.overdue > 0) badges += `<span class="tag tag-o">تنشيط ${st.overdue}</span>`;
     if (st.mastered === st.total && st.overdue === 0 && bmInUnit === 0) badges += `<span class="tag tag-m">متقن ✓</span>`;
 
+    const smart = getSmartPageForUnit(item.start, item.end, bmMap);
+    const isUrgent = smart.reason === 'weak' || smart.reason === 'shaky' || smart.reason === 'bookmark';
+    const readLabel = isUrgent ? `مراجعة ص ${smart.page}` : `قراءة ص ${smart.page}`;
+
     html += `
-      <div class="surah-card" onclick="openUnitModal('${mushafMode === 'surahs' ? 'surah' : 'juz'}', ${item.id})">
+      <div class="surah-card" onclick="openUnitModal('${type}', ${item.id})">
         <div class="surah-top">
           <div class="surah-name">${mushafMode === 'surahs' ? 'سورة ' : ''}${item.name}</div>
           <span class="surah-num">${item.id}</span>
@@ -1887,6 +2204,7 @@ function renderMushaf() {
           <div class="seg-w" style="width:${wPct}%"></div>
         </div>
         <div class="badge-row">${badges}</div>
+        <button class="surah-read-btn ${isUrgent ? 'urgent' : ''}" onclick="event.stopPropagation(); openPageReader(${smart.page})">${readLabel}</button>
       </div>
     `;
   });
@@ -1990,8 +2308,10 @@ function setUnitTool(tool) {
 
 function syncUnitToolUI() {
   document.getElementById('toolBrushBtn').classList.toggle('active', unitTool === 'brush');
+  document.getElementById('toolReadBtn').classList.toggle('active', unitTool === 'read');
   document.getElementById('toolDetailBtn').classList.toggle('active', unitTool === 'detail');
   document.getElementById('brushPanel').style.display = unitTool === 'brush' ? 'block' : 'none';
+  document.getElementById('readToolHint').style.display = unitTool === 'read' ? 'block' : 'none';
 }
 
 function selectBrush(st) {
@@ -2006,16 +2326,18 @@ function renderUnitModal() {
   document.getElementById('unitModalTitle').textContent = (type === 'surah' ? 'سورة ' : '') + item.name;
   document.getElementById('unitModalSub').textContent = `الصفحات ${item.start} – ${item.end} (${st.total} صفحة) · نسبة الإتقان: ${st.score}%`;
 
+  const bmMap = getBookmarksCountMap();
+  const mutMap = getMutashabihatCountMap();
   const grid = document.getElementById('unitPagesGrid');
   let html = '';
   for (let p = item.start; p <= item.end; p++) {
     const pd = getPage(p);
     const overdue = isPageOverdue(p);
-    const hasMut = state.mutashabihat.some(m => m.p1 === p || m.p2 === p);
-    const hasBm = getBookmarksForPage(p).length > 0;
+    const hasMut = (mutMap[p] || 0) > 0;
+    const hasBm = (bmMap[p] || 0) > 0;
     const sel = (unitTool === 'detail' && selectedDetailPage === p) ? 'selected-detail' : '';
     html += `
-      <div class="page-tile st-${pd.status} ${sel}" onclick="handlePageTileClick(${p})">
+      <div class="page-tile st-${pd.status} ${sel}" onclick="handlePageTileClick(${p}, this)">
         ${overdue ? '<span class="overdue-dot" title="تحتاج تنشيط"></span>' : ''}
         <div class="page-num">${p}</div>
         <div class="page-icons">
@@ -2033,23 +2355,45 @@ function renderUnitModal() {
     renderPageDetail(selectedDetailPage);
     detailBox.style.display = 'block';
   } else if (unitTool === 'detail') {
-    detailBox.innerHTML = `<div class="empty-state" style="padding:12px;">اضغط على أي صفحة أعلاه لقراءة نص المصحف، وضع علامات على الآيات، أو إضافة ملاحظات ومتشابهات.</div>`;
+    detailBox.innerHTML = `<div class="empty-state" style="padding:12px;">اضغط على أي صفحة أعلاه لعرض تفاصيلها، أو اختر تبويب <b>«فتح للقراءة»</b> للفتح الفوري بضغطة واحدة.</div>`;
     detailBox.style.display = 'block';
   } else {
     detailBox.style.display = 'none';
   }
 }
 
-function handlePageTileClick(p) {
+function handlePageTileClick(p, el) {
+  if (unitTool === 'read') {
+    openPageReader(p);
+    return;
+  }
   if (unitTool === 'brush') {
-    const patch = { status: currentBrush };
-    if (currentBrush !== 'none') patch.lastReviewed = todayStr();
-    setPageData(p, patch, currentBrush !== 'none');
-    renderUnitModal();
+    const res = applyPageStatusToggle(p, currentBrush, true);
+    if (!res.changed) return;
+    if (el) {
+      el.classList.remove('st-mastered', 'st-shaky', 'st-weak', 'st-none');
+      el.classList.add('st-' + res.to);
+      const dot = el.querySelector('.overdue-dot');
+      if (dot && !isPageOverdue(p)) dot.remove();
+      else if (!dot && isPageOverdue(p)) {
+        const s = document.createElement('span');
+        s.className = 'overdue-dot';
+        s.title = 'تحتاج تنشيط';
+        el.prepend(s);
+      }
+    }
+    const { item } = activeUnit;
+    const st = getUnitStats(item.start, item.end);
+    document.getElementById('unitModalSub').textContent = `الصفحات ${item.start} – ${item.end} (${st.total} صفحة) · نسبة الإتقان: ${st.score}%`;
     renderGlobalStats();
+    if (res.reverted) {
+      showToast(`ص ${p}: تراجع إلى «${statusArabic(res.to)}»`);
+    }
   } else {
     selectedDetailPage = p;
     renderUnitModal();
+    const box = document.getElementById('pageDetailBox');
+    if (box) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 }
 
@@ -2098,7 +2442,8 @@ function renderPageDetail(p) {
       </div>
     </div>
 
-    <div class="brush-row" style="margin-bottom:12px;">
+    <div class="help-text" style="margin-bottom:4px;">اضغط مجدداً على الحالة المفعّلة لإرجاعها لحالتها السابقة:</div>
+    <div class="brush-row" style="margin-bottom:12px;margin-top:4px;">
       <button class="brush-btn st-mastered ${pd.status==='mastered'?'selected':''}" onclick="setSinglePageStatus(${p},'mastered')">متقن</button>
       <button class="brush-btn st-shaky ${pd.status==='shaky'?'selected':''}" onclick="setSinglePageStatus(${p},'shaky')">مهزوز</button>
       <button class="brush-btn st-weak ${pd.status==='weak'?'selected':''}" onclick="setSinglePageStatus(${p},'weak')">ضعيف</button>
@@ -2132,11 +2477,13 @@ function renderPageDetail(p) {
 }
 
 function setSinglePageStatus(p, st) {
-  const patch = { status: st };
-  if (st !== 'none') patch.lastReviewed = todayStr();
-  setPageData(p, patch, st !== 'none');
+  const res = applyPageStatusToggle(p, st, true);
+  if (!res.changed) return;
   renderUnitModal();
   renderGlobalStats();
+  if (res.reverted) {
+    showToast(`ص ${p}: تراجع إلى «${statusArabic(res.to)}»`);
+  }
 }
 
 function markSinglePageReviewed(p) {
@@ -2168,8 +2515,15 @@ function markUnitAllMastered() {
   const { start, end } = activeUnit.item;
   const t = todayStr();
   for (let p = start; p <= end; p++) {
-    setPageData(p, { status: 'mastered', lastReviewed: t }, false);
+    const cur = getPage(p);
+    const patch = { status: 'mastered', lastReviewed: t };
+    if (cur.status !== 'mastered') {
+      patch.prevStatus = cur.status || 'none';
+      patch.prevLastReviewed = cur.lastReviewed || '';
+    }
+    setPageData(p, patch, false, true);
   }
+  saveState();
   renderUnitModal();
   renderGlobalStats();
   showToast('تم تعيين جميع الصفحات كـ «متقن»');
@@ -2181,8 +2535,9 @@ function markUnitReviewedToday() {
   const t = todayStr();
   for (let p = start; p <= end; p++) {
     const cur = getPage(p);
-    if (cur.status !== 'none') setPageData(p, { lastReviewed: t }, true);
+    if (cur.status !== 'none') setPageData(p, { lastReviewed: t }, true, true);
   }
+  saveState();
   renderUnitModal();
   renderGlobalStats();
   showToast('تم تسجيل مراجعة الصفحات المحفوظة اليوم');
@@ -2277,6 +2632,7 @@ async function fetchQuranPage(pageNum) {
 
 async function openPageReader(pageNum, highlightAyahKey = null) {
   readerPage = Math.max(1, Math.min(604, Number(pageNum)));
+  if (!isDemoMode) saveLastReadPage(readerPage);
   readerSelectedKey = highlightAyahKey;
   readerMaskMode = false;
   readerRevealedKeys = new Set();
@@ -2291,6 +2647,7 @@ async function openPageReader(pageNum, highlightAyahKey = null) {
     readerAyahs = await fetchQuranPage(readerPage);
     renderReaderSheet();
     if (highlightAyahKey) selectReaderAyah(highlightAyahKey);
+    if (readerPage < 604) fetchQuranPage(readerPage + 1).catch(() => {});
   } catch (err) {
     sheet.innerHTML = `
       <div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.88rem;">
@@ -2330,17 +2687,28 @@ function syncReaderHeader() {
     : 'اضغط على <b>أي آية</b> داخل الصفحة لوضع علامة (Bookmark) وتحديد نوع الخطأ أو الملاحظة.';
 
   document.getElementById('readerStatusBtns').innerHTML = `
-    <button class="btn btn-sm" style="background:var(--mastered-bg);color:var(--mastered);${pd.status==='mastered'?'border:1.5px solid var(--mastered);':''}" onclick="setReaderPageStatus('mastered')">متقن</button>
-    <button class="btn btn-sm" style="background:var(--shaky-bg);color:var(--shaky);${pd.status==='shaky'?'border:1.5px solid var(--shaky);':''}" onclick="setReaderPageStatus('shaky')">مهزوز</button>
-    <button class="btn btn-sm" style="background:var(--weak-bg);color:var(--weak);${pd.status==='weak'?'border:1.5px solid var(--weak);':''}" onclick="setReaderPageStatus('weak')">ضعيف</button>
+    <button class="btn btn-sm" title="اضغط مجدداً للتراجع" style="background:var(--mastered-bg);color:var(--mastered);${pd.status==='mastered'?'border:1.5px solid var(--mastered);':''}" onclick="setReaderPageStatus('mastered')">${pd.status==='mastered'?'✓ ':''}متقن</button>
+    <button class="btn btn-sm" title="اضغط مجدداً للتراجع" style="background:var(--shaky-bg);color:var(--shaky);${pd.status==='shaky'?'border:1.5px solid var(--shaky);':''}" onclick="setReaderPageStatus('shaky')">${pd.status==='shaky'?'✓ ':''}مهزوز</button>
+    <button class="btn btn-sm" title="اضغط مجدداً للتراجع" style="background:var(--weak-bg);color:var(--weak);${pd.status==='weak'?'border:1.5px solid var(--weak);':''}" onclick="setReaderPageStatus('weak')">${pd.status==='weak'?'✓ ':''}ضعيف</button>
   `;
+  const pb = document.getElementById('readerPrevBottom');
+  const nb = document.getElementById('readerNextBottom');
+  const bn = document.getElementById('readerBottomNum');
+  if (pb) pb.disabled = readerPage <= 1;
+  if (nb) nb.disabled = readerPage >= 604;
+  if (bn) bn.textContent = `${readerPage} / 604`;
 }
 
 function setReaderPageStatus(st) {
-  setPageData(readerPage, { status: st, lastReviewed: todayStr() }, true);
+  const res = applyPageStatusToggle(readerPage, st, true);
+  if (!res.changed) return;
   syncReaderHeader();
   renderGlobalStats();
-  showToast(`تم تقييم صفحة ${readerPage}: ${statusArabic(st)}`);
+  if (res.reverted) {
+    showToast(`ص ${readerPage}: تراجع إلى «${statusArabic(res.to)}»`);
+  } else {
+    showToast(`ص ${readerPage}: ${statusArabic(res.to)} (اضغطها مجدداً للتراجع)`);
+  }
 }
 
 function toggleReaderMask() {
@@ -2497,9 +2865,10 @@ function applyPresetRange(startP, endP, label) {
   for (let p = startP; p <= endP; p++) {
     const cur = getPage(p);
     if (cur.status === 'none') {
-      setPageData(p, { status: 'mastered', lastReviewed: t }, false);
+      setPageData(p, { status: 'mastered', lastReviewed: t, prevStatus: 'none', prevLastReviewed: '' }, false, true);
     }
   }
+  saveState();
   closeQuickFill();
   renderAll();
   showToast(`تمت تعبئة ${label} كـ «متقن»`);
@@ -2507,13 +2876,17 @@ function applyPresetRange(startP, endP, label) {
 
 function applyPreset110() {
   const t = todayStr();
-  setPageData(1, { status: 'mastered', lastReviewed: t }, false);
+  const p1 = getPage(1);
+  if (p1.status === 'none') {
+    setPageData(1, { status: 'mastered', lastReviewed: t, prevStatus: 'none', prevLastReviewed: '' }, false, true);
+  }
   for (let p = 128; p <= 604; p++) {
     const cur = getPage(p);
     if (cur.status === 'none') {
-      setPageData(p, { status: 'mastered', lastReviewed: t }, false);
+      setPageData(p, { status: 'mastered', lastReviewed: t, prevStatus: 'none', prevLastReviewed: '' }, false, true);
     }
   }
+  saveState();
   closeQuickFill();
   renderAll();
   showToast('تم تعبئة 110 سور كـ «متقن»');
@@ -2528,8 +2901,15 @@ function applyCustomRange() {
   const startP = SURAHS[a - 1].start;
   const endP = SURAHS[b - 1].end;
   for (let p = startP; p <= endP; p++) {
-    setPageData(p, { status: st, lastReviewed: st === 'none' ? '' : t }, false);
+    const cur = getPage(p);
+    const patch = { status: st, lastReviewed: st === 'none' ? '' : t };
+    if (cur.status !== st) {
+      patch.prevStatus = cur.status || 'none';
+      patch.prevLastReviewed = cur.lastReviewed || '';
+    }
+    setPageData(p, patch, false, true);
   }
+  saveState();
   closeQuickFill();
   renderAll();
   showToast(`تم تطبيق الحالة على الصفحات ${startP} – ${endP}`);
@@ -2556,13 +2936,15 @@ function renderReview() {
   document.getElementById('reviewDoneBadge').textContent = `أنجزت اليوم: ${doneToday} / ${target} صفحة`;
   document.getElementById('dailyProgressBar').style.width = Math.min(100, Math.round(doneToday / target * 100)) + '%';
 
+  const bmMap = getBookmarksCountMap();
+  const mutMap = getMutashabihatCountMap();
   const queue = [];
   for (let p = 1; p <= 604; p++) {
     const pd = getPage(p);
     if (pd.status === 'none') continue;
     const days = daysSince(pd.lastReviewed);
     const overdue = isPageOverdue(p);
-    const bms = getBookmarksForPage(p).length;
+    const bms = bmMap[p] || 0;
     let priority = 0;
     let reason = '';
     if (pd.status === 'weak') { priority = 1000 + Math.min(days, 300) + bms * 20; reason = 'صفحة ضعيفة'; }
@@ -2586,7 +2968,7 @@ function renderReview() {
   }
 
   container.innerHTML = top.map(({ p, pd, reason, bms }) => {
-    const mutCount = state.mutashabihat.filter(m => m.p1 === p || m.p2 === p).length;
+    const mutCount = mutMap[p] || 0;
     return `
       <div class="list-item">
         <div class="list-item-head">
@@ -2612,10 +2994,22 @@ function renderReview() {
 }
 
 function quickReviewGrade(p, st) {
-  setPageData(p, { status: st, lastReviewed: todayStr() }, true);
+  const snap = snapshotPage(p);
+  const prevStatus = snap.data ? (snap.data.status || 'none') : 'none';
+  setPageData(p, {
+    status: st,
+    lastReviewed: todayStr(),
+    prevStatus: prevStatus !== st ? prevStatus : (snap.data?.prevStatus || 'none'),
+    prevLastReviewed: prevStatus !== st ? (snap.data?.lastReviewed || '') : (snap.data?.prevLastReviewed || '')
+  }, true);
   renderGlobalStats();
   renderReview();
-  showToast(`تم تحديث صفحة ${p}`);
+  showToast(`تم تحديث صفحة ${p} إلى «${statusArabic(st)}»`, () => {
+    restorePageSnapshot(snap);
+    renderGlobalStats();
+    renderReview();
+    showToast(`تم التراجع عن تعديل ص ${p}`);
+  });
 }
 
 // ========================
@@ -2625,10 +3019,11 @@ function startQuiz() {
   const count = parseInt(document.getElementById('quizCount').value, 10) || 5;
   const scope = document.getElementById('quizScope').value;
 
+  const bmMap = getBookmarksCountMap();
   const pool = [];
   for (let p = 1; p <= 604; p++) {
     const pd = getPage(p);
-    const bms = getBookmarksForPage(p).length;
+    const bms = bmMap[p] || 0;
     if (scope === 'bookmarked') {
       if (bms === 0) continue;
       pool.push({ p, weight: 2 + bms * 3 });
@@ -2742,11 +3137,28 @@ function renderQuizCard() {
 
 function gradeQuiz(grade) {
   const p = quizState.pages[quizState.index];
-  setPageData(p, { status: grade, lastReviewed: todayStr() }, true);
+  const snap = snapshotPage(p);
+  const prevStatus = snap.data ? (snap.data.status || 'none') : 'none';
+  const prevIdx = quizState.index;
+  setPageData(p, {
+    status: grade,
+    lastReviewed: todayStr(),
+    prevStatus: prevStatus !== grade ? prevStatus : (snap.data?.prevStatus || 'none'),
+    prevLastReviewed: prevStatus !== grade ? (snap.data?.lastReviewed || '') : (snap.data?.prevLastReviewed || '')
+  }, true);
   quizState.results.push({ p, grade });
   quizState.index++;
   quizState.showHint = false;
   renderQuizCard();
+  showToast(`ص ${p}: ${statusArabic(grade)}`, () => {
+    if (!quizState) return;
+    restorePageSnapshot(snap);
+    quizState.results.pop();
+    quizState.index = prevIdx;
+    quizState.showHint = false;
+    renderGlobalStats();
+    renderQuizCard();
+  });
 }
 
 function resetQuiz() {
