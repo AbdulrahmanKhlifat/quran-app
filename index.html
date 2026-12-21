@@ -727,13 +727,18 @@
       border-radius: 18px;
       padding: 18px 15px;
       font-family: 'Amiri', 'Traditional Arabic', serif;
-      font-size: 1.52rem;
+      font-size: var(--reader-font, 1.52rem);
       line-height: 2.4;
       text-align: justify;
       direction: rtl;
       min-height: 220px;
+      touch-action: pan-y;
     }
-    @media (min-width: 640px) { .mushaf-sheet { padding: 24px 26px; font-size: 1.66rem; line-height: 2.5; } }
+    @media (min-width: 640px) { .mushaf-sheet { padding: 24px 26px; font-size: var(--reader-font, 1.66rem); line-height: 2.5; } }
+    .mushaf-sheet.slide-next { animation: sheetNext 0.17s cubic-bezier(0.22, 1, 0.36, 1); }
+    .mushaf-sheet.slide-prev { animation: sheetPrev 0.17s cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes sheetNext { from { opacity: 0.4; transform: translateX(-14px); } to { opacity: 1; transform: translateX(0); } }
+    @keyframes sheetPrev { from { opacity: 0.4; transform: translateX(14px); } to { opacity: 1; transform: translateX(0); } }
     .surah-banner {
       font-family: 'Cairo', sans-serif;
       background: linear-gradient(135deg, var(--primary-soft), var(--gold-soft));
@@ -758,6 +763,8 @@
     .ayah-span.active-ayah { outline: 2px solid var(--primary); }
     .ayah-span.masked-ayah { color: transparent; text-shadow: 0 0 12px var(--muted); user-select: none; }
     .ayah-span.masked-ayah .ayah-end { color: var(--primary); text-shadow: none; }
+    .ayah-span.hinted-ayah { background: var(--gold-soft); }
+    .ayah-hint-rest { color: transparent; text-shadow: 0 0 12px var(--muted); user-select: none; }
     .ayah-end {
       display: inline-block; font-family: 'Cairo', sans-serif;
       font-size: 0.72rem; font-weight: 800; color: var(--gold);
@@ -900,39 +907,276 @@
     }
     .dropzone:hover { border-color: var(--primary); }
 
+    /* === MOBILE OVERFLOW FIX & COMPACT HEADER === */
+    html, body { overflow-x: clip; }
+    .brand, .brand > div:last-child, .seg-toggle button { min-width: 0; }
+    .icon-circle { flex-shrink: 0; }
+    .surah-card { min-width: 0; overflow: hidden; }
+    @media (max-width: 480px) {
+      .topbar { padding: 10px 10px; }
+      .topbar-inner { gap: 6px; }
+      .brand { gap: 7px; }
+      .brand-icon { width: 36px; height: 36px; border-radius: 11px; }
+      .brand h1 { font-size: 1.05rem; }
+      .brand p { font-size: 0.68rem; }
+      .top-actions { gap: 5px; }
+      .icon-circle { width: 34px; height: 34px; }
+      #pwaInstallBtn { padding: 5px 8px !important; font-size: 0.72rem; gap: 4px; }
+      .seg-toggle button { padding: 8px 6px; font-size: 0.76rem; }
+    }
 
-    html, body {
-  overflow-x: clip;
-}
+    /* === CALM 7-DAY STREAK STRIP === */
+    .streak-strip {
+      margin-top: 11px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .streak-info {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .streak-count { color: var(--flame); }
+    .streak-days { display: flex; align-items: center; gap: 6px; }
+    .sday {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.64rem;
+      font-weight: 700;
+      color: var(--muted);
+      min-width: 22px;
+    }
+    .sday-dot {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: var(--surface-2);
+      border: 1.5px solid var(--border-strong);
+      display: grid; place-items: center;
+    }
+    .sday.done .sday-dot {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-ink);
+    }
+    .sday.today .sday-dot { box-shadow: 0 0 0 2px var(--primary-soft); border-color: var(--primary); }
+    .sday.today { color: var(--text); }
 
-/* السماح للعناصر داخل flex و grid إنها تنكمش صح على الموبايل */
-.brand,
-.brand > div:last-child,
-.seg-toggle button {
-  min-width: 0;
-}
-.icon-circle {
-  flex-shrink: 0;
-}
-.surah-card {
-  min-width: 0;
-  overflow: hidden;
-}
+    .map-launch-btn {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: border-color 0.14s, background-color 0.14s;
+    }
+    .map-launch-btn:hover { border-color: var(--primary-border); color: var(--primary); }
 
-/* تصغير بسيط للشريط العلوي والتبويبات على الشاشات الضيقة */
-@media (max-width: 480px) {
-  .topbar { padding: 10px 10px; }
-  .topbar-inner { gap: 6px; }
-  .brand { gap: 6px; }
-  .brand-icon { width: 36px; height: 36px; }
-  .brand h1 { font-size: 1.05rem; }
-  .brand p { font-size: 0.68rem; }
-  .top-actions { gap: 5px; }
-  .icon-circle { width: 34px; height: 34px; }
-  #pwaInstallBtn { padding: 5px 8px !important; font-size: 0.72rem; gap: 4px; }
-  .seg-toggle button { padding: 8px 6px; font-size: 0.76rem; }
-}
-    
+    /* === READER FONT STEPPER & MUTASHABIH COMPARE === */
+    .font-stepper {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .font-stepper button {
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .font-stepper button:first-child { border-left: 1px solid var(--border); }
+    .font-stepper button:active { background: var(--primary-soft); color: var(--primary); }
+
+    .reader-mut-bar {
+      background: var(--gold-soft);
+      border: 1px solid var(--gold-border);
+      border-radius: 13px;
+      padding: 9px 12px;
+      margin-bottom: 10px;
+    }
+    .reader-mut-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: var(--gold);
+    }
+    .reader-mut-panel {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .reader-mut-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .compare-sheet {
+      margin-top: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background: var(--mushaf-paper);
+      border: 1px solid var(--mushaf-border);
+      border-radius: 12px;
+      padding: 12px;
+      font-family: 'Amiri', 'Traditional Arabic', serif;
+      font-size: 1.24rem;
+      line-height: 2.15;
+      text-align: justify;
+    }
+
+    /* === FULL 604 PIXEL MAP === */
+    .full-map-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .juz-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .juz-row-lbl {
+      width: 30px;
+      flex-shrink: 0;
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: var(--muted);
+      text-align: center;
+    }
+    .juz-cells {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 3px;
+    }
+    @media (min-width: 560px) {
+      .juz-cells { grid-template-columns: repeat(20, 1fr); }
+    }
+    .mcell {
+      aspect-ratio: 1 / 1;
+      min-height: 20px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 0.56rem;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      position: relative;
+      touch-action: manipulation;
+      user-select: none;
+    }
+    .mcell.st-mastered { background: var(--mastered); color: var(--primary-ink); }
+    .mcell.st-shaky { background: var(--shaky); color: #1b1102; }
+    .mcell.st-weak { background: var(--weak); color: #ffffff; }
+    .mcell.st-overdue { background: var(--overdue); color: #120826; }
+    .mcell.has-bm::after {
+      content: "";
+      position: absolute;
+      top: 2px; left: 2px;
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 1px solid #071216;
+    }
+    .mcell.dim { opacity: 0.16; }
+    .mcell.selected { outline: 2px solid var(--text); outline-offset: 1px; z-index: 2; }
+    .map-footer-bar {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+    }
+
+    /* === AYAH COMPLETION QUIZ === */
+    .quiz-ayah-box {
+      background: var(--mushaf-paper);
+      border: 1.5px solid var(--gold-border);
+      border-radius: 16px;
+      padding: 16px 14px;
+      margin: 12px 0;
+      font-family: 'Amiri', 'Traditional Arabic', serif;
+      font-size: 1.48rem;
+      line-height: 2.3;
+      text-align: justify;
+      direction: rtl;
+    }
+    .quiz-answer-box {
+      background: var(--surface);
+      border: 1px dashed var(--primary-border);
+      border-radius: 14px;
+      padding: 13px 14px;
+      margin: 10px 0;
+      font-family: 'Amiri', 'Traditional Arabic', serif;
+      font-size: 1.38rem;
+      line-height: 2.25;
+      text-align: justify;
+      direction: rtl;
+    }
+
+    /* === DAILY GOAL CELEBRATION === */
+    .goal-celebration {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(234, 179, 8, 0.12));
+      border: 1px solid var(--primary-border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .goal-celebration h3 { margin: 0 0 2px; font-size: 0.96rem; font-weight: 900; color: var(--primary); }
+    .goal-celebration p { margin: 0; font-size: 0.8rem; color: var(--muted); }
+
+    /* === SHARE CARD PREVIEW === */
+    .share-canvas-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+    #shareCardCanvas {
+      width: 100%;
+      max-width: 380px;
+      height: auto;
+      border-radius: 16px;
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow);
+    }
   </style>
 </head>
 <body>
@@ -1021,7 +1265,13 @@
       <section class="overall-bar-wrap">
         <div class="overall-bar-head">
           <span>خريطة إتقان المصحف (604 صفحات)</span>
-          <span id="overallPctText" style="color:var(--primary)">0%</span>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span id="overallPctText" style="color:var(--primary)">0%</span>
+            <button class="map-launch-btn" onclick="openFullMapModal()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+              <span>الخريطة الكاملة</span>
+            </button>
+          </div>
         </div>
         <div class="seg-bar">
           <div class="seg-m" id="segM" style="width:0%"></div>
@@ -1035,6 +1285,7 @@
           <span><i class="dot" style="background:var(--overdue)"></i>متأخر زمنياً</span>
           <span><i class="dot" style="background:var(--none)"></i>غير محفوظ</span>
         </div>
+        <div class="streak-strip" id="streakStrip"></div>
       </section>
     </div>
 
@@ -1123,6 +1374,7 @@
         <p class="help-text">الأولوية: <b>1. الضعيف</b> ← <b>2. المهزوز</b> ← <b>3. صفحات الآيات المعلّمة</b> ← <b>4. المتأخر زمنياً</b></p>
       </div>
 
+      <div id="reviewGoalBanner"></div>
       <div id="reviewQueueList"></div>
     </section>
 
@@ -1136,13 +1388,18 @@
       </div>
 
       <div class="card" id="quizSetupCard">
+        <div class="seg-toggle" style="margin-bottom:14px;">
+          <button id="qModePages" class="active" onclick="setQuizMode('pages')">اختبار الصفحات</button>
+          <button id="qModeAyah" onclick="setQuizMode('ayah')">تحدّي أكمل الآية</button>
+        </div>
+        <p class="help-text" id="quizModeDesc" style="margin:-6px 0 12px;">يعرض رقم الصفحة واسم السورة لتسمّعها من ذاكرتك ثم تقيّم إتقانك.</p>
         <div class="grid-2" style="margin-bottom:14px;">
           <div>
-            <label style="font-size:0.8rem;font-weight:700;color:var(--muted);">عدد الصفحات في الاختبار</label>
+            <label id="quizCountLabel" style="font-size:0.8rem;font-weight:700;color:var(--muted);">عدد الصفحات في الاختبار</label>
             <select id="quizCount" class="select" style="width:100%;margin-top:5px;">
-              <option value="5">5 صفحات (سريع)</option>
-              <option value="10">10 صفحات (متوسط)</option>
-              <option value="15">15 صفحة (مكثف)</option>
+              <option value="5">5 أسئلة (سريع)</option>
+              <option value="10">10 أسئلة (متوسط)</option>
+              <option value="15">15 سؤالاً (مكثف)</option>
             </select>
           </div>
           <div>
@@ -1288,6 +1545,7 @@
         <p class="help-text" style="margin-bottom:10px;">ملخص منظم لنسبتك، أضعف السور، الصفحات المهزوزة والضعيفة، والآيات المعلّمة.</p>
         <div class="actions-row" style="margin-bottom:10px;">
           <button class="btn btn-primary btn-sm" onclick="copyAnalysisReport()">نسخ التقرير الآن</button>
+          <button class="btn btn-gold btn-sm" onclick="openShareCardModal()">بطاقة إنجازي (صورة)</button>
           <button class="btn btn-outline btn-sm" onclick="refreshReportPreview()">تحديث المعاينة</button>
         </div>
         <textarea id="reportPreview" class="textarea" rows="8" style="width:100%;font-size:0.8rem;" readonly></textarea>
@@ -1414,13 +1672,19 @@
           <div class="actions-row">
             <button class="btn btn-outline btn-sm" id="btnMaskToggle" onclick="toggleReaderMask()">وضع الاختبار (إخفاء)</button>
             <button class="btn btn-outline btn-sm" id="btnRevealAll" style="display:none;" onclick="revealAllMasked()">إظهار الكل</button>
+            <div class="font-stepper" title="تغيير حجم خط المصحف">
+              <button onclick="adjustReaderFont(1)" aria-label="تكبير الخط">أ+</button>
+              <button onclick="adjustReaderFont(-1)" aria-label="تصغير الخط">أ-</button>
+            </div>
           </div>
           <div class="actions-row" id="readerStatusBtns"></div>
         </div>
 
         <div class="help-text" style="margin-bottom:10px;" id="readerHintText">
-          اضغط على <b>أي آية</b> داخل الصفحة لوضع علامة (Bookmark) وتحديد نوع الخطأ أو الملاحظة.
+          اضغط على <b>أي آية</b> لتعليمها · اسحب يميناً أو يساراً لتقليب الصفحات.
         </div>
+
+        <div id="readerMutBar"></div>
 
         <div class="mushaf-sheet" id="mushafSheet">
           <div class="empty-state">جاري تحميل نص الصفحة...</div>
@@ -1499,6 +1763,60 @@
             </select>
           </div>
           <button class="btn btn-primary" style="width:100%;" onclick="applyCustomRange()">تطبيق على النطاق المحدد</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Full 604-Page Pixel Map Modal -->
+  <div class="modal-backdrop" id="fullMapModal" style="z-index:110;" onclick="if(event.target===this) closeFullMapModal()">
+    <div class="modal" style="max-width:860px;">
+      <div class="modal-head">
+        <div>
+          <h2>خريطة المصحف الكاملة (604 صفحات)</h2>
+          <div id="fullMapSub" style="font-size:0.76rem;color:var(--muted);">30 جزءاً بلمحة واحدة — اضغط على أي مربع لمعاينته أو فتحه</div>
+        </div>
+        <button class="close-btn" onclick="closeFullMapModal()" aria-label="إغلاق">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" style="padding-bottom:14px;">
+        <div class="pills" id="mapFilterPills" style="margin-bottom:12px;">
+          <button class="pill active" data-mf="all" onclick="setMapFilter('all')">الكل</button>
+          <button class="pill" data-mf="needsWork" onclick="setMapFilter('needsWork')">ضعيف ومهزوز</button>
+          <button class="pill" data-mf="bookmarks" onclick="setMapFilter('bookmarks')">فيها آيات معلّمة</button>
+          <button class="pill" data-mf="overdue" onclick="setMapFilter('overdue')">متأخر زمنياً</button>
+          <button class="pill" data-mf="mastered" onclick="setMapFilter('mastered')">متقن</button>
+          <button class="pill" data-mf="none" onclick="setMapFilter('none')">غير محفوظ</button>
+        </div>
+        <div class="full-map-wrap" id="fullMapGrid"></div>
+      </div>
+      <div class="map-footer-bar" id="mapFooterBar">
+        <span class="help-text" style="margin:0;">اختر أي صفحة من الخريطة لفتحها أو عرض تفاصيلها (الضغط مرتين يفتح القارئ مباشرة).</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share Achievement Card Modal -->
+  <div class="modal-backdrop" id="shareCardModal" style="z-index:140;" onclick="if(event.target===this) closeShareCardModal()">
+    <div class="modal" style="max-width:480px;">
+      <div class="modal-head">
+        <div>
+          <h2>بطاقة إنجازي</h2>
+          <div style="font-size:0.76rem;color:var(--muted);">احفظها أو شاركها كتحفيز مع أصدقائك</div>
+        </div>
+        <button class="close-btn" onclick="closeShareCardModal()" aria-label="إغلاق">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="share-canvas-wrap">
+          <canvas id="shareCardCanvas" width="1080" height="1350"></canvas>
+        </div>
+        <div class="actions-row" style="justify-content:center;">
+          <button class="btn btn-primary" onclick="downloadShareCard()">حفظ البطاقة (PNG)</button>
+          <button class="btn btn-soft" id="nativeShareCardBtn" style="display:none;" onclick="shareAchievementCard()">مشاركة الصورة</button>
         </div>
       </div>
     </div>
@@ -1597,7 +1915,7 @@ function defaultState() {
     pages: {},
     mutashabihat: [],
     ayahBookmarks: {},
-    settings: { dailyTarget: 10, staleDays: 30, theme: 'dark' },
+    settings: { dailyTarget: 10, staleDays: 30, theme: 'dark', readerFontSize: 1.56 },
     dailyLog: {}
   };
 }
@@ -1616,13 +1934,127 @@ let quizState = null;
 let smartFileData = null;
 let previewMutItems = [];
 
-// Reader State
+// Reader & Feature State
 let readerPage = null;
 let readerAyahs = [];
 let readerSelectedKey = null;
 let readerSelectedReason = 'forget';
 let readerMaskMode = false;
-let readerRevealedKeys = new Set();
+let readerRevealStage = Object.create(null); // 0=hidden, 1=first 2 words hint, 2=full
+let readerMutExpanded = false;
+let quizMode = 'pages'; // 'pages' | 'ayah'
+let fullMapFilter = 'all';
+let fullMapSelectedPage = null;
+let wakeLockSentinel = null;
+let celebratedGoalDate = '';
+
+function haptic(pattern = 10) {
+  try {
+    if (navigator.vibrate) navigator.vibrate(pattern);
+  } catch {}
+}
+
+async function acquireWakeLock() {
+  try {
+    if ('wakeLock' in navigator && !wakeLockSentinel) {
+      wakeLockSentinel = await navigator.wakeLock.request('screen');
+      wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+    }
+  } catch {}
+}
+
+function releaseWakeLock() {
+  try {
+    if (wakeLockSentinel) {
+      const s = wakeLockSentinel;
+      wakeLockSentinel = null;
+      s.release().catch(() => {});
+    }
+  } catch {}
+}
+
+function syncWakeLock() {
+  const readerOpen = Boolean(readerPage);
+  const quizOpen = Boolean(quizState && quizState.index < quizState.pages.length);
+  if (readerOpen || quizOpen) acquireWakeLock();
+  else releaseWakeLock();
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') syncWakeLock();
+});
+
+function checkDailyGoalCelebration() {
+  const t = todayStr();
+  const doneToday = (state.dailyLog[t] || []).length;
+  const target = state.settings.dailyTarget || 10;
+  if (doneToday >= target && celebratedGoalDate !== t) {
+    celebratedGoalDate = t;
+    haptic([15, 45, 20]);
+    setTimeout(() => {
+      showToast(`ما شاء الله! أتممت وردك اليومي (${doneToday} / ${target} صفحة)`);
+    }, 350);
+  }
+}
+
+function getStreakData() {
+  const days = [];
+  const arLetters = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+  const today = new Date();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const count = (state.dailyLog[key] || []).length;
+    days.push({ key, letter: arLetters[d.getDay()], done: count > 0, count, isToday: i === 0 });
+  }
+  // Calculate consecutive streak ending today (or yesterday if today hasn't started yet)
+  let streak = 0;
+  const check = new Date(today);
+  const todayKey = todayStr();
+  if (!((state.dailyLog[todayKey] || []).length > 0)) {
+    check.setDate(check.getDate() - 1);
+  }
+  for (let i = 0; i < 365; i++) {
+    const k = `${check.getFullYear()}-${String(check.getMonth()+1).padStart(2,'0')}-${String(check.getDate()).padStart(2,'0')}`;
+    if ((state.dailyLog[k] || []).length > 0) {
+      streak++;
+      check.setDate(check.getDate() - 1);
+    } else {
+      break;
+    }
+  }
+  return { days, streak };
+}
+
+function renderStreakStrip() {
+  const el = document.getElementById('streakStrip');
+  if (!el) return;
+  const { days, streak } = getStreakData();
+  const label = streak > 0
+    ? `سلسلة الالتزام: <span class="streak-count">${streak} ${streak === 1 ? 'يوم' : streak === 2 ? 'يومان' : streak <= 10 ? 'أيام' : 'يوماً'}</span>`
+    : 'ابدأ مراجعتك اليوم لبناء سلسلة التزام';
+  el.innerHTML = `
+    <div class="streak-info">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--flame)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+      <span>${label}</span>
+    </div>
+    <div class="streak-days" title="آخر 7 أيام">
+      ${days.map(d => `
+        <div class="sday ${d.done ? 'done' : ''} ${d.isToday ? 'today' : ''}" title="${d.key}: ${d.count} صفحة">
+          <span class="sday-dot">${d.done ? '✓' : ''}</span>
+          <span>${d.letter}</span>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function splitFirstTwoWords(text) {
+  const words = String(text || '').trim().split(/\s+/);
+  if (words.length <= 2) return { head: text, rest: '' };
+  return { head: words.slice(0, 2).join(' '), rest: words.slice(2).join(' ') };
+}
 
 function todayStr() {
   const d = new Date();
@@ -1710,6 +2142,9 @@ function buildDemoState() {
   ds.mutashabihat = MUTASHABIHAT_LIBRARY.slice(5, 11).map((x, idx) => ({
     id: 'demo_' + idx, p1: Math.min(x.p1, x.p2), p2: Math.max(x.p1, x.p2), note: x.note, createdAt: recent
   }));
+  ds.dailyLog[dateOffsetStr(3)] = [158, 159, 160];
+  ds.dailyLog[dateOffsetStr(2)] = [163, 164];
+  ds.dailyLog[dateOffsetStr(1)] = [228, 231, 368];
   ds.dailyLog[todayStr()] = [1, 2, 158];
   return ds;
 }
@@ -1752,7 +2187,10 @@ function setPageData(p, patch, logToday = false, skipSave = false) {
     const t = todayStr();
     if (!state.dailyLog[t]) state.dailyLog[t] = [];
     const numP = Number(p);
-    if (!state.dailyLog[t].includes(numP)) state.dailyLog[t].push(numP);
+    if (!state.dailyLog[t].includes(numP)) {
+      state.dailyLog[t].push(numP);
+      if (!skipSave) checkDailyGoalCelebration();
+    }
   }
   if (!skipSave) saveState();
 }
@@ -1981,6 +2419,7 @@ function showToast(msg, undoFn = null, duration = 2600) {
   }, duration);
 }
 function runToastUndo() {
+  haptic(15);
   const fn = window._toastUndoFn;
   window._toastUndoFn = null;
   document.getElementById('toast').classList.remove('show');
@@ -2119,6 +2558,7 @@ function renderGlobalStats() {
   document.getElementById('segM').style.width = (st.mastered / 604 * 100) + '%';
   document.getElementById('segS').style.width = (st.shaky / 604 * 100) + '%';
   document.getElementById('segW').style.width = (st.weak / 604 * 100) + '%';
+  renderStreakStrip();
 }
 
 // ========================
@@ -2404,6 +2844,7 @@ function handlePageTileClick(p, el) {
   if (unitTool === 'brush') {
     const res = applyPageStatusToggle(p, currentBrush, true);
     if (!res.changed) return;
+    haptic(res.reverted ? 15 : 10);
     if (el) {
       el.classList.remove('st-mastered', 'st-shaky', 'st-weak', 'st-none');
       el.classList.add('st-' + res.to);
@@ -2513,6 +2954,7 @@ function renderPageDetail(p) {
 function setSinglePageStatus(p, st) {
   const res = applyPageStatusToggle(p, st, true);
   if (!res.changed) return;
+  haptic(res.reverted ? 15 : 10);
   renderUnitModal();
   renderGlobalStats();
   if (res.reverted) {
@@ -2664,22 +3106,110 @@ async function fetchQuranPage(pageNum) {
   return mapped2;
 }
 
-async function openPageReader(pageNum, highlightAyahKey = null) {
+function applyReaderFontSize() {
+  const sz = Math.max(1.2, Math.min(2.25, Number(state.settings.readerFontSize) || 1.56));
+  const sheet = document.getElementById('mushafSheet');
+  if (sheet) sheet.style.setProperty('--reader-font', sz.toFixed(2) + 'rem');
+}
+
+function adjustReaderFont(delta) {
+  const cur = Number(state.settings.readerFontSize) || 1.56;
+  const next = Math.max(1.2, Math.min(2.25, Math.round((cur + delta * 0.14) * 100) / 100));
+  state.settings.readerFontSize = next;
+  saveState();
+  applyReaderFontSize();
+  haptic(8);
+}
+
+function renderReaderMutBar() {
+  const bar = document.getElementById('readerMutBar');
+  if (!bar || !readerPage) return;
+  const linked = state.mutashabihat.filter(m => m.p1 === readerPage || m.p2 === readerPage);
+  if (!linked.length) {
+    bar.innerHTML = '';
+    return;
+  }
+  const itemsHtml = readerMutExpanded ? `
+    <div class="reader-mut-panel">
+      ${linked.map(m => {
+        const other = m.p1 === readerPage ? m.p2 : m.p1;
+        return `
+          <div class="reader-mut-item">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <b style="font-size:0.82rem;color:var(--primary);">مع ${pageLabel(other)}</b>
+              <div class="actions-row">
+                <button class="btn btn-soft btn-sm" onclick="loadMutComparePage(${other}, 'cmp-${m.id}')">عرض نص ص ${other}</button>
+                <button class="btn btn-outline btn-sm" onclick="openPageReader(${other})">الانتقال ↗</button>
+              </div>
+            </div>
+            ${m.note ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">${escapeHtml(m.note)}</div>` : ''}
+            <div id="cmp-${m.id}"></div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  ` : '';
+
+  bar.innerHTML = `
+    <div class="reader-mut-bar">
+      <div class="reader-mut-head">
+        <span>⇄ هذه الصفحة مرتبطة بـ ${linked.length} متشابه في دليلك</span>
+        <button class="btn btn-gold btn-sm" onclick="toggleReaderMutPanel()">${readerMutExpanded ? 'إخفاء المقارنة' : 'مقارنة فورية'}</button>
+      </div>
+      ${itemsHtml}
+    </div>
+  `;
+}
+
+function toggleReaderMutPanel() {
+  readerMutExpanded = !readerMutExpanded;
+  renderReaderMutBar();
+}
+
+async function loadMutComparePage(pageNum, targetId) {
+  const host = document.getElementById(targetId);
+  if (!host) return;
+  if (host.dataset.loaded === '1') {
+    host.innerHTML = '';
+    host.dataset.loaded = '0';
+    return;
+  }
+  host.innerHTML = `<div class="help-text" style="margin-top:6px;">جاري تحميل نص صفحة ${pageNum}...</div>`;
+  try {
+    const ayahs = await fetchQuranPage(pageNum);
+    const textHtml = ayahs.map(a => `${escapeHtml(a.text)} <span class="ayah-end">﴿${a.ayah}﴾</span>`).join(' ');
+    host.innerHTML = `<div class="compare-sheet">${textHtml}</div>`;
+    host.dataset.loaded = '1';
+  } catch {
+    host.innerHTML = `<div class="help-text" style="color:var(--weak);margin-top:6px;">تعذر جلب صفحة ${pageNum} (تحتاج اتصالاً بالإنترنت في المرة الأولى).</div>`;
+  }
+}
+
+async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
   readerPage = Math.max(1, Math.min(604, Number(pageNum)));
   if (!isDemoMode) saveLastReadPage(readerPage);
   readerSelectedKey = highlightAyahKey;
   readerMaskMode = false;
-  readerRevealedKeys = new Set();
+  readerRevealStage = Object.create(null);
+  readerMutExpanded = false;
   document.getElementById('readerModal').classList.add('open');
   document.getElementById('ayahEditorContainer').innerHTML = '';
+  applyReaderFontSize();
   syncReaderHeader();
+  renderReaderMutBar();
+  syncWakeLock();
 
   const sheet = document.getElementById('mushafSheet');
+  sheet.classList.remove('slide-next', 'slide-prev');
   sheet.innerHTML = `<div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.92rem;">جاري تحميل نص صفحة ${readerPage} من المصحف...</div>`;
 
   try {
     readerAyahs = await fetchQuranPage(readerPage);
     renderReaderSheet();
+    if (slideDir) {
+      void sheet.offsetWidth;
+      sheet.classList.add(slideDir > 0 ? 'slide-next' : 'slide-prev');
+    }
     if (highlightAyahKey) selectReaderAyah(highlightAyahKey);
     if (readerPage < 604) fetchQuranPage(readerPage + 1).catch(() => {});
   } catch (err) {
@@ -2696,16 +3226,20 @@ function closePageReader() {
   document.getElementById('readerModal').classList.remove('open');
   readerPage = null;
   readerSelectedKey = null;
+  readerMutExpanded = false;
+  syncWakeLock();
   renderGlobalStats();
   if (activeUnit) renderUnitModal();
   if (mushafMode === 'bookmarks') renderBookmarksList();
+  if (document.getElementById('fullMapModal')?.classList.contains('open')) renderFullMap();
 }
 
 function navigateReaderPage(delta) {
   if (!readerPage) return;
   const next = readerPage + delta;
   if (next < 1 || next > 604) return;
-  openPageReader(next);
+  haptic(8);
+  openPageReader(next, null, delta);
 }
 
 function syncReaderHeader() {
@@ -2717,8 +3251,8 @@ function syncReaderHeader() {
   document.getElementById('btnMaskToggle').textContent = readerMaskMode ? 'إنهاء وضع الاختبار' : 'وضع الاختبار (إخفاء)';
   document.getElementById('btnRevealAll').style.display = readerMaskMode ? 'inline-flex' : 'none';
   document.getElementById('readerHintText').innerHTML = readerMaskMode
-    ? '<b>وضع الاختبار مفعّل:</b> اضغط على أي آية مخفية لكشفها، ثم اضغط عليها مرة ثانية لوضع علامة Bookmark إذا أخطأت فيها.'
-    : 'اضغط على <b>أي آية</b> داخل الصفحة لوضع علامة (Bookmark) وتحديد نوع الخطأ أو الملاحظة.';
+    ? '<b>تلميح تدريجي:</b> ضغطة أولى تكشف <b>أول كلمتين</b> · ثانية تكشف <b>الآية كاملة</b> · ثالثة لتعليم الآية.'
+    : 'اضغط على <b>أي آية</b> لتعليمها · اسحب يميناً أو يساراً لتقليب الصفحات.';
 
   document.getElementById('readerStatusBtns').innerHTML = `
     <button class="btn btn-sm" title="اضغط مجدداً للتراجع" style="background:var(--mastered-bg);color:var(--mastered);${pd.status==='mastered'?'border:1.5px solid var(--mastered);':''}" onclick="setReaderPageStatus('mastered')">${pd.status==='mastered'?'✓ ':''}متقن</button>
@@ -2736,6 +3270,7 @@ function syncReaderHeader() {
 function setReaderPageStatus(st) {
   const res = applyPageStatusToggle(readerPage, st, true);
   if (!res.changed) return;
+  haptic(res.reverted ? 15 : 10);
   syncReaderHeader();
   renderGlobalStats();
   if (res.reverted) {
@@ -2747,13 +3282,14 @@ function setReaderPageStatus(st) {
 
 function toggleReaderMask() {
   readerMaskMode = !readerMaskMode;
-  readerRevealedKeys = new Set();
+  readerRevealStage = Object.create(null);
+  haptic(8);
   syncReaderHeader();
   renderReaderSheet();
 }
 
 function revealAllMasked() {
-  readerAyahs.forEach(a => readerRevealedKeys.add(a.key));
+  readerAyahs.forEach(a => { readerRevealStage[a.key] = 2; });
   renderReaderSheet();
 }
 
@@ -2775,19 +3311,38 @@ function renderReaderSheet() {
     const bm = state.ayahBookmarks[a.key];
     const bmClass = bm ? `bm-${bm.reason || 'general'}` : '';
     const activeClass = readerSelectedKey === a.key ? 'active-ayah' : '';
-    const maskedClass = (readerMaskMode && !readerRevealedKeys.has(a.key)) ? 'masked-ayah' : '';
+    const stage = readerMaskMode ? (readerRevealStage[a.key] || 0) : 2;
 
-    html += `<span class="ayah-span ${bmClass} ${activeClass} ${maskedClass}" onclick="handleReaderAyahClick('${a.key}')">${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
+    if (stage === 0) {
+      html += `<span class="ayah-span ${bmClass} ${activeClass} masked-ayah" onclick="handleReaderAyahClick('${a.key}')">${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
+    } else if (stage === 1) {
+      const parts = splitFirstTwoWords(a.text);
+      html += `<span class="ayah-span ${bmClass} ${activeClass} hinted-ayah" onclick="handleReaderAyahClick('${a.key}')">${escapeHtml(parts.head)}${parts.rest ? ` <span class="ayah-hint-rest">${escapeHtml(parts.rest)}</span>` : ''}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
+    } else {
+      html += `<span class="ayah-span ${bmClass} ${activeClass}" onclick="handleReaderAyahClick('${a.key}')">${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
+    }
   });
 
   sheet.innerHTML = html;
 }
 
 function handleReaderAyahClick(key) {
-  if (readerMaskMode && !readerRevealedKeys.has(key)) {
-    readerRevealedKeys.add(key);
-    renderReaderSheet();
-    return;
+  if (readerMaskMode) {
+    const stage = readerRevealStage[key] || 0;
+    if (stage === 0) {
+      const ayahObj = readerAyahs.find(a => a.key === key);
+      const parts = splitFirstTwoWords(ayahObj ? ayahObj.text : '');
+      readerRevealStage[key] = parts.rest ? 1 : 2;
+      haptic(8);
+      renderReaderSheet();
+      return;
+    }
+    if (stage === 1) {
+      readerRevealStage[key] = 2;
+      haptic(8);
+      renderReaderSheet();
+      return;
+    }
   }
   selectReaderAyah(key);
 }
@@ -2852,6 +3407,7 @@ function saveCurrentAyahBookmark() {
     updatedAt: todayStr()
   };
   saveState();
+  haptic(14);
   renderReaderSheet();
   renderGlobalStats();
   if (activeUnit) renderUnitModal();
@@ -2970,6 +3526,19 @@ function renderReview() {
   document.getElementById('reviewDoneBadge').textContent = `أنجزت اليوم: ${doneToday} / ${target} صفحة`;
   document.getElementById('dailyProgressBar').style.width = Math.min(100, Math.round(doneToday / target * 100)) + '%';
 
+  const gb = document.getElementById('reviewGoalBanner');
+  if (gb) {
+    gb.innerHTML = doneToday >= target ? `
+      <div class="goal-celebration">
+        <div>
+          <h3>ما شاء الله! أتممت وردك اليومي (${doneToday} / ${target} صفحة)</h3>
+          <p>بارك الله في حفظك ووقتك. يمكنك الاستمرار في التثبيت أو الانتقال للمُمتحِن الذكي.</p>
+        </div>
+        <button class="btn btn-soft btn-sm" onclick="switchTab('quiz')">تحدّي سريع</button>
+      </div>
+    ` : '';
+  }
+
   const bmMap = getBookmarksCountMap();
   const mutMap = getMutashabihatCountMap();
   const queue = [];
@@ -3028,6 +3597,7 @@ function renderReview() {
 }
 
 function quickReviewGrade(p, st) {
+  haptic(10);
   const snap = snapshotPage(p);
   const prevStatus = snap.data ? (snap.data.status || 'none') : 'none';
   setPageData(p, {
@@ -3049,6 +3619,16 @@ function quickReviewGrade(p, st) {
 // ========================
 // 10. SMART EXAMINER (QUIZ)
 // ========================
+function setQuizMode(mode) {
+  quizMode = mode;
+  document.getElementById('qModePages').classList.toggle('active', mode === 'pages');
+  document.getElementById('qModeAyah').classList.toggle('active', mode === 'ayah');
+  document.getElementById('quizCountLabel').textContent = mode === 'ayah' ? 'عدد أسئلة «أكمل الآية»' : 'عدد الصفحات في الاختبار';
+  document.getElementById('quizModeDesc').textContent = mode === 'ayah'
+    ? 'يسحب آية عشوائية من محفوظك ويُخفي الآيتين التاليتين لتسمّعها وتكشفها تدريجياً.'
+    : 'يعرض رقم الصفحة واسم السورة لتسمّعها من ذاكرتك ثم تقيّم إتقانك.';
+}
+
 function startQuiz() {
   const count = parseInt(document.getElementById('quizCount').value, 10) || 5;
   const scope = document.getElementById('quizScope').value;
@@ -3093,9 +3673,64 @@ function startQuiz() {
     temp.splice(idx, 1);
   }
 
-  quizState = { pages: selected, index: 0, results: [], showHint: false };
+  quizState = { mode: quizMode, pages: selected, index: 0, results: [], showHint: false, ayahQ: null, ayahLoading: false, ayahError: '', answerStage: 0 };
   document.getElementById('quizSetupCard').style.display = 'none';
   document.getElementById('quizStage').style.display = 'block';
+  syncWakeLock();
+  if (quizMode === 'ayah') loadAyahQuizQuestion();
+  else renderQuizCard();
+}
+
+async function loadAyahQuizQuestion(forceRandom = false) {
+  if (!quizState || quizState.index >= quizState.pages.length) {
+    renderQuizCard();
+    return;
+  }
+  const p = quizState.pages[quizState.index];
+  quizState.ayahLoading = true;
+  quizState.ayahError = '';
+  quizState.ayahQ = null;
+  quizState.answerStage = 0;
+  renderQuizCard();
+
+  try {
+    const ayahs = await fetchQuranPage(p);
+    if (!quizState || quizState.pages[quizState.index] !== p) return;
+    if (!ayahs || !ayahs.length) throw new Error('صفحة فارغة');
+
+    let startIdx = 0;
+    const pageBms = getBookmarksForPage(p);
+    if (!forceRandom && pageBms.length && ayahs.length > 1) {
+      const bmKeys = new Set(pageBms.map(b => b.key));
+      const bmPos = ayahs.findIndex(a => bmKeys.has(a.key));
+      if (bmPos > 0) startIdx = bmPos - 1;
+      else if (bmPos === 0) startIdx = 0;
+      else startIdx = Math.floor(Math.random() * (ayahs.length - 1));
+    } else if (ayahs.length > 1) {
+      startIdx = Math.floor(Math.random() * (ayahs.length - 1));
+    }
+
+    const promptAyah = ayahs[startIdx];
+    const followAyahs = ayahs.slice(startIdx + 1, startIdx + 3);
+    quizState.ayahQ = { p, promptAyah, followAyahs };
+    quizState.ayahLoading = false;
+    renderQuizCard();
+
+    // Prefetch next question's page silently
+    const nextP = quizState.pages[quizState.index + 1];
+    if (nextP) fetchQuranPage(nextP).catch(() => {});
+  } catch (err) {
+    if (!quizState) return;
+    quizState.ayahLoading = false;
+    quizState.ayahError = 'تعذر تحميل آيات هذه الصفحة (تأكد من الاتصال بالإنترنت، أو جرّب اختبار الصفحات أوفلاين).';
+    renderQuizCard();
+  }
+}
+
+function advanceAyahQuizReveal() {
+  if (!quizState || !quizState.ayahQ) return;
+  quizState.answerStage = Math.min(2, (quizState.answerStage || 0) + 1);
+  haptic(8);
   renderQuizCard();
 }
 
@@ -3104,6 +3739,7 @@ function renderQuizCard() {
   if (!quizState) return;
 
   if (quizState.index >= quizState.pages.length) {
+    syncWakeLock();
     const m = quizState.results.filter(r => r.grade === 'mastered').length;
     const s = quizState.results.filter(r => r.grade === 'shaky').length;
     const w = quizState.results.filter(r => r.grade === 'weak').length;
@@ -3131,6 +3767,85 @@ function renderQuizCard() {
   const surahs = getSurahsForPage(p).map(s => 'سورة ' + s.name).join(' / ');
   const muts = state.mutashabihat.filter(m => m.p1 === p || m.p2 === p);
   const bms = getBookmarksForPage(p);
+
+  if (quizState.mode === 'ayah') {
+    let bodyHtml = '';
+    if (quizState.ayahLoading) {
+      bodyHtml = `<div class="empty-state">جاري سحب آية من صفحة ${p}...</div>`;
+    } else if (quizState.ayahError || !quizState.ayahQ) {
+      bodyHtml = `
+        <div class="empty-state">
+          <div>${escapeHtml(quizState.ayahError || 'تعذر تجهيز السؤال')}</div>
+          <div class="actions-row" style="justify-content:center;margin-top:12px;">
+            <button class="btn btn-primary btn-sm" onclick="loadAyahQuizQuestion()">إعادة المحاولة</button>
+            <button class="btn btn-outline btn-sm" onclick="quizState.mode='pages';renderQuizCard();">إكمال كاختبار صفحات</button>
+          </div>
+        </div>
+      `;
+    } else {
+      const { promptAyah, followAyahs } = quizState.ayahQ;
+      const ansStage = quizState.answerStage || 0;
+      let ansHtml = '';
+      if (!followAyahs.length) {
+        ansHtml = `<div class="help-text" style="margin:10px 0;">هذه آخر آية في صفحة ${p} — سمّع بداية الصفحة التالية (${Math.min(604, p + 1)}) ثم افتحها للتحقق.</div>`;
+      } else if (ansStage === 0) {
+        ansHtml = `
+          <div class="quiz-answer-box" onclick="advanceAyahQuizReveal()" style="cursor:pointer;">
+            <span class="ayah-span masked-ayah">${followAyahs.map(a => `${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span>`).join(' ')}</span>
+          </div>
+        `;
+      } else if (ansStage === 1) {
+        ansHtml = `
+          <div class="quiz-answer-box" onclick="advanceAyahQuizReveal()" style="cursor:pointer;">
+            ${followAyahs.map((a, idx) => {
+              if (idx === 0) {
+                const parts = splitFirstTwoWords(a.text);
+                return `<span class="ayah-span hinted-ayah">${escapeHtml(parts.head)}${parts.rest ? ` <span class="ayah-hint-rest">${escapeHtml(parts.rest)}</span>` : ''}<span class="ayah-end">﴿${a.ayah}﴾</span></span>`;
+              }
+              return ` <span class="ayah-span masked-ayah">${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span></span>`;
+            }).join('')}
+          </div>
+        `;
+      } else {
+        ansHtml = `
+          <div class="quiz-answer-box">
+            ${followAyahs.map(a => `${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span>`).join(' ')}
+          </div>
+        `;
+      }
+
+      const revealBtnLabel = ansStage === 0 ? 'تلميح (أول كلمتين)' : ansStage === 1 ? 'كشف الإجابة كاملة' : '';
+      bodyHtml = `
+        <div style="font-size:0.82rem;color:var(--muted);font-weight:700;">أكمل من بعد هذه الآية — <b>سورة ${escapeHtml(promptAyah.surahName)}</b> (ص ${p}):</div>
+        <div class="quiz-ayah-box">${escapeHtml(promptAyah.text)}<span class="ayah-end">﴿${promptAyah.ayah}﴾</span></div>
+        ${ansHtml}
+        <div class="actions-row" style="justify-content:center;margin-top:10px;">
+          ${revealBtnLabel && followAyahs.length ? `<button class="btn btn-gold btn-sm" onclick="advanceAyahQuizReveal()">${revealBtnLabel}</button>` : ''}
+          <button class="btn btn-soft btn-sm" onclick="openPageReader(${p}, '${escapeAttr(promptAyah.key)}')">فتح الصفحة كاملة</button>
+          <button class="btn btn-outline btn-sm" onclick="loadAyahQuizQuestion(true)">آية أخرى من الصفحة</button>
+        </div>
+      `;
+    }
+
+    stage.innerHTML = `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;color:var(--muted);font-weight:700;">
+          <span>تحدّي أكمل الآية · ${quizState.index + 1} من ${quizState.pages.length}</span>
+          <button class="btn btn-outline btn-sm" onclick="resetQuiz()">إنهاء</button>
+        </div>
+        <div class="quiz-card" style="padding:18px 14px;">
+          ${bodyHtml}
+          <div style="font-size:0.82rem;font-weight:700;margin-top:16px;">قيّم إتقانك لهذه الصفحة:</div>
+          <div class="quiz-grade-row">
+            <button class="btn" style="background:var(--mastered-bg);color:var(--mastered);border:1px solid var(--mastered-border);" onclick="gradeQuiz('mastered')">متقن</button>
+            <button class="btn" style="background:var(--shaky-bg);color:var(--shaky);border:1px solid var(--shaky-border);" onclick="gradeQuiz('shaky')">مهزوز</button>
+            <button class="btn" style="background:var(--weak-bg);color:var(--weak);border:1px solid var(--weak-border);" onclick="gradeQuiz('weak')">ضعيف</button>
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
 
   stage.innerHTML = `
     <div class="card">
@@ -3170,10 +3885,12 @@ function renderQuizCard() {
 }
 
 function gradeQuiz(grade) {
+  haptic(10);
   const p = quizState.pages[quizState.index];
   const snap = snapshotPage(p);
   const prevStatus = snap.data ? (snap.data.status || 'none') : 'none';
   const prevIdx = quizState.index;
+  const prevAyahQ = quizState.ayahQ;
   setPageData(p, {
     status: grade,
     lastReviewed: todayStr(),
@@ -3183,13 +3900,20 @@ function gradeQuiz(grade) {
   quizState.results.push({ p, grade });
   quizState.index++;
   quizState.showHint = false;
-  renderQuizCard();
+  if (quizState.mode === 'ayah' && quizState.index < quizState.pages.length) {
+    loadAyahQuizQuestion();
+  } else {
+    renderQuizCard();
+  }
   showToast(`ص ${p}: ${statusArabic(grade)}`, () => {
     if (!quizState) return;
     restorePageSnapshot(snap);
     quizState.results.pop();
     quizState.index = prevIdx;
     quizState.showHint = false;
+    quizState.ayahQ = prevAyahQ;
+    quizState.answerStage = 2;
+    syncWakeLock();
     renderGlobalStats();
     renderQuizCard();
   });
@@ -3197,6 +3921,7 @@ function gradeQuiz(grade) {
 
 function resetQuiz() {
   quizState = null;
+  syncWakeLock();
   document.getElementById('quizSetupCard').style.display = 'block';
   document.getElementById('quizStage').style.display = 'none';
 }
@@ -3670,6 +4395,338 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });
 }
+
+
+// ========================
+// 15. FULL 604 MAP, SHAREABLE ACHIEVEMENT CARD, SWIPE & KEYBOARD SHORTCUTS
+// ========================
+function openFullMapModal() {
+  fullMapSelectedPage = null;
+  document.getElementById('fullMapModal').classList.add('open');
+  renderFullMap();
+}
+
+function closeFullMapModal() {
+  document.getElementById('fullMapModal').classList.remove('open');
+}
+
+function setMapFilter(f) {
+  fullMapFilter = f;
+  document.querySelectorAll('#mapFilterPills .pill').forEach(p => p.classList.toggle('active', p.dataset.mf === f));
+  renderFullMap();
+}
+
+function renderFullMap() {
+  const grid = document.getElementById('fullMapGrid');
+  if (!grid) return;
+  const bmMap = getBookmarksCountMap();
+  let html = '';
+  for (let i = 0; i < JUZS.length; i++) {
+    const j = JUZS[i];
+    let cells = '';
+    for (let p = j.start; p <= j.end; p++) {
+      const pd = getPage(p);
+      const overdue = isPageOverdue(p);
+      const hasBm = (bmMap[p] || 0) > 0;
+      const visualSt = overdue ? 'overdue' : (pd.status || 'none');
+
+      let match = true;
+      if (fullMapFilter === 'needsWork') match = (pd.status === 'weak' || pd.status === 'shaky');
+      else if (fullMapFilter === 'bookmarks') match = hasBm;
+      else if (fullMapFilter === 'overdue') match = overdue;
+      else if (fullMapFilter === 'mastered') match = (pd.status === 'mastered');
+      else if (fullMapFilter === 'none') match = (pd.status === 'none');
+
+      const sel = fullMapSelectedPage === p ? 'selected' : '';
+      cells += `<span class="mcell st-${visualSt} ${hasBm ? 'has-bm' : ''} ${match ? '' : 'dim'} ${sel}" data-p="${p}">${p}</span>`;
+    }
+    html += `<div class="juz-row"><span class="juz-row-lbl">ج${j.id}</span><div class="juz-cells">${cells}</div></div>`;
+  }
+  grid.innerHTML = html;
+  renderMapFooter();
+}
+
+function renderMapFooter() {
+  const bar = document.getElementById('mapFooterBar');
+  if (!bar) return;
+  if (!fullMapSelectedPage) {
+    bar.innerHTML = `<span class="help-text" style="margin:0;">اختر أي صفحة من الخريطة لمعاينتها أو فتحها (الضغط مجدداً يفتح القارئ مباشرة).</span>`;
+    return;
+  }
+  const p = fullMapSelectedPage;
+  const pd = getPage(p);
+  const stTxt = isPageOverdue(p) ? 'متقن (متأخر)' : statusArabic(pd.status);
+  bar.innerHTML = `
+    <div>
+      <b>${pageLabel(p)}</b>
+      <span style="font-size:0.75rem;color:var(--muted);margin-right:6px;">· ${stTxt}</span>
+    </div>
+    <div class="actions-row">
+      <button class="btn btn-primary btn-sm" onclick="openPageReader(${p})">فتح للقراءة</button>
+      <button class="btn btn-outline btn-sm" onclick="closeFullMapModal(); jumpToPage(${p});">تفاصيل</button>
+    </div>
+  `;
+}
+
+// Single delegated click listener for all 604 squares
+document.getElementById('fullMapGrid').addEventListener('click', (e) => {
+  const cell = e.target.closest('.mcell');
+  if (!cell) return;
+  const p = parseInt(cell.dataset.p, 10);
+  if (!p) return;
+  haptic(8);
+  if (fullMapSelectedPage === p) {
+    openPageReader(p);
+    return;
+  }
+  const prevSel = document.querySelector('#fullMapGrid .mcell.selected');
+  if (prevSel) prevSel.classList.remove('selected');
+  cell.classList.add('selected');
+  fullMapSelectedPage = p;
+  renderMapFooter();
+});
+
+// Shareable Achievement Card (Canvas)
+async function openShareCardModal() {
+  document.getElementById('shareCardModal').classList.add('open');
+  const shareBtn = document.getElementById('nativeShareCardBtn');
+  if (shareBtn) {
+    shareBtn.style.display = (navigator.share && navigator.canShare) ? 'inline-flex' : 'none';
+  }
+  try {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  } catch {}
+  drawShareCardCanvas();
+}
+
+function closeShareCardModal() {
+  document.getElementById('shareCardModal').classList.remove('open');
+}
+
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawShareCardCanvas() {
+  const canvas = document.getElementById('shareCardCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  const st = getUnitStats(1, 604);
+  let completedSurahs = 0;
+  for (let i = 0; i < SURAHS.length; i++) {
+    const s = SURAHS[i];
+    let mem = true;
+    for (let p = s.start; p <= s.end; p++) {
+      if (getPage(p).status === 'none') { mem = false; break; }
+    }
+    if (mem) completedSurahs++;
+  }
+  const { streak } = getStreakData();
+
+  // Deep emerald background with soft glows
+  ctx.fillStyle = '#071216';
+  ctx.fillRect(0, 0, W, H);
+
+  const g1 = ctx.createRadialGradient(W * 0.85, H * 0.08, 40, W * 0.85, H * 0.08, 520);
+  g1.addColorStop(0, 'rgba(16, 185, 129, 0.24)');
+  g1.addColorStop(1, 'rgba(16, 185, 129, 0)');
+  ctx.fillStyle = g1;
+  ctx.fillRect(0, 0, W, H);
+
+  const g2 = ctx.createRadialGradient(W * 0.15, H * 0.88, 30, W * 0.15, H * 0.88, 460);
+  g2.addColorStop(0, 'rgba(234, 179, 8, 0.16)');
+  g2.addColorStop(1, 'rgba(234, 179, 8, 0)');
+  ctx.fillStyle = g2;
+  ctx.fillRect(0, 0, W, H);
+
+  // Outer card border
+  drawRoundedRect(ctx, 44, 44, W - 88, H - 88, 42);
+  ctx.strokeStyle = 'rgba(16, 185, 129, 0.32)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Title
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#10b981';
+  ctx.font = '900 72px Cairo, sans-serif';
+  ctx.fillText('أتقن', W / 2, 165);
+
+  ctx.fillStyle = '#849ca6';
+  ctx.font = '700 30px Cairo, sans-serif';
+  ctx.fillText('ملخص متابعة وتثبيت حفظ القرآن الكريم', W / 2, 220);
+
+  // Mastery Ring
+  const cx = W / 2, cy = 445, radius = 152;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.strokeStyle = '#13252d';
+  ctx.lineWidth = 26;
+  ctx.stroke();
+
+  const startAng = -Math.PI / 2;
+  const endAng = startAng + (Math.PI * 2 * Math.max(0, Math.min(100, st.score)) / 100);
+  if (st.score > 0) {
+    const ringGrad = ctx.createLinearGradient(cx - radius, cy, cx + radius, cy);
+    ringGrad.addColorStop(0, '#10b981');
+    ringGrad.addColorStop(1, '#eab308');
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, startAng, endAng);
+    ctx.strokeStyle = ringGrad;
+    ctx.lineWidth = 26;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = '#f1f6f8';
+  ctx.font = '900 84px Cairo, sans-serif';
+  ctx.fillText(`${st.score}%`, cx, cy + 20);
+  ctx.fillStyle = '#849ca6';
+  ctx.font = '700 26px Cairo, sans-serif';
+  ctx.fillText('قوة الإتقان الكلية', cx, cy + 68);
+
+  // 4 Bento Stat Boxes (2x2)
+  const cards = [
+    { val: `${st.memorized} / 604`, lbl: 'إجمالي الصفحات المحفوظة', color: '#10b981' },
+    { val: `${st.mastered}`, lbl: 'الصفحات المتقنة', color: '#34d399' },
+    { val: `${completedSurahs} / 114`, lbl: 'السور المكتملة', color: '#eab308' },
+    { val: `${streak} يوم`, lbl: 'سلسلة الالتزام', color: '#fb923c' }
+  ];
+  const cardW = 450, cardH = 175, gap = 36, startX = (W - (cardW * 2 + gap)) / 2, startY = 665;
+  cards.forEach((c, idx) => {
+    const col = idx % 2, row = Math.floor(idx / 2);
+    const x = startX + col * (cardW + gap);
+    const y = startY + row * (cardH + gap);
+    drawRoundedRect(ctx, x, y, cardW, cardH, 28);
+    ctx.fillStyle = '#0e1d23';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = c.color;
+    ctx.font = '900 54px Cairo, sans-serif';
+    ctx.fillText(c.val, x + cardW / 2, y + 84);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 25px Cairo, sans-serif';
+    ctx.fillText(c.lbl, x + cardW / 2, y + 136);
+  });
+
+  // Segmented distribution bar
+  const barX = startX, barY = 1090, barW = cardW * 2 + gap, barH = 26;
+  drawRoundedRect(ctx, barX, barY, barW, barH, 13);
+  ctx.fillStyle = '#13252d';
+  ctx.fill();
+  ctx.save();
+  drawRoundedRect(ctx, barX, barY, barW, barH, 13);
+  ctx.clip();
+  let curX = barX + barW;
+  const segs = [
+    { n: st.mastered, color: '#10b981' },
+    { n: st.shaky, color: '#f59e0b' },
+    { n: st.weak, color: '#f43f5e' }
+  ];
+  segs.forEach(s => {
+    const sw = (s.n / 604) * barW;
+    if (sw > 0) {
+      curX -= sw;
+      ctx.fillStyle = s.color;
+      ctx.fillRect(curX, barY, sw, barH);
+    }
+  });
+  ctx.restore();
+
+  ctx.fillStyle = '#849ca6';
+  ctx.font = '700 24px Cairo, sans-serif';
+  ctx.fillText(`متقن ${st.mastered}  ·  مهزوز ${st.shaky}  ·  ضعيف ${st.weak}`, W / 2, 1165);
+
+  // Footer
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.font = '600 22px Cairo, sans-serif';
+  ctx.fillText(`${todayStr()}  |  abdulrahmankhlifat.github.io/quran-app`, W / 2, 1255);
+}
+
+function downloadShareCard() {
+  const canvas = document.getElementById('shareCardCanvas');
+  if (!canvas) return;
+  const a = document.createElement('a');
+  a.download = `atqin-progress-${todayStr()}.png`;
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+  haptic(12);
+  showToast('تم حفظ بطاقة إنجازك كصورة');
+}
+
+function shareAchievementCard() {
+  const canvas = document.getElementById('shareCardCanvas');
+  if (!canvas || !canvas.toBlob) return downloadShareCard();
+  canvas.toBlob(async (blob) => {
+    if (!blob) return downloadShareCard();
+    const file = new File([blob], `atqin-progress-${todayStr()}.png`, { type: 'image/png' });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ title: 'إنجازي في تطبيق أتقن', files: [file] });
+        return;
+      }
+    } catch {}
+    downloadShareCard();
+  }, 'image/png');
+}
+
+// Passive Touch Swipe inside Reader Sheet (RTL Mushaf: drag left-to-right = Next page, right-to-left = Prev page)
+(function initReaderSwipe() {
+  const sheet = document.getElementById('mushafSheet');
+  if (!sheet) return;
+  let startX = 0, startY = 0, tracking = false;
+  sheet.addEventListener('touchstart', (e) => {
+    if (!readerPage || e.touches.length !== 1) return;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+    tracking = true;
+  }, { passive: true });
+  sheet.addEventListener('touchend', (e) => {
+    if (!tracking || !readerPage || !e.changedTouches.length) return;
+    tracking = false;
+    const dx = e.changedTouches[0].clientX - startX;
+    const dy = e.changedTouches[0].clientY - startY;
+    if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+      navigateReaderPage(dx > 0 ? 1 : -1);
+    }
+  }, { passive: true });
+})();
+
+// Desktop Keyboard Shortcuts (Esc, ArrowLeft/ArrowRight, Space in Reader)
+document.addEventListener('keydown', (e) => {
+  const tag = (document.activeElement?.tagName || '').toLowerCase();
+  const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+
+  if (e.key === 'Escape') {
+    if (document.getElementById('shareCardModal')?.classList.contains('open')) { closeShareCardModal(); return; }
+    if (document.getElementById('readerModal')?.classList.contains('open')) {
+      if (readerSelectedKey) { closeAyahEditor(); return; }
+      closePageReader(); return;
+    }
+    if (document.getElementById('fullMapModal')?.classList.contains('open')) { closeFullMapModal(); return; }
+    if (document.getElementById('unitModal')?.classList.contains('open')) { closeUnitModal(); return; }
+    if (document.getElementById('quickFillModal')?.classList.contains('open')) { closeQuickFill(); return; }
+    return;
+  }
+
+  if (typing) return;
+  if (readerPage) {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); navigateReaderPage(1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); navigateReaderPage(-1); }
+    else if (e.code === 'Space') { e.preventDefault(); toggleReaderMask(); }
+  }
+});
 
 // Boot
 applyTheme();
