@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atqin-pwa-v2';
+const CACHE_NAME = 'atqin-pwa-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -30,16 +30,20 @@ self.addEventListener('fetch', (event) => {
   // Only handle same-origin requests; let external Quran/Gemini APIs pass straight through
   if (url.origin !== self.location.origin) return;
 
-  // Network-first strategy so new GitHub Pages deployments load immediately when online
+  // Stale-While-Revalidate: serve cached app shell immediately, refresh in background
   event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        if (response && response.status === 200) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        }
-        return response;
-      })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+    caches.match(event.request).then((cached) => {
+      const networkFetch = fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : Response.error()));
+
+      return cached || networkFetch;
+    })
   );
 });
