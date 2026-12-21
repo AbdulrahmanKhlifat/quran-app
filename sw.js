@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atqin-pwa-v4';
+const CACHE_NAME = 'atqin-pwa-v5';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -27,7 +27,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
 
-  // Only handle same-origin requests; let external Quran/Gemini APIs pass straight through
+  // Only handle same-origin app shell; Quran APIs & EveryAyah MP3 streams bypass SW cache
   if (url.origin !== self.location.origin) return;
 
   // Stale-While-Revalidate: serve cached app shell immediately, refresh in background
