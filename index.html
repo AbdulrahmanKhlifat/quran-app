@@ -881,20 +881,24 @@
       <span>النسخ والتقرير</span>
     </button>
   </nav>
-
   <!-- Main Content -->
   <main class="container">
-    <!-- Visitor Onboarding Strip (shown only when empty and not in demo mode) -->
-    <section class="welcome-card" id="welcomeCard" style="display:none;">
-      <div>
-        <h3>أهلاً بك في أتقن — مقياس الحفظ</h3>
-        <p>جرّب التطبيق فوراً ببيانات تجريبية جاهزة، أو حدّد مقدار حفظك الحالي بضغطة زر.</p>
-      </div>
-      <div class="actions-row">
-        <button class="btn btn-primary btn-sm" onclick="enterDemoMode()">معاينة ببيانات تجريبية</button>
-        <button class="btn btn-outline btn-sm" onclick="openQuickFill()">إعداد حفظي الآن</button>
-      </div>
-    </section>
+    <div id="dashboardHeader">
+      <!-- Visitor Onboarding Strip (shown only when empty and not in demo mode) -->
+      <section class="welcome-card" id="welcomeCard" style="display:none;">
+        ...
+      </section>
+
+      <!-- Bento 2x2 Stats Grid -->
+      <section class="stats-grid" id="statsGrid"></section>
+
+      <!-- Mastery Progress Bar -->
+      <section class="overall-bar-wrap">
+        ...
+      </section>
+    </div>
+    <!-- TAB 1: MUSHAF -->
+
 
     <!-- Bento 2x2 Stats Grid -->
     <section class="stats-grid" id="statsGrid"></section>
