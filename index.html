@@ -1711,11 +1711,15 @@ function switchTab(tab) {
   document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
   document.getElementById('tab-' + tab).classList.add('active');
   document.querySelectorAll('.dtab, .mtab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+
+  const dash = document.getElementById('dashboardHeader');
+  if (dash) dash.style.display = (tab === 'mushaf') ? '' : 'none';
+
   if (tab === 'mushaf') renderMushaf();
   if (tab === 'review') renderReview();
   if (tab === 'mutashabihat') { renderMyMutashabihat(); renderMutLibrary(); }
   if (tab === 'backup') refreshReportPreview();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 function openBookmarksView() {
