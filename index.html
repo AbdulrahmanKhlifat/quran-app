@@ -1,25 +1,30 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-theme="dark">
+<html lang="ar" dir="rtl" data-theme="light">
+
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0B1D19" id="metaThemeColor" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#FFFFFF" id="metaThemeColor" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="أتقن" />
-  <meta name="description" content="مِقياس الحِفظ — تطبيق تفاعلي هجين لمتابعة وتثبيت حفظ القرآن الكريم بالصفحات والسور والأجزاء، مع قارئ المصحف وعلامات الآيات (Bookmarks) والتكرار المتباعد ودليل المتشابهات." />
+  <meta name="description"
+    content="مِقياس الحِفظ — تطبيق تفاعلي هجين لمتابعة وتثبيت حفظ القرآن الكريم بالصفحات والسور والأجزاء، مع قارئ المصحف وعلامات الآيات (Bookmarks) والتكرار المتباعد ودليل المتشابهات." />
 
   <!-- Open Graph / LinkedIn Share Metadata -->
   <meta property="og:type" content="website" />
   <meta property="og:title" content="أتقن — مقياس حفظ القرآن الكريم" />
   <meta property="og:image" content="https://abdulrahmankhlifat.github.io/quran-app/icon.png" />
-  <meta property="og:description" content="نظام هجين (114 سورة × 604 صفحات) للتكرار المتباعد، اختبار عشوائي موزون، قارئ صفحات المصحف مع تحديد آيات الأخطاء، ودليل متشابهات ذكي. يعمل أوفلاين بدون تسجيل." />
+  <meta property="og:description"
+    content="نظام هجين (114 سورة × 604 صفحات) للتكرار المتباعد، اختبار عشوائي موزون، قارئ صفحات المصحف مع تحديد آيات الأخطاء، ودليل متشابهات ذكي. يعمل أوفلاين بدون تسجيل." />
   <meta property="og:locale" content="ar_AR" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="أتقن — مقياس حفظ القرآن الكريم" />
   <meta name="twitter:image" content="https://abdulrahmankhlifat.github.io/quran-app/icon.png" />
-  <meta name="twitter:description" content="نظام هجين للتكرار المتباعد، قارئ المصحف وعلامات الآيات، المُمتحِن الذكي، ودليل المتشابهات." />
+  <meta name="twitter:description"
+    content="نظام هجين للتكرار المتباعد، قارئ المصحف وعلامات الآيات، المُمتحِن الذكي، ودليل المتشابهات." />
 
   <title>أتقن — مقياس حفظ القرآن الكريم</title>
   <!-- Privacy-friendly Analytics (GoatCounter — مجاني وبدون Cookies):
@@ -31,10 +36,13 @@
   <link rel="apple-touch-icon" href="icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800;900&display=swap"
+    rel="stylesheet" />
 
-    <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
+
 <body>
 
   <!-- Demo Mode Active Strip -->
@@ -50,28 +58,51 @@
     <div class="topbar-inner">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+          </svg>
         </div>
         <div>
-          <h1>أتقن</h1>
+          <h1>أتقن<span class="brand-dot">.</span></h1>
           <p>مقياس حفظ القرآن الكريم</p>
         </div>
       </div>
 
       <div class="top-actions">
-        <button class="btn btn-primary btn-sm" id="pwaInstallBtn" style="display:none;padding:7px 12px;border-radius:999px;" onclick="triggerPwaInstall()" title="تثبيت التطبيق على جهازك">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <button class="btn btn-primary btn-sm" id="pwaInstallBtn"
+          style="display:none;padding:7px 12px;border-radius:999px;" onclick="triggerPwaInstall()"
+          title="تثبيت التطبيق على جهازك">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
           <span>تثبيت</span>
         </button>
         <button class="icon-circle gold" onclick="openBookmarksView()" title="الآيات المعلّمة">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+          </svg>
           <span class="icon-badge empty" id="topBmCount">0</span>
         </button>
         <button class="icon-circle" onclick="openQuickFill()" title="التعبئة السريعة والمعاينة التجريبية">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+          </svg>
         </button>
-        <button class="icon-circle" onclick="openGuideModal()" title="دليل الاستخدام السريع" aria-label="دليل الاستخدام">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <button class="icon-circle" onclick="openGuideModal()" title="دليل الاستخدام السريع"
+          aria-label="دليل الاستخدام">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
         </button>
         <button class="icon-circle" onclick="toggleTheme()" id="themeBtn" title="تبديل المظهر"></button>
       </div>
@@ -81,23 +112,46 @@
   <!-- Desktop Navigation -->
   <nav class="desktop-nav" id="desktopNav">
     <button class="dtab active" data-tab="mushaf" onclick="switchTab('mushaf')">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+      </svg>
       <span>المصحف</span>
     </button>
     <button class="dtab" data-tab="review" onclick="switchTab('review')">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10" />
+        <polyline points="12 6 12 12 16 14" />
+      </svg>
       <span>ورد اليوم</span>
     </button>
     <button class="dtab" data-tab="quiz" onclick="switchTab('quiz')">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path
+          d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+        <path d="M9 18h6" />
+        <path d="M10 22h4" />
+      </svg>
       <span>المُمتحِن الذكي</span>
     </button>
     <button class="dtab" data-tab="mutashabihat" onclick="switchTab('mutashabihat')">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+      </svg>
       <span>المتشابهات</span>
     </button>
     <button class="dtab" data-tab="backup" onclick="switchTab('backup')">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="17 8 12 3 7 8" />
+        <line x1="12" y1="3" x2="12" y2="15" />
+      </svg>
       <span>النسخ والتقرير</span>
     </button>
   </nav>
@@ -105,47 +159,87 @@
   <!-- Main Content -->
   <main class="container">
     <div id="dashboardHeader">
+      <!-- Hero Welcome / Action Card (Figma Design) -->
+      <section class="hero-card" id="heroCard">
+        <svg class="hero-watermark" viewBox="0 0 160 140" fill="none" stroke="currentColor" stroke-width="1.4"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path
+            d="M80 42 C62 34, 34 34, 16 44 L16 112 C34 102, 62 102, 80 110 C98 102, 126 102, 144 112 L144 44 C126 34, 98 34, 80 42 Z" />
+          <line x1="80" y1="42" x2="80" y2="110" />
+          <path d="M28 58 C44 52, 60 52, 70 57" />
+          <path d="M28 72 C44 66, 60 66, 70 71" />
+          <path d="M28 86 C44 80, 60 80, 70 85" />
+          <path d="M90 57 C100 52, 116 52, 132 58" />
+          <path d="M90 71 C100 66, 116 66, 132 72" />
+          <path d="M90 85 C100 80, 116 80, 132 86" />
+          <path d="M12 116 C38 108, 62 110, 80 118 C98 110, 122 108, 148 116" />
+          <path d="M80 18 L80 28 M62 22 L66 30 M98 22 L94 30" />
+        </svg>
+        <div class="hero-content">
+          <div class="hero-eyebrow">
+            <span class="hero-eyebrow-mark" aria-hidden="true"></span>
+            <span>رفيقك في حفظ القرآن</span>
+          </div>
+          <h2 class="hero-title">رحلتك مع القرآن</h2>
+          <p class="hero-sub">احفظ بتدرّج، وراجع بثبات.</p>
+          <div class="hero-actions">
+            <button class="btn btn-primary hero-cta" onclick="switchTab('review')">
+              <span>ابدأ المراجعة</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="19" y1="12" x2="5" y2="12" />
+                <polyline points="12 19 5 12 12 5" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
       <!-- Visitor Onboarding Strip (shown only when empty and not in demo mode) -->
       <section class="welcome-card" id="welcomeCard" style="display:none;">
         <div>
-          <h3>أهلاً بك في أتقن — مقياس الحفظ</h3>
-          <p>جرّب التطبيق فوراً ببيانات تجريبية جاهزة، أو حدّد مقدار حفظك الحالي بضغطة زر.</p>
+          <h3>ابدأ بإدخال محفوظك الحالي</h3>
+          <p>حدّد صفحات حفظك بسهولة أو جرّب التطبيق ببيانات تجريبية.</p>
         </div>
         <div class="actions-row">
           <button class="btn btn-primary btn-sm" onclick="openQuickFill()">إعداد حفظي الآن</button>
-          <button class="btn btn-outline btn-sm" onclick="enterDemoMode()">معاينة ببيانات تجريبية</button>
+          <button class="btn btn-outline btn-sm" onclick="enterDemoMode()">معاينة تجريبية</button>
           <button class="btn btn-soft btn-sm" onclick="openGuideModal()">دليل الاستخدام</button>
         </div>
       </section>
 
-      <!-- Bento 2x2 Stats Grid -->
+      <!-- Unified 4-Column Hairline Stats Bar -->
       <section class="stats-grid" id="statsGrid"></section>
 
-      <!-- Mastery Progress Bar -->
+      <!-- Mastery Progress & Weekly Streak -->
       <section class="overall-bar-wrap" id="overallBarWrap">
         <div class="overall-bar-head">
-          <span>خريطة إتقان المصحف (604 صفحات)</span>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span id="overallPctText" style="color:var(--primary)">0%</span>
-            <button class="map-launch-btn" onclick="openFullMapModal()">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-              <span>الخريطة الكاملة</span>
-            </button>
-          </div>
+          <span class="overall-bar-title">تقدّم إتقان المصحف</span>
+          <span id="overallPctText">0%</span>
         </div>
         <div class="seg-bar">
           <div class="seg-m" id="segM" style="width:0%"></div>
           <div class="seg-s" id="segS" style="width:0%"></div>
           <div class="seg-w" id="segW" style="width:0%"></div>
         </div>
-        <div class="legend">
-          <span><i class="dot" style="background:var(--mastered)"></i>متقن</span>
-          <span><i class="dot" style="background:var(--shaky)"></i>مهزوز</span>
-          <span><i class="dot" style="background:var(--weak)"></i>ضعيف</span>
-          <span><i class="dot" style="background:var(--overdue)"></i>متأخر زمنياً</span>
-          <span><i class="dot" style="background:var(--none)"></i>غير محفوظ</span>
-        </div>
-        <div class="streak-strip" id="streakStrip"></div>
+          <div class="overall-bar-foot">
+            <span class="overall-count-text" id="overallCountText">0 من 604 صفحة متقنة</span>
+            <button class="map-inline-link" onclick="openFullMapModal()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" />
+                <rect x="14" y="3" width="7" height="7" />
+                <rect x="14" y="14" width="7" height="7" />
+                <rect x="3" y="14" width="7" height="7" />
+              </svg>
+              <span>خريطة الحفظ</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+          </div>
+          <div class="streak-strip" id="streakStrip"></div>
       </section>
     </div>
 
@@ -153,36 +247,54 @@
     <section class="view-section active" id="tab-mushaf">
       <div class="section-hero">
         <div>
-          <h2>خريطة المصحف</h2>
-          <p>قيّم صفحاتك بدقة، افتح نص الصفحة، وعلّم الآيات التي تتردد فيها لتثبيتها.</p>
-        </div>
-        <div class="actions-row">
-          <button class="btn btn-soft" id="continueReadBtn" style="display:none;" onclick="continueLastRead()">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-            <span id="continueReadLabel">متابعة القراءة</span>
-          </button>
-          <button class="btn btn-primary" onclick="openQuickFill()">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            <span>تعبئة سريعة</span>
-          </button>
+          <h2>مكتبة المصحف</h2>
+          <p>تصفح السور والأجزاء، أو انتقل مباشرة إلى صفحة.</p>
         </div>
       </div>
 
+      <div class="mushaf-inline-bar">
+        <button class="map-inline-link" id="continueReadBtn" onclick="continueLastRead()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+          </svg>
+          <span id="continueReadLabel">افتح المصحف</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </button>
+        <button class="btn btn-outline btn-sm" onclick="openQuickFill()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          <span>تعبئة سريعة</span>
+        </button>
+      </div>
+
       <div class="filter-panel">
+        <div class="search-wrap">
+            <span class="s-ico" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </span>
+            <input type="search" id="searchInput" class="input search-input"
+              placeholder="ابحث باسم السورة، أو اكتب رقم صفحة (1–604)..." oninput="onSearchInput()" />
+        </div>
+
+        <div class="quick-jump-bar" id="quickJumpBar"></div>
+
         <div class="seg-toggle">
           <button id="modeSurahs" class="active" onclick="setMushafMode('surahs')">السور (114)</button>
           <button id="modeJuzs" onclick="setMushafMode('juzs')">الأجزاء (30)</button>
           <button id="modeBookmarks" onclick="setMushafMode('bookmarks')">الآيات المعلّمة</button>
         </div>
-
-        <div class="search-wrap">
-          <span class="s-ico">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          </span>
-          <input type="search" id="searchInput" class="input search-input" placeholder="ابحث باسم السورة، أو اكتب رقم صفحة (1–604) لفتحها..." oninput="onSearchInput()" />
-        </div>
-
-        <div class="quick-jump-bar" id="quickJumpBar"></div>
 
         <div class="pills" id="filterPills">
           <button class="pill active" data-f="all" onclick="setFilter('all')">الكل</button>
@@ -214,24 +326,29 @@
           <h2>ورد المراجعة الذكي</h2>
           <p>يرتّب أولوياتك تلقائياً حسب الضعف، الآيات المعلّمة، والتكرار المتباعد.</p>
         </div>
-        <span class="tag tag-m" style="font-size:0.8rem;padding:6px 12px;" id="reviewDoneBadge">أنجزت اليوم: 0 صفحة</span>
+        <span class="tag tag-m" style="font-size:0.8rem;padding:6px 12px;" id="reviewDoneBadge">أنجزت اليوم: 0
+          صفحة</span>
       </div>
 
       <div class="card">
         <div class="grid-2" style="margin-bottom:12px;">
           <div>
             <label style="font-size:0.8rem;font-weight:700;color:var(--muted);">هدف المراجعة اليومي (صفحات)</label>
-            <input type="number" id="dailyTargetInput" class="input" style="width:100%;margin-top:5px;" min="1" max="100" onchange="updateSettings()" />
+            <input type="number" id="dailyTargetInput" class="input" style="width:100%;margin-top:5px;" min="1"
+              max="100" onchange="updateSettings()" />
           </div>
           <div>
-            <label style="font-size:0.8rem;font-weight:700;color:var(--muted);">تنبيه التنشيط بعد (أيام بدون مراجعة)</label>
-            <input type="number" id="staleDaysInput" class="input" style="width:100%;margin-top:5px;" min="3" max="120" onchange="updateSettings()" />
+            <label style="font-size:0.8rem;font-weight:700;color:var(--muted);">تنبيه التنشيط بعد (أيام بدون
+              مراجعة)</label>
+            <input type="number" id="staleDaysInput" class="input" style="width:100%;margin-top:5px;" min="3" max="120"
+              onchange="updateSettings()" />
           </div>
         </div>
         <div class="seg-bar" style="height:10px;margin-bottom:8px;">
           <div class="seg-m" id="dailyProgressBar" style="width:0%"></div>
         </div>
-        <p class="help-text">الأولوية: <b>1. الضعيف</b> ← <b>2. المهزوز</b> ← <b>3. صفحات الآيات المعلّمة</b> ← <b>4. المتأخر زمنياً</b></p>
+        <p class="help-text">الأولوية: <b>1. الضعيف</b> ← <b>2. المهزوز</b> ← <b>3. صفحات الآيات المعلّمة</b> ← <b>4.
+            المتأخر زمنياً</b></p>
       </div>
 
       <div id="reviewGoalBanner"></div>
@@ -253,10 +370,12 @@
           <button id="qModeAyah" onclick="setQuizMode('ayah')">أكمل الآية</button>
           <button id="qModeTurn" onclick="setQuizMode('pageturn')">قلب الصفحة</button>
         </div>
-        <p class="help-text" id="quizModeDesc" style="margin:-6px 0 12px;">يعرض رقم الصفحة واسم السورة لتسمّعها من ذاكرتك ثم تقيّم إتقانك.</p>
+        <p class="help-text" id="quizModeDesc" style="margin:-6px 0 12px;">يعرض رقم الصفحة واسم السورة لتسمّعها من
+          ذاكرتك ثم تقيّم إتقانك.</p>
         <div class="grid-2" style="margin-bottom:14px;">
           <div>
-            <label id="quizCountLabel" style="font-size:0.8rem;font-weight:700;color:var(--muted);">عدد الصفحات في الاختبار</label>
+            <label id="quizCountLabel" style="font-size:0.8rem;font-weight:700;color:var(--muted);">عدد الصفحات في
+              الاختبار</label>
             <select id="quizCount" class="select" style="width:100%;margin-top:5px;">
               <option value="5">5 أسئلة (سريع)</option>
               <option value="10">10 أسئلة (متوسط)</option>
@@ -308,14 +427,17 @@
           <div class="grid-2" style="margin-bottom:8px;">
             <div>
               <label style="font-size:0.78rem;font-weight:700;color:var(--muted);">الصفحة الأولى (1–604)</label>
-              <input type="number" id="mutP1" class="input" style="width:100%;margin-top:4px;" min="1" max="604" placeholder="مثلاً 156" />
+              <input type="number" id="mutP1" class="input" style="width:100%;margin-top:4px;" min="1" max="604"
+                placeholder="مثلاً 156" />
             </div>
             <div>
               <label style="font-size:0.78rem;font-weight:700;color:var(--muted);">الصفحة الثانية (1–604)</label>
-              <input type="number" id="mutP2" class="input" style="width:100%;margin-top:4px;" min="1" max="604" placeholder="مثلاً 369" />
+              <input type="number" id="mutP2" class="input" style="width:100%;margin-top:4px;" min="1" max="604"
+                placeholder="مثلاً 369" />
             </div>
           </div>
-          <input type="text" id="mutNote" class="input" style="width:100%;margin-bottom:10px;" placeholder="وصف المتشابه أو الضابط (مثلاً: الأعراف مع الشعراء...)" />
+          <input type="text" id="mutNote" class="input" style="width:100%;margin-bottom:10px;"
+            placeholder="وصف المتشابه أو الضابط (مثلاً: الأعراف مع الشعراء...)" />
           <button class="btn btn-primary" onclick="addManualMutashabih()">حفظ الربط التبادلي</button>
         </div>
 
@@ -323,7 +445,8 @@
           <select id="mutSurahFilter" class="select" style="flex:1;min-width:150px;" onchange="renderMyMutashabihat()">
             <option value="all">كل السور</option>
           </select>
-          <input type="search" id="mutSearch" class="input" style="flex:1;min-width:150px;" placeholder="ابحث في الضابط أو النص..." oninput="renderMyMutashabihat()" />
+          <input type="search" id="mutSearch" class="input" style="flex:1;min-width:150px;"
+            placeholder="ابحث في الضابط أو النص..." oninput="renderMyMutashabihat()" />
         </div>
 
         <div id="myMutList"></div>
@@ -343,24 +466,32 @@
         <div class="card">
           <div class="card-title">الاستيراد الذكي (PDF / صورة / نص)</div>
           <p class="help-text" style="margin-bottom:12px;">
-            للنصوص العادية يعمل الاستخراج <b>أوفلاين مجاناً</b> مباشرة. ولقراءة ملفات <b>PDF أو الصور</b>، أدخل مفتاح <b>Gemini API المجاني</b> (يُحفظ محلياً على جهازك فقط).
+            للنصوص العادية يعمل الاستخراج <b>أوفلاين مجاناً</b> مباشرة. ولقراءة ملفات <b>PDF أو الصور</b>، أدخل مفتاح
+            <b>Gemini API المجاني</b> (يُحفظ محلياً على جهازك فقط).
           </p>
 
-          <details style="background:var(--surface-2);padding:11px 13px;border-radius:12px;margin-bottom:12px;border:1px solid var(--border);">
-            <summary style="font-size:0.84rem;font-weight:800;cursor:pointer;">إعداد مفتاح Gemini API (للـ PDF والصور)</summary>
+          <details
+            style="background:var(--surface-2);padding:11px 13px;border-radius:12px;margin-bottom:12px;border:1px solid var(--border);">
+            <summary style="font-size:0.84rem;font-weight:800;cursor:pointer;">إعداد مفتاح Gemini API (للـ PDF والصور)
+            </summary>
             <div style="margin-top:10px;">
-              <input type="password" id="geminiKeyInput" class="input" style="width:100%;margin-bottom:8px;" placeholder="الصق مفتاح Gemini API هنا (AIza...)" />
+              <input type="password" id="geminiKeyInput" class="input" style="width:100%;margin-bottom:8px;"
+                placeholder="الصق مفتاح Gemini API هنا (AIza...)" />
               <div class="actions-row">
                 <button class="btn btn-primary btn-sm" onclick="saveApiKey()">حفظ المفتاح محلياً</button>
-                <a href="https://aistudio.google.com/apikey" target="_blank" style="font-size:0.78rem;color:var(--primary);font-weight:700;">احصل على مفتاح مجاني من Google AI Studio ↗</a>
+                <a href="https://aistudio.google.com/apikey" target="_blank"
+                  style="font-size:0.78rem;color:var(--primary);font-weight:700;">احصل على مفتاح مجاني من Google AI
+                  Studio ↗</a>
               </div>
             </div>
           </details>
 
           <div class="dropzone" onclick="document.getElementById('smartFileInput').click()">
-            <div style="font-weight:800;font-size:0.9rem;margin-bottom:3px;" id="smartFileLabel">اضغط لاختيار ملف PDF أو صورة صفحة متشابهات</div>
+            <div style="font-weight:800;font-size:0.9rem;margin-bottom:3px;" id="smartFileLabel">اضغط لاختيار ملف PDF أو
+              صورة صفحة متشابهات</div>
             <div class="help-text">يدعم PDF, PNG, JPG, WEBP (يفضل ملفات أقل من 8MB)</div>
-            <input type="file" id="smartFileInput" accept=".pdf,image/*" style="display:none;" onchange="handleSmartFileSelect(this)" />
+            <input type="file" id="smartFileInput" accept=".pdf,image/*" style="display:none;"
+              onchange="handleSmartFileSelect(this)" />
           </div>
 
           <div style="margin-top:12px;">
@@ -371,7 +502,8 @@
           </div>
 
           <div class="actions-row" style="margin-top:12px;">
-            <button class="btn btn-primary" id="btnGeminiExtract" onclick="runSmartExtract('gemini')">استخراج بالذكاء الاصطناعي (PDF/صورة/نص)</button>
+            <button class="btn btn-primary" id="btnGeminiExtract" onclick="runSmartExtract('gemini')">استخراج بالذكاء
+              الاصطناعي (PDF/صورة/نص)</button>
             <button class="btn btn-outline" onclick="runSmartExtract('local')">استخراج نصي محلي (أوفلاين)</button>
           </div>
           <div id="extractStatus" class="help-text" style="margin-top:8px;"></div>
@@ -410,7 +542,8 @@
 
       <div class="card">
         <div class="card-title">تقرير التحليل الجاهز للنسخ</div>
-        <p class="help-text" style="margin-bottom:10px;">ملخص منظم لنسبتك، أضعف السور، الصفحات المهزوزة والضعيفة، والآيات المعلّمة.</p>
+        <p class="help-text" style="margin-bottom:10px;">ملخص منظم لنسبتك، أضعف السور، الصفحات المهزوزة والضعيفة،
+          والآيات المعلّمة.</p>
         <div class="actions-row" style="margin-bottom:10px;">
           <button class="btn btn-primary btn-sm" onclick="copyAnalysisReport()">نسخ التقرير الآن</button>
           <button class="btn btn-gold btn-sm" onclick="openShareCardModal()">بطاقة إنجازي (صورة)</button>
@@ -421,7 +554,8 @@
 
       <div class="card">
         <div class="card-title">النسخ الاحتياطي (JSON)</div>
-        <p class="help-text" style="margin-bottom:12px;">يشمل تقييمات الصفحات، المتشابهات، وعلامات الآيات (Bookmarks).</p>
+        <p class="help-text" style="margin-bottom:12px;">يشمل تقييمات الصفحات، المتشابهات، وعلامات الآيات (Bookmarks).
+        </p>
         <div class="actions-row" style="margin-bottom:14px;">
           <button class="btn btn-primary" onclick="exportBackup()">تصدير نسخة احتياطية (JSON)</button>
         </div>
@@ -429,17 +563,21 @@
         <div style="border-top:1px solid var(--border);padding-top:12px;">
           <div style="font-weight:800;font-size:0.88rem;margin-bottom:8px;">استيراد نسخة احتياطية:</div>
           <div style="display:flex;gap:14px;margin-bottom:10px;font-size:0.84rem;flex-wrap:wrap;">
-            <label><input type="radio" name="importMode" value="merge" checked /> <b>دمج</b> (يحفظ بياناتك ويضيف الجديد)</label>
+            <label><input type="radio" name="importMode" value="merge" checked /> <b>دمج</b> (يحفظ بياناتك ويضيف
+              الجديد)</label>
             <label><input type="radio" name="importMode" value="replace" /> <b>استبدال كامل</b></label>
           </div>
-          <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;" onchange="importBackup(this)" />
-          <button class="btn btn-outline" onclick="document.getElementById('importJsonInput').click()">اختيار ملف JSON للاستيراد</button>
+          <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;"
+            onchange="importBackup(this)" />
+          <button class="btn btn-outline" onclick="document.getElementById('importJsonInput').click()">اختيار ملف JSON
+            للاستيراد</button>
         </div>
       </div>
 
       <div class="card">
         <div class="card-title">ملاحظات واقتراحات التطوير</div>
-        <p class="help-text" style="margin-bottom:10px;">واجهت مشكلة أو عندك فكرة تحسّن «أتقن»؟ رأيك يساعدنا نطوّر التطبيق للأفضل.</p>
+        <p class="help-text" style="margin-bottom:10px;">واجهت مشكلة أو عندك فكرة تحسّن «أتقن»؟ رأيك يساعدنا نطوّر
+          التطبيق للأفضل.</p>
         <div class="actions-row">
           <button class="btn btn-soft btn-sm" onclick="openFeedbackLink()">أرسل ملاحظة أو اقتراح ↗</button>
         </div>
@@ -459,24 +597,47 @@
   <!-- Mobile Bottom Navigation -->
   <nav class="mobile-nav" id="mobileNav">
     <button class="mtab active" data-tab="mushaf" onclick="switchTab('mushaf')">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+      </svg>
       <span>المصحف</span>
     </button>
     <button class="mtab" data-tab="review" onclick="switchTab('review')">
       <span class="nav-dot empty" id="navDueBadge">0</span>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10" />
+        <polyline points="12 6 12 12 16 14" />
+      </svg>
       <span>الورد</span>
     </button>
     <button class="mtab" data-tab="quiz" onclick="switchTab('quiz')">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path
+          d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+        <path d="M9 18h6" />
+        <path d="M10 22h4" />
+      </svg>
       <span>المُمتحِن</span>
     </button>
     <button class="mtab" data-tab="mutashabihat" onclick="switchTab('mutashabihat')">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+      </svg>
       <span>متشابهات</span>
     </button>
     <button class="mtab" data-tab="backup" onclick="switchTab('backup')">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="17 8 12 3 7 8" />
+        <line x1="12" y1="3" x2="12" y2="15" />
+      </svg>
       <span>النسخ</span>
     </button>
   </nav>
@@ -490,7 +651,11 @@
           <div id="unitModalSub" style="font-size:0.78rem;color:var(--muted);"></div>
         </div>
         <button class="close-btn" onclick="closeUnitModal()" aria-label="إغلاق">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+            stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
         </button>
       </div>
       <div class="modal-body">
@@ -507,14 +672,17 @@
           </div>
         </div>
 
-        <div class="help-text" id="readToolHint" style="display:none;margin-bottom:10px;background:var(--primary-soft);border:1px solid var(--primary-border);border-radius:12px;padding:9px 12px;color:var(--text);">
+        <div class="help-text" id="readToolHint"
+          style="display:none;margin-bottom:10px;background:var(--primary-soft);border:1px solid var(--primary-border);border-radius:12px;padding:9px 12px;color:var(--text);">
           اضغط على أي صفحة بالأسفل لفتح نصها في القارئ فوراً بضغطة واحدة.
         </div>
 
         <div class="brush-bar" id="brushPanel">
-          <div style="font-size:0.78rem;font-weight:700;color:var(--muted);">اختر الحالة ثم اضغط على أي صفحة (الضغط مجدداً على نفس الحالة يعيدها لحالتها السابقة):</div>
+          <div style="font-size:0.78rem;font-weight:700;color:var(--muted);">اختر الحالة ثم اضغط على أي صفحة (الضغط
+            مجدداً على نفس الحالة يعيدها لحالتها السابقة):</div>
           <div class="brush-row">
-            <button class="brush-btn st-mastered selected" data-st="mastered" onclick="selectBrush('mastered')">متقن</button>
+            <button class="brush-btn st-mastered selected" data-st="mastered"
+              onclick="selectBrush('mastered')">متقن</button>
             <button class="brush-btn st-shaky" data-st="shaky" onclick="selectBrush('shaky')">مهزوز</button>
             <button class="brush-btn st-weak" data-st="weak" onclick="selectBrush('weak')">ضعيف</button>
             <button class="brush-btn st-none" data-st="none" onclick="selectBrush('none')">غير محفوظ</button>
@@ -540,7 +708,11 @@
           <button class="btn btn-outline btn-sm" onclick="navigateReaderPage(-1)">→ السابقة</button>
           <button class="btn btn-outline btn-sm" onclick="navigateReaderPage(1)">التالية ←</button>
           <button class="close-btn" onclick="closePageReader()" aria-label="إغلاق">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+              stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
           </button>
         </div>
       </div>
@@ -548,7 +720,8 @@
         <div class="reader-toolbar">
           <div class="actions-row">
             <button class="btn btn-outline btn-sm" id="btnMaskToggle" onclick="toggleReaderMask()">وضع الاختبار</button>
-            <button class="btn btn-outline btn-sm" id="btnRevealAll" style="display:none;" onclick="revealAllMasked()">إظهار الكل</button>
+            <button class="btn btn-outline btn-sm" id="btnRevealAll" style="display:none;"
+              onclick="revealAllMasked()">إظهار الكل</button>
             <button class="btn btn-outline btn-sm" id="btnTajweedToggle" onclick="toggleTajweedMode()">تجويد</button>
             <button class="btn btn-outline btn-sm" id="btnAudioToggle" onclick="toggleAudioBar()">استماع</button>
             <div class="font-stepper" title="تغيير حجم خط المصحف">
@@ -566,10 +739,14 @@
           </div>
           <div class="pills" id="tajweedFilterPills">
             <button class="tajweed-pill active" data-tjf="all" onclick="setTajweedFilter('all')">الكل</button>
-            <button class="tajweed-pill" data-tjf="ghunnah" onclick="setTajweedFilter('ghunnah')"><i class="tj-dot tj-dot-ghunnah"></i>الغنة والإدغام</button>
-            <button class="tajweed-pill" data-tjf="ikhafa" onclick="setTajweedFilter('ikhafa')"><i class="tj-dot tj-dot-ikhafa"></i>الإخفاء والإقلاب</button>
-            <button class="tajweed-pill" data-tjf="qalqalah" onclick="setTajweedFilter('qalqalah')"><i class="tj-dot tj-dot-qalqalah"></i>القلقلة</button>
-            <button class="tajweed-pill" data-tjf="madd" onclick="setTajweedFilter('madd')"><i class="tj-dot tj-dot-madd"></i>المدود</button>
+            <button class="tajweed-pill" data-tjf="ghunnah" onclick="setTajweedFilter('ghunnah')"><i
+                class="tj-dot tj-dot-ghunnah"></i>الغنة والإدغام</button>
+            <button class="tajweed-pill" data-tjf="ikhafa" onclick="setTajweedFilter('ikhafa')"><i
+                class="tj-dot tj-dot-ikhafa"></i>الإخفاء والإقلاب</button>
+            <button class="tajweed-pill" data-tjf="qalqalah" onclick="setTajweedFilter('qalqalah')"><i
+                class="tj-dot tj-dot-qalqalah"></i>القلقلة</button>
+            <button class="tajweed-pill" data-tjf="madd" onclick="setTajweedFilter('madd')"><i
+                class="tj-dot tj-dot-madd"></i>المدود</button>
           </div>
         </div>
 
@@ -586,7 +763,8 @@
         <div class="reader-audio-bar" id="readerAudioBar" style="display:none;">
           <div class="audio-row-top">
             <div class="audio-controls">
-              <button class="audio-btn primary" id="audioPlayBtn" onclick="toggleAudioPlay()" title="تشغيل / إيقاف مؤقت">▶</button>
+              <button class="audio-btn primary" id="audioPlayBtn" onclick="toggleAudioPlay()"
+                title="تشغيل / إيقاف مؤقت">▶</button>
               <button class="audio-btn" onclick="stepAudioAyah(-1)" title="الآية السابقة">⏮</button>
               <button class="audio-btn" onclick="stepAudioAyah(1)" title="الآية التالية">⏭</button>
               <button class="audio-btn" onclick="stopAudioPlayback()" title="إيقاف">■</button>
@@ -594,8 +772,10 @@
             <div class="audio-status" id="audioStatusText">جاهز لتلاوة الصفحة</div>
           </div>
           <div class="audio-row-bottom">
-            <select id="reciterSelect" class="audio-select" onchange="changeReciter(this.value)" aria-label="اختيار القارئ"></select>
-            <button class="audio-chip" id="audioRepeatBtn" onclick="cycleAudioRepeat()" title="تكرار الآية">تكرار: 1x</button>
+            <select id="reciterSelect" class="audio-select" onchange="changeReciter(this.value)"
+              aria-label="اختيار القارئ"></select>
+            <button class="audio-chip" id="audioRepeatBtn" onclick="cycleAudioRepeat()" title="تكرار الآية">تكرار:
+              1x</button>
             <button class="audio-chip" id="audioSpeedBtn" onclick="cycleAudioSpeed()" title="سرعة التلاوة">1x</button>
           </div>
         </div>
@@ -604,9 +784,11 @@
         <div id="ayahEditorContainer"></div>
 
         <div class="reader-bottom-nav">
-          <button class="btn btn-outline btn-sm" id="readerPrevBottom" onclick="navigateReaderPage(-1)">→ الصفحة السابقة</button>
+          <button class="btn btn-outline btn-sm" id="readerPrevBottom" onclick="navigateReaderPage(-1)">→ الصفحة
+            السابقة</button>
           <span class="help-text" style="margin:0;" id="readerBottomNum"></span>
-          <button class="btn btn-primary btn-sm" id="readerNextBottom" onclick="navigateReaderPage(1)">الصفحة التالية ←</button>
+          <button class="btn btn-primary btn-sm" id="readerNextBottom" onclick="navigateReaderPage(1)">الصفحة التالية
+            ←</button>
         </div>
       </div>
     </div>
@@ -618,14 +800,22 @@
       <div class="modal-head">
         <h2>التعبئة السريعة والمعاينة</h2>
         <button class="close-btn" onclick="closeQuickFill()" aria-label="إغلاق">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+            stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
         </button>
       </div>
       <div class="modal-body">
-        <div class="card" style="background:linear-gradient(135deg, var(--surface-2), var(--gold-soft));border-color:var(--gold-border);">
-          <div style="font-weight:800;margin-bottom:4px;color:var(--gold);">معاينة التطبيق ببيانات تجريبية (للزوار)</div>
-          <p class="help-text" style="margin-bottom:10px;">يعرض مثالاً حياً بـ 110 سور مع صفحات مهزوزة وضعيفة وآيات معلّمة ومتشابهات بدون المساس ببياناتك الحقيقية.</p>
-          <button class="btn btn-gold btn-sm" onclick="enterDemoMode(); closeQuickFill();">تشغيل المعاينة التجريبية</button>
+        <div class="card"
+          style="background:linear-gradient(135deg, var(--surface-2), var(--gold-soft));border-color:var(--gold-border);">
+          <div style="font-weight:800;margin-bottom:4px;color:var(--gold);">معاينة التطبيق ببيانات تجريبية (للزوار)
+          </div>
+          <p class="help-text" style="margin-bottom:10px;">يعرض مثالاً حياً بـ 110 سور مع صفحات مهزوزة وضعيفة وآيات
+            معلّمة ومتشابهات بدون المساس ببياناتك الحقيقية.</p>
+          <button class="btn btn-gold btn-sm" onclick="enterDemoMode(); closeQuickFill();">تشغيل المعاينة
+            التجريبية</button>
         </div>
 
         <div style="font-weight:800;font-size:0.9rem;margin-bottom:8px;">قوالب تعبئة جاهزة لمقدار حفظك:</div>
@@ -673,7 +863,8 @@
               <option value="none">غير محفوظ</option>
             </select>
           </div>
-          <button class="btn btn-primary" style="width:100%;" onclick="applyCustomRange()">تطبيق على النطاق المحدد</button>
+          <button class="btn btn-primary" style="width:100%;" onclick="applyCustomRange()">تطبيق على النطاق
+            المحدد</button>
         </div>
       </div>
     </div>
@@ -681,15 +872,21 @@
 
 
   <!-- Full 604-Page Pixel Map Modal -->
-  <div class="modal-backdrop" id="fullMapModal" style="z-index:110;" onclick="if(event.target===this) closeFullMapModal()">
+  <div class="modal-backdrop" id="fullMapModal" style="z-index:110;"
+    onclick="if(event.target===this) closeFullMapModal()">
     <div class="modal" style="max-width:860px;">
       <div class="modal-head">
         <div>
           <h2>خريطة المصحف الكاملة (604 صفحات)</h2>
-          <div id="fullMapSub" style="font-size:0.76rem;color:var(--muted);">30 جزءاً بلمحة واحدة — اضغط على أي مربع لمعاينته أو فتحه</div>
+          <div id="fullMapSub" style="font-size:0.76rem;color:var(--muted);">30 جزءاً بلمحة واحدة — اضغط على أي مربع
+            لمعاينته أو فتحه</div>
         </div>
         <button class="close-btn" onclick="closeFullMapModal()" aria-label="إغلاق">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+            stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
         </button>
       </div>
       <div class="modal-body" style="padding-bottom:14px;">
@@ -704,13 +901,15 @@
         <div class="full-map-wrap" id="fullMapGrid"></div>
       </div>
       <div class="map-footer-bar" id="mapFooterBar">
-        <span class="help-text" style="margin:0;">اختر أي صفحة من الخريطة لفتحها أو عرض تفاصيلها (الضغط مرتين يفتح القارئ مباشرة).</span>
+        <span class="help-text" style="margin:0;">اختر أي صفحة من الخريطة لفتحها أو عرض تفاصيلها (الضغط مرتين يفتح
+          القارئ مباشرة).</span>
       </div>
     </div>
   </div>
 
   <!-- Share Achievement Card Modal -->
-  <div class="modal-backdrop" id="shareCardModal" style="z-index:140;" onclick="if(event.target===this) closeShareCardModal()">
+  <div class="modal-backdrop" id="shareCardModal" style="z-index:140;"
+    onclick="if(event.target===this) closeShareCardModal()">
     <div class="modal" style="max-width:480px;">
       <div class="modal-head">
         <div>
@@ -718,7 +917,11 @@
           <div style="font-size:0.76rem;color:var(--muted);">احفظها أو شاركها كتحفيز مع أصدقائك</div>
         </div>
         <button class="close-btn" onclick="closeShareCardModal()" aria-label="إغلاق">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+            stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
         </button>
       </div>
       <div class="modal-body">
@@ -727,7 +930,8 @@
         </div>
         <div class="actions-row" style="justify-content:center;">
           <button class="btn btn-primary" onclick="downloadShareCard()">حفظ البطاقة (PNG)</button>
-          <button class="btn btn-soft" id="nativeShareCardBtn" style="display:none;" onclick="shareAchievementCard()">مشاركة الصورة</button>
+          <button class="btn btn-soft" id="nativeShareCardBtn" style="display:none;"
+            onclick="shareAchievementCard()">مشاركة الصورة</button>
         </div>
       </div>
     </div>
@@ -742,7 +946,11 @@
           <div style="font-size:0.76rem;color:var(--muted);">أهم الميزات والاختصارات في تطبيق «أتقن»</div>
         </div>
         <button class="close-btn" onclick="closeGuideModal()" aria-label="إغلاق">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+            stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
         </button>
       </div>
       <div class="modal-body">
@@ -751,7 +959,8 @@
             <div class="guide-ico">1</div>
             <div class="guide-body">
               <h4>البداية السريعة وتحديد محفوظك</h4>
-              <p>اضغط <b>«تعبئة سريعة»</b> لاختيار مقدار حفظك بضغطة زر (جزء عمّ، آخر 3 أو 5 أجزاء، أو المصحف كاملاً)، ثم عدّل فقط الصفحات التي تحتاج تثبيتاً.</p>
+              <p>اضغط <b>«تعبئة سريعة»</b> لاختيار مقدار حفظك بضغطة زر (جزء عمّ، آخر 3 أو 5 أجزاء، أو المصحف كاملاً)، ثم
+                عدّل فقط الصفحات التي تحتاج تثبيتاً.</p>
             </div>
           </div>
 
@@ -759,7 +968,8 @@
             <div class="guide-ico gold">2</div>
             <div class="guide-body">
               <h4>وصول فوري للصفحات والقراءة</h4>
-              <p>اضغط <b>«قراءة / مراجعة ص X»</b> مباشرة من أي بطاقة سورة، أو اكتب رقم الصفحة (1–604) في مربع البحث لفتحها فوراً، أو افتح <b>«الخريطة الكاملة»</b> لمشاهدة الـ 604 صفحات بلمحة واحدة.</p>
+              <p>اضغط <b>«قراءة / مراجعة ص X»</b> مباشرة من أي بطاقة سورة، أو اكتب رقم الصفحة (1–604) في مربع البحث
+                لفتحها فوراً، أو افتح <b>«الخريطة الكاملة»</b> لمشاهدة الـ 604 صفحات بلمحة واحدة.</p>
             </div>
           </div>
 
@@ -767,7 +977,8 @@
             <div class="guide-ico">3</div>
             <div class="guide-body">
               <h4>التلوين والتراجع الذكي عن الحالة</h4>
-              <p>عند تلوين أي صفحة (متقن / مهزوز / ضعيف / غير محفوظ)، إذا أخطأت ما عليك إلا <b>الضغط على نفس الحالة مرة ثانية</b> فتعود فوراً لحالتها السابقة.</p>
+              <p>عند تلوين أي صفحة (متقن / مهزوز / ضعيف / غير محفوظ)، إذا أخطأت ما عليك إلا <b>الضغط على نفس الحالة مرة
+                  ثانية</b> فتعود فوراً لحالتها السابقة.</p>
             </div>
           </div>
 
@@ -775,7 +986,9 @@
             <div class="guide-ico blue">4</div>
             <div class="guide-body">
               <h4>التسميع، التجويد، والاستماع</h4>
-              <p>داخل القارئ: شغّل <b>«وضع الاختبار»</b> لإخفاء الآيات (ضغطة أولى تكشف أول كلمتين، ثانية تكشف الآية كاملة)، أو فعّل <b>«تجويد»</b> للتركيز على حكم واحد والضغط على أي حرف ملوّن لشرحه، أو <b>«استماع»</b> لتلاوة 6 قرّاء مع التكرار والسرعة.</p>
+              <p>داخل القارئ: شغّل <b>«وضع الاختبار»</b> لإخفاء الآيات (ضغطة أولى تكشف أول كلمتين، ثانية تكشف الآية
+                كاملة)، أو فعّل <b>«تجويد»</b> للتركيز على حكم واحد والضغط على أي حرف ملوّن لشرحه، أو <b>«استماع»</b>
+                لتلاوة 6 قرّاء مع التكرار والسرعة.</p>
             </div>
           </div>
 
@@ -783,18 +996,22 @@
             <div class="guide-ico gold">5</div>
             <div class="guide-body">
               <h4>الورد اليومي، المُمتحِن، والنسخ الاحتياطي</h4>
-              <p>تبويب <b>«ورد اليوم»</b> يرتّب أولويات مراجعتك تلقائياً، و<b>«المُمتحِن الذكي»</b> يختبرك بالصفحات أو بتحدّي <b>«أكمل الآية»</b>. بياناتك محفوظة على جهازك فقط ويمكنك نسخها أو نقلها بملف JSON من تبويب <b>«النسخ»</b>.</p>
+              <p>تبويب <b>«ورد اليوم»</b> يرتّب أولويات مراجعتك تلقائياً، و<b>«المُمتحِن الذكي»</b> يختبرك بالصفحات أو
+                بتحدّي <b>«أكمل الآية»</b>. بياناتك محفوظة على جهازك فقط ويمكنك نسخها أو نقلها بملف JSON من تبويب
+                <b>«النسخ»</b>.</p>
             </div>
           </div>
         </div>
 
         <div class="guide-shortcuts">
-          <b>لمسات سريعة:</b> اسحب يميناً أو يساراً داخل القارئ لتقليب الصفحات · وعلى الكمبيوتر استخدم الأسهم <b>← / →</b> للتقليب، <b>Space</b> لوضع الاختبار، و<b>Esc</b> للإغلاق.
+          <b>لمسات سريعة:</b> اسحب يميناً أو يساراً داخل القارئ لتقليب الصفحات · وعلى الكمبيوتر استخدم الأسهم <b>← /
+            →</b> للتقليب، <b>Space</b> لوضع الاختبار، و<b>Esc</b> للإغلاق.
         </div>
 
         <div class="actions-row" style="justify-content:center;margin-top:14px;">
           <button class="btn btn-primary btn-sm" onclick="closeGuideModal()">فهمت، لنبدأ</button>
-          <button class="btn btn-outline btn-sm" onclick="closeGuideModal(); openQuickFill();">فتح التعبئة السريعة</button>
+          <button class="btn btn-outline btn-sm" onclick="closeGuideModal(); openQuickFill();">فتح التعبئة
+            السريعة</button>
           <button class="btn btn-soft btn-sm" onclick="openFeedbackLink()">أرسل ملاحظة ↗</button>
         </div>
       </div>
@@ -803,7 +1020,8 @@
 
   <div class="toast" id="toast"></div>
 
-<script src="data.js"></script>
-<script src="app.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
 </body>
+
 </html>

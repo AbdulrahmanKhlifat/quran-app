@@ -18,7 +18,7 @@ function defaultState() {
     settings: {
       dailyTarget: 10,
       staleDays: 30,
-      theme: 'dark',
+      theme: 'light',
       readerFontSize: 1.56,
       tajweedFilter: 'all',
       reciter: 'Husary_Muallim_128kbps',
@@ -131,14 +131,14 @@ function checkDailyGoalCelebration() {
 
 function getStreakData() {
   const days = [];
-  const arLetters = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+  const arAbbr = ['أح', 'اث', 'ثل', 'أر', 'خم', 'جم', 'سب'];
   const today = new Date();
   for (let i = 6; i >= 0; i--) {
     const d = new Date(today);
     d.setDate(today.getDate() - i);
     const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     const count = (state.dailyLog[key] || []).length;
-    days.push({ key, letter: arLetters[d.getDay()], done: count > 0, count, isToday: i === 0 });
+    days.push({ key, letter: i === 0 ? 'اليوم' : arAbbr[d.getDay()], done: count > 0, count, isToday: i === 0 });
   }
   // Calculate consecutive streak ending today (or yesterday if today hasn't started yet)
   let streak = 0;
@@ -163,18 +163,19 @@ function renderStreakStrip() {
   const el = document.getElementById('streakStrip');
   if (!el) return;
   const { days, streak } = getStreakData();
-  const label = streak > 0
-    ? `سلسلة الالتزام: <span class="streak-count">${streak} ${streak === 1 ? 'يوم' : streak === 2 ? 'يومان' : streak <= 10 ? 'أيام' : 'يوماً'}</span>`
-    : 'ابدأ مراجعتك اليوم لبناء سلسلة التزام';
+  const unit = streak === 1 ? 'يوم' : streak === 2 ? 'يومان' : (streak >= 3 && streak <= 10) || streak === 0 ? 'أيام' : 'يوماً';
   el.innerHTML = `
-    <div class="streak-info">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--flame)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
-      <span>${label}</span>
+    <div class="streak-head">
+      <div class="streak-info">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>الالتزام الأسبوعي</span>
+      </div>
+      <span class="streak-count-muted">${streak} ${unit}</span>
     </div>
     <div class="streak-days" title="آخر 7 أيام">
       ${days.map(d => `
         <div class="sday ${d.done ? 'done' : ''} ${d.isToday ? 'today' : ''}" title="${d.key}: ${d.count} صفحة">
-          <span class="sday-dot">${d.done ? '✓' : ''}</span>
+          <span class="sday-dot">${d.done ? '✓' : '<span class="sday-dot-idle"></span>'}</span>
           <span>${d.letter}</span>
         </div>
       `).join('')}
@@ -576,9 +577,9 @@ function runToastUndo() {
 // 3. THEME & NAVIGATION
 // ========================
 function applyTheme() {
-  const t = state.settings.theme || 'dark';
+  const t = state.settings.theme || 'light';
   document.documentElement.setAttribute('data-theme', t);
-  document.getElementById('metaThemeColor').setAttribute('content', t === 'dark' ? '#0B1D19' : '#F5F1E6');
+  document.getElementById('metaThemeColor').setAttribute('content', t === 'dark' ? '#0E1412' : '#FFFFFF');
   document.getElementById('themeBtn').innerHTML = t === 'dark'
     ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`
     : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
@@ -632,22 +633,18 @@ function renderGlobalStats() {
   const lastP = getLastReadPage();
   const crBtn = document.getElementById('continueReadBtn');
   if (crBtn) {
-    if (lastP) {
-      crBtn.style.display = 'inline-flex';
-      document.getElementById('continueReadLabel').textContent = `متابعة ص ${lastP}`;
-    } else {
-      crBtn.style.display = 'none';
-    }
+    crBtn.style.display = 'inline-flex';
+    document.getElementById('continueReadLabel').textContent = lastP ? `متابعة القراءة (ص ${lastP})` : 'افتح المصحف';
   }
 
-  // Show onboarding welcome card and hide empty stats for brand-new visitors with 0 pages
+  // Show compact onboarding bar for fresh visitors while keeping the clean Figma dashboard visible
   const isEmptyFresh = !isDemoMode && st.memorized === 0;
   const wc = document.getElementById('welcomeCard');
   if (wc) wc.style.display = isEmptyFresh ? 'flex' : 'none';
   const sg = document.getElementById('statsGrid');
-  if (sg) sg.style.display = isEmptyFresh ? 'none' : '';
+  if (sg) sg.style.display = '';
   const obw = document.getElementById('overallBarWrap');
-  if (obw) obw.style.display = isEmptyFresh ? 'none' : '';
+  if (obw) obw.style.display = '';
 
   // Badges
   const topBm = document.getElementById('topBmCount');
@@ -660,52 +657,30 @@ function renderGlobalStats() {
 
   const grid = document.getElementById('statsGrid');
   grid.innerHTML = `
-    <div class="stat-card clickable" onclick="switchTab('mushaf'); setMushafMode('surahs'); setFilter('all');">
-      <div class="stat-icon ic-emerald">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
-      </div>
-      <div class="stat-body">
-        <div class="stat-val">${st.memorized}</div>
-        <div class="stat-lbl">إجمالي المحفوظ</div>
-        <div class="stat-sub">${completedSurahs} / 114 سورة كاملة</div>
-      </div>
+    <div class="stat-card clickable" onclick="switchTab('mushaf'); setMushafMode('surahs'); setFilter('all');" title="${completedSurahs} / 114 سورة كاملة">
+      <div class="stat-lbl">إجمالي<br>المحفوظ</div>
+      <div class="stat-val">${st.memorized}</div>
     </div>
 
-    <div class="stat-card clickable" onclick="switchTab('mushaf'); setMushafMode('surahs'); setFilter('mastered');">
-      <div class="stat-icon ic-emerald">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-      </div>
-      <div class="stat-body">
-        <div class="stat-val">${st.mastered}</div>
-        <div class="stat-lbl">الصفحات المتقنة</div>
-        <div class="stat-sub">نسبة الإتقان: ${st.score}%</div>
-      </div>
+    <div class="stat-card clickable is-accent" onclick="switchTab('mushaf'); setMushafMode('surahs'); setFilter('mastered');" title="نسبة الإتقان: ${st.score}%">
+      <div class="stat-lbl">الصفحات<br>المتقنة</div>
+      <div class="stat-val">${st.mastered}</div>
     </div>
 
-    <div class="stat-card featured-gold clickable" onclick="switchTab('review')">
-      <div class="stat-icon ic-gold">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-      </div>
-      <div class="stat-body">
-        <div class="stat-val">${dueCount}</div>
-        <div class="stat-lbl">ورد اليوم المستحق</div>
-        <div class="stat-sub">اضغط لبدء المراجعة</div>
-      </div>
+    <div class="stat-card clickable" onclick="switchTab('review')" title="اضغط لبدء المراجعة">
+      <div class="stat-lbl">ورد اليوم<br>المستحق</div>
+      <div class="stat-val">${dueCount}</div>
     </div>
 
-    <div class="stat-card clickable" onclick="openBookmarksView()">
-      <div class="stat-icon ic-flame">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
-      </div>
-      <div class="stat-body">
-        <div class="stat-val">${bmCount}</div>
-        <div class="stat-lbl">آيات معلّمة</div>
-        <div class="stat-sub">ضعيف ${st.weak} · مهزوز ${st.shaky}</div>
-      </div>
+    <div class="stat-card clickable" onclick="openBookmarksView()" title="ضعيف ${st.weak} · مهزوز ${st.shaky}">
+      <div class="stat-lbl">الآيات<br>المعلّمة</div>
+      <div class="stat-val">${bmCount}</div>
     </div>
   `;
 
-  document.getElementById('overallPctText').textContent = `${st.score}% (${st.memorized} / 604 ص)`;
+  document.getElementById('overallPctText').textContent = `${st.score}%`;
+  const countEl = document.getElementById('overallCountText');
+  if (countEl) countEl.textContent = `${st.mastered} من 604 صفحة متقنة`;
   document.getElementById('segM').style.width = (st.mastered / 604 * 100) + '%';
   document.getElementById('segS').style.width = (st.shaky / 604 * 100) + '%';
   document.getElementById('segW').style.width = (st.weak / 604 * 100) + '%';
