@@ -578,7 +578,7 @@ function runToastUndo() {
 function applyTheme() {
   const t = state.settings.theme || 'dark';
   document.documentElement.setAttribute('data-theme', t);
-  document.getElementById('metaThemeColor').setAttribute('content', t === 'dark' ? '#071216' : '#f3f7f6');
+  document.getElementById('metaThemeColor').setAttribute('content', t === 'dark' ? '#0B1D19' : '#F5F1E6');
   document.getElementById('themeBtn').innerHTML = t === 'dark'
     ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`
     : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
@@ -2207,6 +2207,8 @@ function renderAyahEditor(ayahObj, existing) {
         </div>
       </div>
       <div class="ayah-quote">${escapeHtml(ayahObj.text)} <span class="ayah-end">﴿${ayahObj.ayah}﴾</span></div>
+      <button class="btn btn-gold btn-sm" style="margin-top:8px;" onclick="showTafsir('${escapeAttr(ayahObj.key)}', ${Number(ayahObj.surah)}, ${Number(ayahObj.ayah)})">تفسير السعدي</button>
+      <div id="tafsirBox" class="tafsir-box" hidden></div>
       <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-top:8px;">سبب التحديد:</div>
       <div class="reason-chips">${chipsHtml}</div>
       ${tjChipsHtml}
@@ -2276,6 +2278,31 @@ function removeCurrentAyahBookmark() {
   if (activeUnit) renderUnitModal();
   showToast('تمت إزالة العلامة');
   closeAyahEditor();
+}
+
+// تفسير السعدي من Quran.com (رقم 91) — يُحفظ في الذاكرة للجلسة الحالية فقط
+const tafsirMemory = new Map();
+
+async function showTafsir(key, surah, ayah) {
+  const box = document.getElementById('tafsirBox');
+  if (!box) return;
+  box.hidden = false;
+  box.textContent = 'جاري تحميل التفسير...';
+  try {
+    let text = tafsirMemory.get(key);
+    if (!text) {
+      const res = await fetch(`https://api.quran.com/api/v4/tafsirs/91/by_ayah/${surah}:${ayah}`);
+      if (!res.ok) throw new Error(res.status);
+      const html = (await res.json()).tafsir?.text || '';
+      const spaced = html.replace(/<\/(p|div|h\d)>|<br\s*\/?>/gi, '$&\n');
+      text = new DOMParser().parseFromString(spaced, 'text/html').body.textContent.trim();
+      if (!text) throw new Error('empty');
+      tafsirMemory.set(key, text);
+    }
+    if (box.isConnected) box.textContent = text;
+  } catch (err) {
+    if (box.isConnected) box.textContent = 'تعذر تحميل التفسير. تأكد من الاتصال ثم اضغط الزر مرة أخرى.';
+  }
 }
 
 function closeAyahEditor() {
@@ -3516,7 +3543,7 @@ function drawShareCardCanvas() {
   const { streak } = getStreakData();
 
   // Deep emerald background with soft glows
-  ctx.fillStyle = '#071216';
+  ctx.fillStyle = '#0B1D19';
   ctx.fillRect(0, 0, W, H);
 
   const g1 = ctx.createRadialGradient(W * 0.85, H * 0.08, 40, W * 0.85, H * 0.08, 520);
