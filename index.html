@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#071216" id="metaThemeColor" />
+  <meta name="theme-color" content="#0B1D19" id="metaThemeColor" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -573,6 +573,16 @@
           </div>
         </div>
 
+        <div class="help-text" style="margin-bottom:10px;" id="readerHintText">
+          اضغط على <b>أي آية</b> لتعليمها · اسحب يميناً أو يساراً لتقليب الصفحات.
+        </div>
+
+        <div id="readerMutBar"></div>
+
+        <div class="mushaf-sheet" id="mushafSheet" data-tajweed-filter="all">
+          <div class="empty-state">جاري تحميل نص الصفحة...</div>
+        </div>
+
         <div class="reader-audio-bar" id="readerAudioBar" style="display:none;">
           <div class="audio-row-top">
             <div class="audio-controls">
@@ -588,16 +598,6 @@
             <button class="audio-chip" id="audioRepeatBtn" onclick="cycleAudioRepeat()" title="تكرار الآية">تكرار: 1x</button>
             <button class="audio-chip" id="audioSpeedBtn" onclick="cycleAudioSpeed()" title="سرعة التلاوة">1x</button>
           </div>
-        </div>
-
-        <div class="help-text" style="margin-bottom:10px;" id="readerHintText">
-          اضغط على <b>أي آية</b> لتعليمها · اسحب يميناً أو يساراً لتقليب الصفحات.
-        </div>
-
-        <div id="readerMutBar"></div>
-
-        <div class="mushaf-sheet" id="mushafSheet" data-tajweed-filter="all">
-          <div class="empty-state">جاري تحميل نص الصفحة...</div>
         </div>
 
         <div id="tajweedExplainContainer"></div>
