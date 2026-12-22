@@ -591,7 +591,7 @@ function toggleTheme() {
   applyTheme();
 }
 
-function switchTab(tab) {
+function switchTab(tab, skipScroll = false) {
   if (audioState && audioState.playing && !readerPage) stopAudioPlayback();
   document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
   document.getElementById('tab-' + tab).classList.add('active');
@@ -604,12 +604,20 @@ function switchTab(tab) {
   if (tab === 'review') renderReview();
   if (tab === 'mutashabihat') { renderMyMutashabihat(); renderMutLibrary(); }
   if (tab === 'backup') refreshReportPreview();
-  window.scrollTo({ top: 0, behavior: 'instant' });
+  if (!skipScroll) window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 function openBookmarksView() {
-  switchTab('mushaf');
+  const alreadyOnMushaf = document.getElementById('tab-mushaf')?.classList.contains('active');
+  switchTab('mushaf', alreadyOnMushaf);
   setMushafMode('bookmarks');
+  requestAnimationFrame(() => {
+    const target = document.getElementById('bookmarksListContainer');
+    if (target) {
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    }
+  });
 }
 
 // ========================

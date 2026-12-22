@@ -1429,6 +1429,10 @@ th { background: var(--surface-2); font-weight: 800; }
   flex-shrink: 0;
 }
 
+#bookmarksListContainer {
+  scroll-margin-top: calc(76px + env(safe-area-inset-top, 0px));
+}
+
 .view-section { display: none; }
 .view-section.active { display: block; }
 .subtabs {
