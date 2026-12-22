@@ -22,6 +22,9 @@
   <meta name="twitter:description" content="نظام هجين للتكرار المتباعد، قارئ المصحف وعلامات الآيات، المُمتحِن الذكي، ودليل المتشابهات." />
 
   <title>أتقن — مقياس حفظ القرآن الكريم</title>
+  <!-- Privacy-friendly Analytics (GoatCounter — مجاني وبدون Cookies):
+       أنشئ حساباً مجانياً على https://www.goatcounter.com ثم أزل التعليق واستبدل YOUR_CODE باسم حسابك -->
+  <!-- <script data-goatcounter="https://YOUR_CODE.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script> -->
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
@@ -1645,8 +1648,8 @@
           <p>جرّب التطبيق فوراً ببيانات تجريبية جاهزة، أو حدّد مقدار حفظك الحالي بضغطة زر.</p>
         </div>
         <div class="actions-row">
-          <button class="btn btn-primary btn-sm" onclick="enterDemoMode()">معاينة ببيانات تجريبية</button>
-          <button class="btn btn-outline btn-sm" onclick="openQuickFill()">إعداد حفظي الآن</button>
+          <button class="btn btn-primary btn-sm" onclick="openQuickFill()">إعداد حفظي الآن</button>
+          <button class="btn btn-outline btn-sm" onclick="enterDemoMode()">معاينة ببيانات تجريبية</button>
           <button class="btn btn-soft btn-sm" onclick="openGuideModal()">دليل الاستخدام</button>
         </div>
       </section>
@@ -1655,7 +1658,7 @@
       <section class="stats-grid" id="statsGrid"></section>
 
       <!-- Mastery Progress Bar -->
-      <section class="overall-bar-wrap">
+      <section class="overall-bar-wrap" id="overallBarWrap">
         <div class="overall-bar-head">
           <span>خريطة إتقان المصحف (604 صفحات)</span>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -1959,6 +1962,14 @@
           </div>
           <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;" onchange="importBackup(this)" />
           <button class="btn btn-outline" onclick="document.getElementById('importJsonInput').click()">اختيار ملف JSON للاستيراد</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">ملاحظات واقتراحات التطوير</div>
+        <p class="help-text" style="margin-bottom:10px;">واجهت مشكلة أو عندك فكرة تحسّن «أتقن»؟ رأيك يساعدنا نطوّر التطبيق للأفضل.</p>
+        <div class="actions-row">
+          <button class="btn btn-soft btn-sm" onclick="openFeedbackLink()">أرسل ملاحظة أو اقتراح ↗</button>
         </div>
       </div>
 
@@ -2312,6 +2323,7 @@
         <div class="actions-row" style="justify-content:center;margin-top:14px;">
           <button class="btn btn-primary btn-sm" onclick="closeGuideModal()">فهمت، لنبدأ</button>
           <button class="btn btn-outline btn-sm" onclick="closeGuideModal(); openQuickFill();">فتح التعبئة السريعة</button>
+          <button class="btn btn-soft btn-sm" onclick="openFeedbackLink()">أرسل ملاحظة ↗</button>
         </div>
       </div>
     </div>
@@ -2446,6 +2458,7 @@ const API_KEY_STORAGE = 'miqyas_gemini_key';
 const QURAN_CACHE_KEY = 'miqyas_quran_page_cache_v1';
 const TAJWEED_CACHE_KEY = 'miqyas_tajweed_cache_v1';
 const LAST_PAGE_KEY = 'miqyas_last_page_v1';
+const FEEDBACK_URL = 'https://github.com/abdulrahmankhlifat/quran-app/issues/new'; // استبدله برابط Google Form أو واتساب إذا رغبت
 const QURAN_CACHE_MAX = 65;
 const TAJWEED_CACHE_MAX = 40;
 
@@ -3079,9 +3092,14 @@ function renderGlobalStats() {
     }
   }
 
-  // Show onboarding welcome card for brand-new visitors with 0 pages
+  // Show onboarding welcome card and hide empty stats for brand-new visitors with 0 pages
+  const isEmptyFresh = !isDemoMode && st.memorized === 0;
   const wc = document.getElementById('welcomeCard');
-  if (wc) wc.style.display = (!isDemoMode && st.memorized === 0) ? 'flex' : 'none';
+  if (wc) wc.style.display = isEmptyFresh ? 'flex' : 'none';
+  const sg = document.getElementById('statsGrid');
+  if (sg) sg.style.display = isEmptyFresh ? 'none' : '';
+  const obw = document.getElementById('overallBarWrap');
+  if (obw) obw.style.display = isEmptyFresh ? 'none' : '';
 
   // Badges
   const topBm = document.getElementById('topBmCount');
@@ -5592,7 +5610,12 @@ async function copyAnalysisReport() {
   }
 }
 
+function openFeedbackLink() {
+  window.open(FEEDBACK_URL, '_blank', 'noopener,noreferrer');
+}
+
 function exportBackup() {
+  try { localStorage.setItem('atqin_last_backup', String(Date.now())); } catch {}
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -6051,6 +6074,20 @@ initQuickFillSelects();
 initReciterSelect();
 updateStorageUsageUI();
 renderAll();
+
+// Protect progress: persistent storage + backup reminder every 3 weeks
+(() => {
+  try {
+    if (!localStorage.getItem(STORAGE_KEY)) return;
+    navigator.storage?.persist?.().catch(() => {});
+    const last = Number(localStorage.getItem('atqin_last_backup'));
+    if (!last) {
+      localStorage.setItem('atqin_last_backup', String(Date.now()));
+    } else if (Date.now() - last > 21 * 86400000) {
+      setTimeout(() => showToast('تذكير: صدّر نسخة احتياطية JSON لحفظ تقدمك', null, 6000), 1500);
+    }
+  } catch {}
+})();
 </script>
 </body>
 </html>
