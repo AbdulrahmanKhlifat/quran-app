@@ -1786,7 +1786,8 @@
       <div class="card" id="quizSetupCard">
         <div class="seg-toggle" style="margin-bottom:14px;">
           <button id="qModePages" class="active" onclick="setQuizMode('pages')">اختبار الصفحات</button>
-          <button id="qModeAyah" onclick="setQuizMode('ayah')">تحدّي أكمل الآية</button>
+          <button id="qModeAyah" onclick="setQuizMode('ayah')">أكمل الآية</button>
+          <button id="qModeTurn" onclick="setQuizMode('pageturn')">قلب الصفحة</button>
         </div>
         <p class="help-text" id="quizModeDesc" style="margin:-6px 0 12px;">يعرض رقم الصفحة واسم السورة لتسمّعها من ذاكرتك ثم تقيّم إتقانك.</p>
         <div class="grid-2" style="margin-bottom:14px;">
@@ -1800,13 +1801,20 @@
           </div>
           <div>
             <label style="font-size:0.8rem;font-weight:700;color:var(--muted);">نطاق الاختبار</label>
-            <select id="quizScope" class="select" style="width:100%;margin-top:5px;">
+            <select id="quizScope" class="select" style="width:100%;margin-top:5px;" onchange="onQuizScopeChange()">
               <option value="weighted">ذكي موزون (يركز على الأضعف والمتأخر)</option>
               <option value="weakShaky">الضعيف والمهزوز فقط</option>
               <option value="bookmarked">الصفحات التي فيها آيات معلّمة</option>
               <option value="allMemorized">كل المحفوظ بشكل متساوٍ</option>
+              <option value="surah">سورة محددة</option>
+              <option value="juz">جزء محدد</option>
             </select>
           </div>
+        </div>
+        <div id="quizUnitWrap" style="display:none;margin-bottom:14px;">
+          <label id="quizUnitLabel" style="font-size:0.8rem;font-weight:700;color:var(--muted);">اختر السورة:</label>
+          <select id="quizSurahSelect" class="select" style="width:100%;margin-top:5px;"></select>
+          <select id="quizJuzSelect" class="select" style="width:100%;margin-top:5px;display:none;"></select>
         </div>
         <button class="btn btn-primary" style="width:100%;" onclick="startQuiz()">ابدأ الاختبار الآن</button>
       </div>
@@ -4749,6 +4757,17 @@ function initQuickFillSelects() {
   const mf = document.getElementById('mutSurahFilter');
   mf.innerHTML = `<option value="all">كل السور</option>` +
     SURAHS.map(s => `<option value="${s.id}">${s.id}. ${s.name}</option>`).join('');
+
+  const qs = document.getElementById('quizSurahSelect');
+  if (qs) {
+    qs.innerHTML = SURAHS.map(s => `<option value="${s.id}">${s.id}. سورة ${s.name} (ص ${s.start}${s.end > s.start ? '–' + s.end : ''})</option>`).join('');
+    qs.value = '2';
+  }
+  const qj = document.getElementById('quizJuzSelect');
+  if (qj) {
+    qj.innerHTML = JUZS.map(j => `<option value="${j.id}">${j.name} (ص ${j.start}–${j.end})</option>`).join('');
+    qj.value = '30';
+  }
 }
 
 function openQuickFill() { document.getElementById('quickFillModal').classList.add('open'); }
@@ -4923,42 +4942,89 @@ function quickReviewGrade(p, st) {
 // ========================
 // 10. SMART EXAMINER (QUIZ)
 // ========================
+function onQuizScopeChange() {
+  const scope = document.getElementById('quizScope').value;
+  const wrap = document.getElementById('quizUnitWrap');
+  const lbl = document.getElementById('quizUnitLabel');
+  const sSel = document.getElementById('quizSurahSelect');
+  const jSel = document.getElementById('quizJuzSelect');
+  if (!wrap) return;
+  if (scope === 'surah') {
+    wrap.style.display = 'block';
+    lbl.textContent = 'اختر السورة للاختبار:';
+    sSel.style.display = 'block';
+    jSel.style.display = 'none';
+  } else if (scope === 'juz') {
+    wrap.style.display = 'block';
+    lbl.textContent = 'اختر الجزء للاختبار:';
+    sSel.style.display = 'none';
+    jSel.style.display = 'block';
+  } else {
+    wrap.style.display = 'none';
+  }
+}
+
 function setQuizMode(mode) {
   quizMode = mode;
   document.getElementById('qModePages').classList.toggle('active', mode === 'pages');
   document.getElementById('qModeAyah').classList.toggle('active', mode === 'ayah');
-  document.getElementById('quizCountLabel').textContent = mode === 'ayah' ? 'عدد أسئلة «أكمل الآية»' : 'عدد الصفحات في الاختبار';
+  document.getElementById('qModeTurn').classList.toggle('active', mode === 'pageturn');
+  document.getElementById('quizCountLabel').textContent = mode === 'ayah'
+    ? 'عدد أسئلة «أكمل الآية»'
+    : mode === 'pageturn'
+      ? 'عدد أسئلة «قلب الصفحة»'
+      : 'عدد الصفحات في الاختبار';
   document.getElementById('quizModeDesc').textContent = mode === 'ayah'
     ? 'يسحب آية عشوائية من محفوظك ويُخفي الآيتين التاليتين لتسمّعها وتكشفها تدريجياً.'
-    : 'يعرض رقم الصفحة واسم السورة لتسمّعها من ذاكرتك ثم تقيّم إتقانك.';
+    : mode === 'pageturn'
+      ? 'يعرض آخر آية في الصفحة ويختبر ربطك بأول آية في الصفحة التالية لتقوية الوصل بين الصفحات.'
+      : 'يعرض رقم الصفحة واسم السورة لتسمّعها من ذاكرتك ثم تقيّم إتقانك.';
 }
 
 function startQuiz() {
   const count = parseInt(document.getElementById('quizCount').value, 10) || 5;
   const scope = document.getElementById('quizScope').value;
+  const maxPage = quizMode === 'pageturn' ? 603 : 604;
 
   const bmMap = getBookmarksCountMap();
   const pool = [];
-  for (let p = 1; p <= 604; p++) {
-    const pd = getPage(p);
-    const bms = bmMap[p] || 0;
-    if (scope === 'bookmarked') {
-      if (bms === 0) continue;
-      pool.push({ p, weight: 2 + bms * 3 });
-      continue;
-    }
-    if (pd.status === 'none') continue;
-    if (scope === 'weakShaky' && pd.status === 'mastered') continue;
 
-    let weight = 1;
-    if (scope === 'weighted') {
-      if (pd.status === 'weak') weight = 12;
-      else if (pd.status === 'shaky') weight = 7;
-      else if (bms > 0) weight = 6;
-      else if (isPageOverdue(p)) weight = 5;
-      else weight = 1 + Math.min(3, Math.floor(daysSince(pd.lastReviewed) / 10));
+  if (scope === 'surah' || scope === 'juz') {
+    const unitId = parseInt(document.getElementById(scope === 'surah' ? 'quizSurahSelect' : 'quizJuzSelect').value, 10);
+    const unit = scope === 'surah' ? SURAHS.find(s => s.id === unitId) : JUZS.find(j => j.id === unitId);
+    if (!unit) return showToast('اختر نطاقاً صالحاً');
+    const endP = Math.min(unit.end, maxPage);
+    for (let p = unit.start; p <= endP; p++) {
+      const pd = getPage(p);
+      const bms = bmMap[p] || 0;
+      let weight = 2;
+      if (pd.status === 'weak') weight = 10;
+      else if (pd.status === 'shaky') weight = 6;
+      else if (bms > 0) weight = 5;
+      pool.push({ p, weight });
     }
-    pool.push({ p, weight });
+  } else {
+    for (let p = 1; p <= maxPage; p++) {
+      const pd = getPage(p);
+      const bms = bmMap[p] || 0;
+      if (scope === 'bookmarked') {
+        if (bms === 0) continue;
+        pool.push({ p, weight: 2 + bms * 3 });
+        continue;
+      }
+      if (pd.status === 'none') continue;
+      if (scope === 'weakShaky' && pd.status === 'mastered') continue;
+
+      let weight = 1;
+      if (scope === 'weighted') {
+        if (pd.status === 'weak') weight = 12;
+        else if (pd.status === 'shaky') weight = 7;
+        else if (bms > 0) weight = 6;
+        else if (isPageOverdue(p)) weight = 5;
+        else weight = 1 + Math.min(3, Math.floor(daysSince(pd.lastReviewed) / 10));
+      }
+      pool.push({ p, weight });
+    }
   }
 
   if (!pool.length) return showToast('لا توجد صفحات في هذا النطاق بعد!');
@@ -4982,7 +5048,47 @@ function startQuiz() {
   document.getElementById('quizStage').style.display = 'block';
   syncWakeLock();
   if (quizMode === 'ayah') loadAyahQuizQuestion();
+  else if (quizMode === 'pageturn') loadPageTurnQuestion();
   else renderQuizCard();
+}
+
+async function loadPageTurnQuestion() {
+  stopAudioPlayback();
+  if (!quizState || quizState.index >= quizState.pages.length) {
+    renderQuizCard();
+    return;
+  }
+  const p = quizState.pages[quizState.index];
+  const nextP = p + 1;
+  quizState.ayahLoading = true;
+  quizState.ayahError = '';
+  quizState.ayahQ = null;
+  quizState.answerStage = 0;
+  renderQuizCard();
+
+  try {
+    const [curAyahs, nextAyahs] = await Promise.all([fetchQuranPage(p), fetchQuranPage(nextP)]);
+    if (!quizState || quizState.pages[quizState.index] !== p) return;
+    if (!curAyahs?.length || !nextAyahs?.length) throw new Error('صفحة فارغة');
+
+    const promptAyah = curAyahs[curAyahs.length - 1];
+    const followAyahs = nextAyahs.slice(0, 2);
+    quizState.ayahQ = { p, nextP, promptAyah, followAyahs };
+    quizState.ayahLoading = false;
+    renderQuizCard();
+
+    // Prefetch next question's pair silently
+    const upcomingP = quizState.pages[quizState.index + 1];
+    if (upcomingP && upcomingP < 604) {
+      fetchQuranPage(upcomingP).catch(() => {});
+      fetchQuranPage(upcomingP + 1).catch(() => {});
+    }
+  } catch (err) {
+    if (!quizState) return;
+    quizState.ayahLoading = false;
+    quizState.ayahError = 'تعذر تحميل الصفحتين (تأكد من الاتصال بالإنترنت، أو جرّب اختبار الصفحات أوفلاين).';
+    renderQuizCard();
+  }
 }
 
 async function loadAyahQuizQuestion(forceRandom = false) {
@@ -5073,22 +5179,23 @@ function renderQuizCard() {
   const muts = state.mutashabihat.filter(m => m.p1 === p || m.p2 === p);
   const bms = getBookmarksForPage(p);
 
-  if (quizState.mode === 'ayah') {
+  if (quizState.mode === 'ayah' || quizState.mode === 'pageturn') {
+    const isTurn = quizState.mode === 'pageturn';
     let bodyHtml = '';
     if (quizState.ayahLoading) {
-      bodyHtml = `<div class="empty-state">جاري سحب آية من صفحة ${p}...</div>`;
+      bodyHtml = `<div class="empty-state">${isTurn ? `جاري تجهيز قلب الصفحة (${p} ← ${p + 1})...` : `جاري سحب آية من صفحة ${p}...`}</div>`;
     } else if (quizState.ayahError || !quizState.ayahQ) {
       bodyHtml = `
         <div class="empty-state">
           <div>${escapeHtml(quizState.ayahError || 'تعذر تجهيز السؤال')}</div>
           <div class="actions-row" style="justify-content:center;margin-top:12px;">
-            <button class="btn btn-primary btn-sm" onclick="loadAyahQuizQuestion()">إعادة المحاولة</button>
+            <button class="btn btn-primary btn-sm" onclick="${isTurn ? 'loadPageTurnQuestion()' : 'loadAyahQuizQuestion()'}">إعادة المحاولة</button>
             <button class="btn btn-outline btn-sm" onclick="quizState.mode='pages';renderQuizCard();">إكمال كاختبار صفحات</button>
           </div>
         </div>
       `;
     } else {
-      const { promptAyah, followAyahs } = quizState.ayahQ;
+      const { promptAyah, followAyahs, nextP } = quizState.ayahQ;
       const ansStage = quizState.answerStage || 0;
       let ansHtml = '';
       if (!followAyahs.length) {
@@ -5114,21 +5221,26 @@ function renderQuizCard() {
       } else {
         ansHtml = `
           <div class="quiz-answer-box">
+            ${isTurn ? `<div style="font-family:'Cairo',sans-serif;font-size:0.76rem;color:var(--primary);font-weight:800;margin-bottom:4px;">بداية صفحة ${nextP} (${escapeHtml(followAyahs[0].surahName)}):</div>` : ''}
             ${followAyahs.map(a => `${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span>`).join(' ')}
           </div>
         `;
       }
 
       const revealBtnLabel = ansStage === 0 ? 'تلميح (أول كلمتين)' : ansStage === 1 ? 'كشف الإجابة كاملة' : '';
+      const promptHeading = isTurn
+        ? `آخر آية في <b>ص ${p}</b> (${escapeHtml(promptAyah.surahName)}) — سمّع بداية <b>صفحة ${nextP}</b>:`
+        : `أكمل من بعد هذه الآية — <b>سورة ${escapeHtml(promptAyah.surahName)}</b> (ص ${p}):`;
+
       bodyHtml = `
-        <div style="font-size:0.82rem;color:var(--muted);font-weight:700;">أكمل من بعد هذه الآية — <b>سورة ${escapeHtml(promptAyah.surahName)}</b> (ص ${p}):</div>
+        <div style="font-size:0.82rem;color:var(--muted);font-weight:700;">${promptHeading}</div>
         <div class="quiz-ayah-box">${escapeHtml(promptAyah.text)}<span class="ayah-end">﴿${promptAyah.ayah}﴾</span></div>
         ${ansHtml}
         <div class="actions-row" style="justify-content:center;margin-top:10px;">
           ${revealBtnLabel && followAyahs.length ? `<button class="btn btn-gold btn-sm" onclick="advanceAyahQuizReveal()">${revealBtnLabel}</button>` : ''}
           <button class="btn btn-soft btn-sm" onclick="playSingleAyah(${promptAyah.surah}, ${promptAyah.ayah}, '${escapeAttr(promptAyah.key)}', false)">▶ سماع الآية</button>
-          <button class="btn btn-soft btn-sm" onclick="openPageReader(${p}, '${escapeAttr(promptAyah.key)}')">فتح الصفحة كاملة</button>
-          <button class="btn btn-outline btn-sm" onclick="loadAyahQuizQuestion(true)">آية أخرى من الصفحة</button>
+          <button class="btn btn-soft btn-sm" onclick="openPageReader(${isTurn ? nextP : p}, '${escapeAttr(isTurn ? (followAyahs[0]?.key || '') : promptAyah.key)}')">${isTurn ? `فتح ص ${nextP}` : 'فتح الصفحة كاملة'}</button>
+          ${!isTurn ? `<button class="btn btn-outline btn-sm" onclick="loadAyahQuizQuestion(true)">آية أخرى من الصفحة</button>` : ''}
         </div>
       `;
     }
@@ -5136,12 +5248,12 @@ function renderQuizCard() {
     stage.innerHTML = `
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;color:var(--muted);font-weight:700;">
-          <span>تحدّي أكمل الآية · ${quizState.index + 1} من ${quizState.pages.length}</span>
+          <span>${isTurn ? 'تحدّي قلب الصفحة' : 'تحدّي أكمل الآية'} · ${quizState.index + 1} من ${quizState.pages.length}</span>
           <button class="btn btn-outline btn-sm" onclick="resetQuiz()">إنهاء</button>
         </div>
         <div class="quiz-card" style="padding:18px 14px;">
           ${bodyHtml}
-          <div style="font-size:0.82rem;font-weight:700;margin-top:16px;">قيّم إتقانك لهذه الصفحة:</div>
+          <div style="font-size:0.82rem;font-weight:700;margin-top:16px;">قيّم إتقانك لهذه الصفحة (ص ${p}):</div>
           <div class="quiz-grade-row">
             <button class="btn" style="background:var(--mastered-bg);color:var(--mastered);border:1px solid var(--mastered-border);" onclick="gradeQuiz('mastered')">متقن</button>
             <button class="btn" style="background:var(--shaky-bg);color:var(--shaky);border:1px solid var(--shaky-border);" onclick="gradeQuiz('shaky')">مهزوز</button>
@@ -5209,6 +5321,8 @@ function gradeQuiz(grade) {
   quizState.showHint = false;
   if (quizState.mode === 'ayah' && quizState.index < quizState.pages.length) {
     loadAyahQuizQuestion();
+  } else if (quizState.mode === 'pageturn' && quizState.index < quizState.pages.length) {
+    loadPageTurnQuestion();
   } else {
     renderQuizCard();
   }
