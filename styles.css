@@ -1543,3 +1543,68 @@ body::after { content:""; position:fixed; inset:0; z-index:-1; pointer-events:no
 .btn-primary { box-shadow:0 6px 18px rgba(0,0,0,.25); }
 .brand-icon { box-shadow:0 0 20px rgba(217,180,74,.18); }
 :root:not([data-theme="light"]) .mcell.st-weak { color:#071A15; }
+
+    /* ورق المصحف الكريمي في المظهرين */
+    .mushaf-sheet {
+      --mushaf-paper: #faf6ed; --mushaf-border: #d4af37;
+      --text: #1d2a24; --muted: #6b6350; --gold: #8a6a12; --primary: #047857;
+      --tj-ghunnah: #15803d; --tj-idgham-wo: #64748b; --tj-ikhafa: #b45309;
+      --tj-iqlab: #0f766e; --tj-qalqalah: #0369a1; --tj-madd-strong: #be123c;
+      --tj-madd-perm: #a21caf; --tj-madd-norm: #9d174d;
+      color: var(--text);
+    }
+    .tafsir-box {
+      margin-top: 8px; padding: 12px; max-height: 40vh; overflow-y: auto;
+      white-space: pre-line; line-height: 2; font-family: 'Amiri', serif; font-size: 1.1rem;
+      border: 1px solid var(--gold-border); border-radius: 12px; background: var(--surface-2);
+    }
+
+/* ===== Sacred Minimalism ===== */
+:root, [data-theme="dark"] {
+  --bg:#0B1D19; --surface:#122924; --surface-2:#17332D; --surface-elev:#1d3d36;
+  --border:rgba(214,181,110,.18); --border-strong:rgba(214,181,110,.36);
+  --text:#F4EFE2; --muted:#A9B8AF;
+  --primary:#D6B56E; --primary-hover:#c4a25a; --primary-ink:#0B1D19;
+  --primary-soft:rgba(214,181,110,.14); --primary-border:rgba(214,181,110,.42);
+  --gold:#D6B56E; --gold-soft:rgba(214,181,110,.14); --gold-border:rgba(214,181,110,.42);
+  --nav-bg:rgba(11,29,25,.97); --bg-glow-1:rgba(214,181,110,.07); --bg-glow-2:transparent;
+}
+[data-theme="light"] {
+  --bg:#F5F1E6; --surface:#FFFCF4; --surface-2:#EFE8D6; --surface-elev:#E7DDC4;
+  --border:rgba(122,92,22,.18); --border-strong:rgba(122,92,22,.34);
+  --primary:#755816; --primary-hover:#5f4712; --primary-ink:#FFFCF4;
+  --primary-soft:rgba(214,181,110,.24); --primary-border:rgba(122,92,22,.4);
+}
+body::before { background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' fill='none' stroke='%23D6B56E' stroke-opacity='.06'%3E%3Cpath d='M24 24h48v48H24zM48 14l34 34-34 34-34-34z'/%3E%3C/svg%3E"); }
+.topbar { background:var(--nav-bg); border-bottom:1px solid var(--border); }
+.brand h1, .section-hero h2, .modal-head h2 { color:var(--gold); }
+.card, .stat-card, .surah-card, .quiz-card { background:var(--surface); border:1px solid var(--border); box-shadow:none; }
+.btn { border-radius:12px; }
+.seg-toggle, .subtabs { background:var(--surface-2); border:1px solid var(--border); border-radius:999px; padding:4px; }
+.seg-toggle button, .subtab { border-radius:999px; }
+.seg-toggle button.active, .subtab.active, .pill.active, .btn-primary { background:#D6B56E; border-color:#D6B56E; color:#0B1D19; }
+:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+.mobile-nav { border-top:1px solid var(--border); }
+
+/* Self-test card with gold corners */
+.quiz-card { position:relative; border-radius:20px; }
+.quiz-card::before, .quiz-card::after { content:""; position:absolute; width:28px; height:28px; border:2px solid var(--gold); pointer-events:none; }
+.quiz-card::before { top:8px; right:8px; border-width:2px 2px 0 0; border-radius:0 12px 0 0; }
+.quiz-card::after { bottom:8px; left:8px; border-width:0 0 2px 2px; border-radius:0 0 0 12px; }
+.quiz-answer-box { border:1px dashed var(--gold-border); border-radius:14px; }
+.quiz-grade-row { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:8px; }
+.quiz-grade-row > button { min-width:0; min-height:64px; border-radius:14px; border-width:1px; }
+
+/* Mushaf reader */
+#readerModal .modal-head { border-bottom:1px solid var(--border); }
+#readerModal .mushaf-sheet { --mushaf-paper:#FAF4E6; --text:#1A1A1A; background:#FAF4E6; }
+.mushaf-sheet .ayah-span.active-ayah, .mushaf-sheet .ayah-span.playing-ayah { background:rgba(214,181,110,.24); outline:0; border-radius:6px; }
+.mushaf-sheet .surah-banner { background:transparent; color:#6f5410; border:1px solid #D6B56E; outline:1px solid rgba(214,181,110,.5); outline-offset:3px; border-radius:999px; font-family:'Amiri',serif; }
+.mushaf-sheet .ayah-end { border:1px solid #D6B56E; border-radius:999px; min-width:1.9em; text-align:center; }
+.reader-audio-bar { position:sticky; bottom:8px; z-index:5; margin-top:10px; background:rgba(18,41,36,.95); backdrop-filter:blur(10px); border:1px solid var(--gold-border); border-radius:18px; color:#F4EFE2; --text:#F4EFE2; --muted:#A9B8AF; --surface:#17332D; --surface-2:#17332D; --primary:#D6B56E; --primary-ink:#0B1D19; }
+
+/* Ayah study sheet */
+.ayah-editor-card { background:var(--surface); border:1px solid var(--gold-border); border-radius:24px 24px 14px 14px; }
+.ayah-editor-card::before { content:""; display:block; width:42px; height:4px; margin:0 auto 10px; border-radius:9px; background:var(--border-strong); }
+.ayah-editor-card .ayah-quote { background:#FAF4E6; color:#1A1A1A; --gold:#6f5410; }
+@media (max-width:640px) { #readerModal .modal { width:100%; max-width:100%; height:100dvh; max-height:100dvh; border-radius:0; } }
