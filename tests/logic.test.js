@@ -74,3 +74,89 @@ test('unreadable saved data is set aside, not lost', () => {
   const { store } = loadApp({ miqyas_hifz_v3: '{broken' });
   assert.equal(store.miqyas_hifz_v3_corrupt, '{broken');
 });
+
+test('extractAyahOpening picks natural opening words without giving away short ayahs', () => {
+  const { run } = loadApp();
+  const shortRes = run(`extractAyahOpening('قُلْ هُوَ اللَّهُ أَحَدٌ')`);
+  assert.equal(shortRes.opening, 'قُلْ هُوَ');
+  assert.equal(shortRes.totalWords, 4);
+
+  const medRes = run(`extractAyahOpening('عَمَّ يَتَسَاءَلُونَ عَنِ النَّبَإِ الْعَظِيمِ الَّذِي هُمْ فِيهِ مُخْتَلِفُونَ')`);
+  assert.equal(medRes.opening.split(' ').length, 4);
+
+  const longRes = run(`extractAyahOpening('يَا أَيُّهَا الَّذِينَ آمَنُوا إِذَا تَدَايَنْتُمْ بِدَيْنٍ إِلَى أَجَلٍ مُسَمًّى فَاكْتُبُوهُ وَلْيَكْتُبْ بَيْنَكُمْ كَاتِبٌ بِالْعَدْلِ')`);
+  assert.equal(longRes.opening.split(' ').length, 5);
+});
+
+test('buildRecitationPassage spans across page N into N+1 when N+1 is memorized', () => {
+  const { run } = loadApp();
+  const mkAyah = (surah, ayah, words) => ({
+    key: `${surah}:${ayah}`,
+    surah,
+    surahName: 'البقرة',
+    ayah,
+    text: Array.from({ length: words }, (_, i) => `كلمة${ayah}_${i}`).join(' ')
+  });
+  const map = {
+    45: [mkAyah(2, 265, 14), mkAyah(2, 266, 14), mkAyah(2, 267, 14), mkAyah(2, 268, 14), mkAyah(2, 269, 14)],
+    46: [mkAyah(2, 270, 14), mkAyah(2, 271, 14), mkAyah(2, 272, 14), mkAyah(2, 273, 14)]
+  };
+  const res = run(`buildRecitationPassage(${JSON.stringify(map)}, 45, [45, 46], { preferredStartIndex: 3 })`);
+  assert.equal(res.crossesPage, true);
+  assert.deepEqual(res.pagesSpanned, [45, 46]);
+  assert.equal(res.startPage, 45);
+  assert.equal(res.endPage, 46);
+  assert.equal(res.passageAyahs[0].key, '2:268');
+  assert.equal(res.passageAyahs[0].page, 45);
+  assert.ok(res.passageAyahs.some(a => a.page === 46));
+  assert.ok(res.ayahCount >= 5 && res.ayahCount <= 6);
+});
+
+test('buildRecitationPassage never crosses into unmemorized page N+1 and shifts start earlier if needed', () => {
+  const { run } = loadApp();
+  const mkAyah = (surah, ayah, words) => ({
+    key: `${surah}:${ayah}`,
+    surah,
+    surahName: 'النبأ',
+    ayah,
+    text: Array.from({ length: words }, (_, i) => `كلمة${ayah}_${i}`).join(' ')
+  });
+  const map = {
+    582: [
+      mkAyah(78, 1, 5), mkAyah(78, 2, 5), mkAyah(78, 3, 5),
+      mkAyah(78, 4, 5), mkAyah(78, 5, 5), mkAyah(78, 6, 5)
+    ],
+    583: [mkAyah(78, 31, 5), mkAyah(78, 32, 5), mkAyah(78, 33, 5)]
+  };
+  // Page 583 is NOT in memorizedPages -> must stay on 582 and shift earlier than index 5
+  const res = run(`buildRecitationPassage(${JSON.stringify(map)}, 582, [582], { preferredStartIndex: 5 })`);
+  assert.equal(res.crossesPage, false);
+  assert.deepEqual(res.pagesSpanned, [582]);
+  assert.ok(res.passageAyahs.every(a => a.page === 582));
+  assert.ok(res.startIndexInPage <= 3);
+  assert.ok(res.ayahCount >= 3);
+});
+
+test('buildRecitationPassage adapts gracefully for very long ayahs vs short Juz Amma ayahs', () => {
+  const { run } = loadApp();
+  const mkAyah = (surah, name, ayah, words) => ({
+    key: `${surah}:${ayah}`,
+    surah,
+    surahName: name,
+    ayah,
+    text: Array.from({ length: words }, (_, i) => `ك${ayah}_${i}`).join(' ')
+  });
+  // Very long Al-Baqarah ayahs (~50 words each): should stop after 2 ayahs (~100 words), not force 6 ayahs
+  const longMap = {
+    48: [mkAyah(2, 'البقرة', 282, 50), mkAyah(2, 'البقرة', 283, 50), mkAyah(2, 'البقرة', 284, 50), mkAyah(2, 'البقرة', 285, 50)]
+  };
+  const longRes = run(`buildRecitationPassage(${JSON.stringify(longMap)}, 48, [48], { preferredStartIndex: 0 })`);
+  assert.equal(longRes.ayahCount, 2);
+
+  // Very short Juz Amma ayahs (~4 words each): should expand up to maxAyahs (8) cleanly
+  const shortMap = {
+    582: Array.from({ length: 12 }, (_, i) => mkAyah(78, 'النبأ', i + 1, 4))
+  };
+  const shortRes = run(`buildRecitationPassage(${JSON.stringify(shortMap)}, 582, [582], { preferredStartIndex: 0 })`);
+  assert.equal(shortRes.ayahCount, 8);
+});

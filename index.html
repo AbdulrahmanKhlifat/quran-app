@@ -147,7 +147,21 @@
   <!-- Main Content -->
   <main class="container">
     <div id="dashboardHeader">
-      <!-- Hero Welcome / Action Card (Figma Design) -->
+      <!-- Compact Top Progress Snapshot (Hidden for new users) -->
+      <section class="home-compact-bar" id="homeCompactBar" style="display:none;">
+        <div class="home-compact-row">
+          <span class="home-compact-stat" id="compactMemText">المحفوظ 0/604</span>
+          <span class="home-compact-sep" aria-hidden="true">·</span>
+          <span class="home-compact-stat is-accent" id="compactPctText">الإتقان 0%</span>
+          <span class="home-compact-sep" aria-hidden="true">·</span>
+          <span class="home-compact-stat" id="compactStreakText">التزام 0 أيام</span>
+        </div>
+        <div class="home-compact-track" aria-hidden="true">
+          <div class="home-compact-fill" id="compactBarFill" style="width:0%"></div>
+        </div>
+      </section>
+
+      <!-- Hero Welcome / Primary Action Card -->
       <section class="hero-card" id="heroCard">
         <svg class="hero-watermark" viewBox="0 0 160 140" fill="none" stroke="currentColor" stroke-width="1.4"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -168,7 +182,7 @@
             <span class="hero-eyebrow-mark" aria-hidden="true"></span>
             <span>رفيقك في حفظ القرآن</span>
           </div>
-          <h2 class="hero-title">رحلتك مع القرآن</h2>
+          <h2 class="hero-title" id="heroTitle">رحلتك مع القرآن</h2>
           <p class="hero-sub" id="heroSub"></p>
           <div class="hero-actions" id="heroMainActions">
             <button class="btn btn-primary hero-cta" id="heroCta">
@@ -180,6 +194,13 @@
               </svg>
             </button>
             <button class="btn btn-outline hero-cta" id="heroDemoBtn" style="display:none;" onclick="enterDemoMode()">جرّب بمثال</button>
+            <button class="hero-secondary-link" id="continueReadBtn" onclick="continueLastRead()">
+              <span id="continueReadLabel">افتح المصحف</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
           </div>
 
           <!-- First-30-Seconds 2-Step Inline Onboarding -->
@@ -214,71 +235,59 @@
         </div>
       </section>
 
-      <!-- Unified 4-Column Hairline Stats Bar -->
-      <section class="stats-grid" id="statsGrid"></section>
+      <!-- Collapsible Secondary Progress Details (Stats, Mastery Breakdown, Weekly Streak, 604 Map) -->
+      <details class="home-more-fold" id="homeProgressDetails">
+        <summary>
+          <span>تفاصيل التقدّم وخريطة الحفظ</span>
+          <svg class="fold-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </summary>
+        <div class="home-more-body">
+          <!-- Unified 4-Column Hairline Stats Bar -->
+          <section class="stats-grid" id="statsGrid"></section>
 
-      <!-- Mastery Progress & Weekly Streak -->
-      <section class="overall-bar-wrap" id="overallBarWrap">
-        <div class="overall-bar-head">
-          <span class="overall-bar-title">تقدّم إتقان المصحف</span>
-          <span id="overallPctText">0%</span>
+          <!-- Mastery Progress & Weekly Streak -->
+          <section class="overall-bar-wrap" id="overallBarWrap">
+            <div class="overall-bar-head">
+              <span class="overall-bar-title">تقدّم إتقان المصحف</span>
+              <span id="overallPctText">0%</span>
+            </div>
+            <div class="seg-bar">
+              <div class="seg-m" id="segM" style="width:0%"></div>
+              <div class="seg-s" id="segS" style="width:0%"></div>
+              <div class="seg-w" id="segW" style="width:0%"></div>
+            </div>
+            <div class="overall-bar-foot">
+              <span class="overall-count-text" id="overallCountText">0 من 604 صفحة متقنة</span>
+              <button class="map-inline-link" onclick="openFullMapModal()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" />
+                  <rect x="14" y="3" width="7" height="7" />
+                  <rect x="14" y="14" width="7" height="7" />
+                  <rect x="3" y="14" width="7" height="7" />
+                </svg>
+                <span>خريطة الحفظ</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </button>
+            </div>
+            <div class="streak-strip" id="streakStrip"></div>
+          </section>
         </div>
-        <div class="seg-bar">
-          <div class="seg-m" id="segM" style="width:0%"></div>
-          <div class="seg-s" id="segS" style="width:0%"></div>
-          <div class="seg-w" id="segW" style="width:0%"></div>
-        </div>
-          <div class="overall-bar-foot">
-            <span class="overall-count-text" id="overallCountText">0 من 604 صفحة متقنة</span>
-            <button class="map-inline-link" onclick="openFullMapModal()">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="3" y="3" width="7" height="7" />
-                <rect x="14" y="3" width="7" height="7" />
-                <rect x="14" y="14" width="7" height="7" />
-                <rect x="3" y="14" width="7" height="7" />
-              </svg>
-              <span>خريطة الحفظ</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="15 18 9 12 15 6" />
-              </svg>
-            </button>
-          </div>
-          <div class="streak-strip" id="streakStrip"></div>
-      </section>
+      </details>
     </div>
 
     <!-- TAB 1: MUSHAF -->
     <section class="view-section active" id="tab-mushaf">
-      <div class="section-hero">
+      <div class="section-hero section-hero-compact">
         <div>
           <h2>مكتبة المصحف</h2>
-          <p>تصفح السور والأجزاء، أو انتقل مباشرة إلى صفحة.</p>
         </div>
-      </div>
-
-      <div class="mushaf-inline-bar">
-        <button class="map-inline-link" id="continueReadBtn" onclick="continueLastRead()">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-          </svg>
-          <span id="continueReadLabel">افتح المصحف</span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-        </button>
-        <button class="btn btn-outline btn-sm" onclick="openQuickFill()">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
-            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-          <span>حدّد محفوظك</span>
-        </button>
+        <button class="btn btn-outline btn-sm" onclick="openQuickFill()">+ حدّد محفوظك</button>
       </div>
 
       <div class="filter-panel">
@@ -302,23 +311,33 @@
           <button id="modeBookmarks" onclick="setMushafMode('bookmarks')">الآيات المعلّمة</button>
         </div>
 
-        <div class="pills" id="filterPills">
-          <button class="pill active" data-f="all" onclick="setFilter('all')">الكل</button>
-          <button class="pill" data-f="needsWork" onclick="setFilter('needsWork')">تحتاج تثبيت</button>
-          <button class="pill" data-f="bookmarks" onclick="setFilter('bookmarks')">فيها آيات معلّمة</button>
-          <button class="pill" data-f="overdue" onclick="setFilter('overdue')">متأخرة المراجعة</button>
-          <button class="pill" data-f="mastered" onclick="setFilter('mastered')">متقنة 100%</button>
-          <button class="pill" data-f="unmemorized" onclick="setFilter('unmemorized')">غير مكتملة</button>
-        </div>
+        <details class="mushaf-filter-fold" id="mushafFiltersFold">
+          <summary>
+            <span id="mushafFilterSummary">تصفية النتائج</span>
+            <svg class="fold-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </summary>
+          <div class="mushaf-filter-body">
+            <div class="pills" id="filterPills">
+              <button class="pill active" data-f="all" onclick="setFilter('all')">الكل</button>
+              <button class="pill" data-f="needsWork" onclick="setFilter('needsWork')">تحتاج تثبيت</button>
+              <button class="pill" data-f="bookmarks" onclick="setFilter('bookmarks')">فيها آيات معلّمة</button>
+              <button class="pill" data-f="overdue" onclick="setFilter('overdue')">متأخرة المراجعة</button>
+              <button class="pill" data-f="mastered" onclick="setFilter('mastered')">متقنة 100%</button>
+              <button class="pill" data-f="unmemorized" onclick="setFilter('unmemorized')">غير مكتملة</button>
+            </div>
 
-        <div class="pills" id="bmFilterPills" style="display:none;">
-          <button class="pill active" data-bf="all" onclick="setBmFilter('all')">كل العلامات</button>
-          <button class="pill" data-bf="forget" onclick="setBmFilter('forget')">نسيان / تردد</button>
-          <button class="pill" data-bf="mutashabih" onclick="setBmFilter('mutashabih')">متشابه</button>
-          <button class="pill" data-bf="tajweed" onclick="setBmFilter('tajweed')">تشكيل / لحن</button>
-          <button class="pill" data-bf="start" onclick="setBmFilter('start')">بداية آية</button>
-          <button class="pill" data-bf="general" onclick="setBmFilter('general')">عامة</button>
-        </div>
+            <div class="pills" id="bmFilterPills" style="display:none;">
+              <button class="pill active" data-bf="all" onclick="setBmFilter('all')">كل العلامات</button>
+              <button class="pill" data-bf="forget" onclick="setBmFilter('forget')">نسيان / تردد</button>
+              <button class="pill" data-bf="mutashabih" onclick="setBmFilter('mutashabih')">متشابه</button>
+              <button class="pill" data-bf="tajweed" onclick="setBmFilter('tajweed')">تشكيل / لحن</button>
+              <button class="pill" data-bf="start" onclick="setBmFilter('start')">بداية آية</button>
+              <button class="pill" data-bf="general" onclick="setBmFilter('general')">عامة</button>
+            </div>
+          </div>
+        </details>
       </div>
 
       <div class="items-grid" id="mushafGrid"></div>
@@ -383,16 +402,14 @@
 
       <div class="card" id="quizSetupCard">
         <div class="seg-toggle" style="margin-bottom:14px;">
-          <button id="qModePages" class="active" onclick="setQuizMode('pages')">اختبار الصفحات</button>
-          <button id="qModeAyah" onclick="setQuizMode('ayah')">أكمل الآية</button>
+          <button id="qModePassage" class="active" onclick="setQuizMode('passage')">أكمل من بداية الآية</button>
           <button id="qModeTurn" onclick="setQuizMode('pageturn')">قلب الصفحة</button>
+          <button id="qModePages" onclick="setQuizMode('pages')">برقم الصفحة</button>
         </div>
-        <p class="help-text" id="quizModeDesc" style="margin:-6px 0 12px;">يعرض رقم الصفحة واسم السورة لتسمّعها من
-          ذاكرتك ثم تقيّم إتقانك.</p>
-        <div class="grid-2" style="margin-bottom:14px;">
+        <p class="help-text" id="quizModeDesc" style="margin:-6px 0 12px;">يعرض لك بداية آية من محفوظك لتكمل التسميع (~نصف صفحة / 5–6 آيات)، مع دعم الاستمرار للصفحة التالية تلقائياً.</p>
+        <div class="grid-2" style="margin-bottom:12px;">
           <div>
-            <label id="quizCountLabel" style="font-size:0.8rem;font-weight:700;color:var(--muted);">عدد الصفحات في
-              الاختبار</label>
+            <label id="quizCountLabel" style="font-size:0.8rem;font-weight:700;color:var(--muted);">عدد المقاطع في الاختبار</label>
             <select id="quizCount" class="select" style="width:100%;margin-top:5px;">
               <option value="5">5 أسئلة (سريع)</option>
               <option value="10">10 أسئلة (متوسط)</option>
@@ -411,11 +428,15 @@
             </select>
           </div>
         </div>
-        <div id="quizUnitWrap" style="display:none;margin-bottom:14px;">
+        <div id="quizUnitWrap" style="display:none;margin-bottom:12px;">
           <label id="quizUnitLabel" style="font-size:0.8rem;font-weight:700;color:var(--muted);">اختر السورة:</label>
           <select id="quizSurahSelect" class="select" style="width:100%;margin-top:5px;"></select>
           <select id="quizJuzSelect" class="select" style="width:100%;margin-top:5px;display:none;"></select>
         </div>
+        <label class="quiz-opt-row" id="quizSurahToggleRow">
+          <input type="checkbox" id="quizShowSurahToggle" checked onchange="setQuizShowSurah(this.checked)" />
+          <span>إظهار اسم السورة مع بداية الآية</span>
+        </label>
         <button class="btn btn-primary" style="width:100%;" onclick="startQuiz()">ابدأ الاختبار الآن</button>
       </div>
 
@@ -806,6 +827,32 @@
             <button class="btn btn-outline btn-sm" id="readerNextBottom" aria-label="الصفحة التالية" onclick="navigateReaderPage(1)"><span class="nav-word">التالية</span> ←</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tafsir Al-Sa'di Stacked Sheet Modal (Sticky Header + Always-Visible Close) -->
+  <div class="modal-backdrop tafsir-backdrop" role="dialog" aria-modal="true" aria-labelledby="tafsirModalTitle"
+    id="tafsirModal" onclick="if(event.target===this) closeTafsirModal()">
+    <div class="modal tafsir-modal">
+      <div class="modal-head tafsir-modal-head">
+        <div style="min-width:0;">
+          <h2 id="tafsirModalTitle">تفسير السعدي</h2>
+          <div class="tafsir-modal-sub" id="tafsirModalSub"></div>
+        </div>
+        <button class="btn btn-outline btn-sm tafsir-close-btn close-btn" onclick="closeTafsirModal()"
+          aria-label="إغلاق التفسير">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+            stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+          <span>إغلاق</span>
+        </button>
+      </div>
+      <div class="modal-body tafsir-modal-body" id="tafsirModalBody">
+        <div class="ayah-quote" id="tafsirAyahQuote"></div>
+        <div class="tafsir-text" id="tafsirModalContent"></div>
       </div>
     </div>
   </div>

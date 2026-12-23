@@ -389,6 +389,136 @@ svg { display: block; flex-shrink: 0; }
   padding: 18px 16px 28px;
 }
 
+/* Compact Top Progress Snapshot (3-Second Glanceability) */
+.home-compact-bar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 10px 14px 9px;
+  margin-bottom: 12px;
+}
+.home-compact-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.home-compact-stat.is-accent {
+  color: var(--primary);
+  font-weight: 800;
+}
+.home-compact-sep {
+  opacity: 0.45;
+}
+.home-compact-track {
+  margin-top: 7px;
+  height: 3.5px;
+  border-radius: 99px;
+  background: var(--track);
+  overflow: hidden;
+}
+.home-compact-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--primary);
+  transition: width 260ms var(--ease-out);
+}
+
+.hero-secondary-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--primary);
+  transition: background-color 140ms;
+}
+.hero-secondary-link:active {
+  background: var(--primary-soft);
+}
+@media (hover: hover) and (pointer: fine) {
+  .hero-secondary-link:hover {
+    background: var(--primary-soft);
+  }
+}
+
+/* Collapsible Secondary Progress Details */
+.home-more-fold {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  margin-bottom: 18px;
+  overflow: hidden;
+}
+.home-more-fold > summary {
+  list-style: none;
+  cursor: pointer;
+  min-height: 46px;
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.83rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+.home-more-fold > summary::-webkit-details-marker { display: none; }
+.home-more-fold[open] > summary {
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+}
+.home-more-fold[open] > summary .fold-chevron,
+.mushaf-filter-fold[open] > summary .fold-chevron {
+  transform: rotate(180deg);
+}
+.fold-chevron {
+  transition: transform 180ms var(--ease-out);
+  flex-shrink: 0;
+}
+.home-more-body {
+  padding: 14px 12px 10px;
+}
+.home-more-body .stats-grid {
+  margin-bottom: 16px;
+}
+.home-more-body .overall-bar-wrap {
+  margin-bottom: 4px;
+}
+
+.section-hero-compact {
+  margin-bottom: 10px;
+  align-items: center;
+}
+.mushaf-filter-fold {
+  margin-top: 2px;
+}
+.mushaf-filter-fold > summary {
+  list-style: none;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 6px 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.79rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+.mushaf-filter-fold > summary::-webkit-details-marker { display: none; }
+.mushaf-filter-fold[open] > summary { color: var(--primary); }
+.mushaf-filter-body {
+  padding-top: 6px;
+}
+
 /* Hero Welcome / Action Card (Figma Sage Card + Watermark) */
 .hero-card {
   position: relative;
@@ -1406,6 +1536,57 @@ svg { display: block; flex-shrink: 0; }
   padding: 10px 13px;
   margin: 6px 0;
 }
+.tafsir-backdrop {
+  z-index: 140;
+}
+.tafsir-modal {
+  max-width: 660px;
+  max-height: 88vh;
+  max-height: 88dvh;
+}
+.tafsir-modal-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-strong);
+}
+.tafsir-modal-sub {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.tafsir-close-btn {
+  width: auto !important;
+  min-width: 84px;
+  min-height: 44px;
+  padding: 8px 13px !important;
+  border-radius: 10px;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--border-strong) !important;
+  color: var(--text) !important;
+  font-size: 0.82rem;
+  font-weight: 800;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.tafsir-modal-body {
+  padding: 14px 16px calc(28px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.tafsir-text {
+  margin-top: 12px;
+  white-space: pre-line;
+  line-height: 2.05;
+  font-family: 'Amiri', serif;
+  font-size: 1.18rem;
+  color: var(--text);
+}
 .tafsir-box {
   margin-top: 10px;
   padding: 12px 14px;
@@ -1519,18 +1700,150 @@ svg { display: block; flex-shrink: 0; }
 .actions-row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
 
 /* Quiz Card */
+.quiz-opt-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 4px 2px;
+  margin-bottom: 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+}
+.quiz-opt-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+}
 .quiz-card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 24px 16px;
+  padding: 20px 15px;
   text-align: center;
   margin: 12px 0;
 }
 .quiz-page-big { font-size: 3rem; font-weight: 900; color: var(--primary); line-height: 1.05; font-variant-numeric: tabular-nums; }
 .quiz-surah { font-size: 1.12rem; font-weight: 800; margin: 8px 0 4px; }
-.quiz-grade-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
-.quiz-grade-row > button { min-height: 44px; border-radius: 10px; }
+.quiz-grade-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.quiz-grade-row > button { min-height: 48px; border-radius: 10px; }
+
+.passage-surah-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.passage-surah-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.passage-prompt-box {
+  background: #faf6ec;
+  color: #1c1b18;
+  border: 1.5px solid #d5c69f;
+  border-radius: 14px;
+  padding: 18px 15px;
+  margin: 6px 0 10px;
+  text-align: center;
+}
+.passage-opening {
+  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-size: 1.58rem;
+  line-height: 2.1;
+  font-weight: 700;
+  color: #1c1b18;
+}
+.passage-dots {
+  color: var(--primary);
+  font-family: 'Cairo', sans-serif;
+  margin-inline-start: 4px;
+}
+.passage-cue {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 6px 0 12px;
+}
+.passage-reveal-box {
+  background: #faf6ec;
+  color: #1c1b18;
+  border: 1px solid #d5c69f;
+  border-radius: 12px;
+  padding: 14px 15px;
+  margin: 12px 0;
+  text-align: justify;
+  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-size: 1.38rem;
+  line-height: 2.25;
+}
+.passage-page-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0 8px;
+  font-family: 'Cairo', sans-serif;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+.passage-page-divider::before,
+.passage-page-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(21, 84, 61, 0.25);
+}
+.passage-page-badge {
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  border-radius: 999px;
+  padding: 2px 10px;
+  white-space: nowrap;
+}
+.passage-surah-chip {
+  display: block;
+  text-align: center;
+  font-family: 'Amiri', serif;
+  font-size: 1.06rem;
+  font-weight: 700;
+  color: #4a3a14;
+  background: #f0e6cc;
+  border: 1px solid #d5c69f;
+  border-radius: 8px;
+  padding: 3px 10px;
+  margin: 10px 0 6px;
+}
+.passage-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 10px;
+}
+.passage-controls > button {
+  flex: 1 1 140px;
+  min-height: 44px;
+}
+.quiz-next-btn {
+  width: 100%;
+  margin-top: 10px;
+  min-height: 44px;
+}
 
 /* Preset Grid */
 .preset-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 14px; }
