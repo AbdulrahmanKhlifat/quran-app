@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atqin-cache-v14';
+const CACHE_NAME = 'atqin-cache-v15';
 const ASSETS = [
   './',
   './index.html',
@@ -7,13 +7,19 @@ const ASSETS = [
   './app.js',
   './manifest.json',
   './icon.png',
-  './icon-192.png'
+  './icon-192.png',
+  './fonts/amiri-400-arabic.woff2',
+  './fonts/amiri-400-latin.woff2',
+  './fonts/amiri-700-arabic.woff2',
+  './fonts/amiri-700-latin.woff2',
+  './fonts/cairo-arabic.woff2',
+  './fonts/cairo-latin.woff2'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(ASSETS))
+      .then((cache) => cache.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -21,7 +27,8 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      // github.io is shared by all of the owner's sites: only touch this app's caches
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('atqin-') && k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -43,7 +50,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
         }
         return res;
-      }).catch(() => caches.match('./index.html'));
+      }).catch(() => req.mode === 'navigate' ? caches.match('./index.html') : Response.error());
     })
   );
 });
