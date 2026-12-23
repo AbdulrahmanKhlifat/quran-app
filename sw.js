@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atqin-cache-v15';
+const CACHE_NAME = 'atqin-cache-v16';
 const ASSETS = [
   './',
   './index.html',

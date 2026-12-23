@@ -3441,30 +3441,79 @@ function renderAll() {
 // ========================
 let deferredInstallPrompt = null;
 
+const UA = navigator.userAgent;
+const isIOS = /iPad|iPhone|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/.test(UA);
+// UA detection is best-effort: some in-app browsers look exactly like Chrome/Safari
+const isInApp = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|; wv\)/.test(UA);
+const isBrave = !!navigator.brave;
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+function installHelpText() {
+  if (isInApp) return 'أنت داخل متصفح تطبيق آخر، ولا يمكن التثبيت منه. انسخ الرابط وافتحه في ' + (isIOS ? 'Safari.' : 'Chrome.');
+  if (isIOS) return 'في Safari: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».';
+  if (isAndroid && isBrave) return 'تثبيت Brave قد لا يكتمل على بعض الأجهزة أو يفتح بشريط العنوان. ننصح بفتح الرابط في Chrome.';
+  if (isAndroid) return 'من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».';
+  return 'ابحث في قائمة المتصفح أو شريط العنوان عن خيار تثبيت التطبيق.';
+}
+
+function setInstallButton(visible) {
+  const btn = document.getElementById('pwaInstallBtn');
+  if (btn) btn.style.display = visible ? 'inline-flex' : 'none';
+}
+
+function showInstallHelp(text) {
+  document.getElementById('installHelpText').textContent = text || installHelpText();
+  document.getElementById('installNativeBtn').hidden = !deferredInstallPrompt;
+  document.getElementById('installHelp').hidden = false;
+}
+
+function closeInstallHelp() {
+  document.getElementById('installHelp').hidden = true;
+}
+
+async function copyAppLink() {
+  const link = location.origin + location.pathname;
+  try {
+    await navigator.clipboard.writeText(link);
+    showToast('نُسخ الرابط');
+  } catch (e) {
+    window.prompt('انسخ الرابط:', link);
+  }
+}
+
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
-  const btn = document.getElementById('pwaInstallBtn');
-  if (btn) btn.style.display = 'inline-flex';
+  setInstallButton(!isStandalone());
 });
 
+// Not proof that an icon was created (a browser can fire this for a shortcut the launcher drops)
 window.addEventListener('appinstalled', () => {
   deferredInstallPrompt = null;
-  const btn = document.getElementById('pwaInstallBtn');
-  if (btn) btn.style.display = 'none';
-  showToast('تم تثبيت تطبيق أتقن على جهازك بنجاح');
+  showInstallHelp('ابحث عن أيقونة «أتقن» في جهازك. إن لم تظهر خلال دقيقة فافتح الرابط في Chrome وثبّته منه.');
 });
 
-async function triggerPwaInstall() {
-  if (!deferredInstallPrompt) return;
-  deferredInstallPrompt.prompt();
-  const choice = await deferredInstallPrompt.userChoice;
-  if (choice && choice.outcome === 'accepted') {
-    deferredInstallPrompt = null;
-    const btn = document.getElementById('pwaInstallBtn');
-    if (btn) btn.style.display = 'none';
+async function runNativeInstall() {
+  const event = deferredInstallPrompt;
+  if (!event) return showInstallHelp();
+  deferredInstallPrompt = null; // prompt() can only be used once per event
+  closeInstallHelp();
+  try {
+    await event.prompt();
+    await event.userChoice;
+  } catch (e) {
+    showInstallHelp();
   }
 }
+
+function triggerPwaInstall() {
+  // Warn first where installation is known to be unreliable
+  if (deferredInstallPrompt && !isInApp && !(isAndroid && isBrave)) return runNativeInstall();
+  showInstallHelp();
+}
+
+window.addEventListener('load', () => setInstallButton(!isStandalone()));
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

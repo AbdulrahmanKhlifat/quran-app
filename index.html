@@ -988,6 +988,14 @@
 
   <div class="toast" id="toast" role="status"></div>
 
+  <div id="installHelp" class="install-help" role="dialog" aria-label="تثبيت التطبيق" hidden>
+    <p id="installHelpText"></p>
+    <p class="help-text">تقدمك محفوظ في هذا المتصفح فقط. صدّر نسخة احتياطية قبل الانتقال إلى متصفح آخر أو تطبيق مثبّت.</p>
+    <button class="btn btn-primary btn-sm" id="installNativeBtn" onclick="runNativeInstall()">تثبيت من هذا المتصفح</button>
+    <button class="btn btn-sm" onclick="copyAppLink()">نسخ الرابط</button>
+    <button class="btn btn-sm" onclick="closeInstallHelp()">إغلاق</button>
+  </div>
+
   <script src="data.js"></script>
   <script src="app.js"></script>
 </body>
