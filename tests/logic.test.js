@@ -160,3 +160,26 @@ test('buildRecitationPassage adapts gracefully for very long ayahs vs short Juz 
   const shortRes = run(`buildRecitationPassage(${JSON.stringify(shortMap)}, 582, [582], { preferredStartIndex: 0 })`);
   assert.equal(shortRes.ayahCount, 8);
 });
+
+test('Tajweed multi-select filter toggles multiple rules simultaneously and resets cleanly', () => {
+  const { run } = loadApp();
+  // Starting from 'all', picking qalqalah focuses on qalqalah
+  let f = run(`toggleTajweedFilterValue('all', 'qalqalah')`);
+  assert.equal(f, 'qalqalah');
+  // Adding ghunnah activates BOTH ghunnah and qalqalah together
+  f = run(`toggleTajweedFilterValue('${f}', 'ghunnah')`);
+  assert.equal(f, 'ghunnah qalqalah');
+  assert.equal(run(`doesRuleMatchFilter('qalqalah', '${f}')`), true);
+  assert.equal(run(`doesRuleMatchFilter('ghunnah', '${f}')`), true);
+  assert.equal(run(`doesRuleMatchFilter('madda_obligatory', '${f}')`), false);
+  // Toggling qalqalah off leaves ghunnah active
+  f = run(`toggleTajweedFilterValue('${f}', 'qalqalah')`);
+  assert.equal(f, 'ghunnah');
+  // Toggling last active rule off yields 'none' cleanly
+  f = run(`toggleTajweedFilterValue('${f}', 'ghunnah')`);
+  assert.equal(f, 'none');
+  // Tapping 'all' restores all rules
+  f = run(`toggleTajweedFilterValue('${f}', 'all')`);
+  assert.equal(f, 'all');
+  assert.equal(run(`doesRuleMatchFilter('madda_obligatory', '${f}')`), true);
+});

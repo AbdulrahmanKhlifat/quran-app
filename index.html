@@ -365,7 +365,7 @@
           <div class="seg-m" id="dailyProgressBar" style="width:0%"></div>
         </div>
         <details class="fold">
-        <summary>إعدادات ورد اليوم</summary>
+        <summary>إعدادات وردي اليومي</summary>
         <div class="grid-2" style="margin-top:10px;">
           <div>
             <label for="dailyTargetInput" style="font-size:0.8rem;font-weight:700;color:var(--muted);">هدف المراجعة اليومي (صفحات)</label>
@@ -624,7 +624,7 @@
 
         <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
           <span class="help-text" style="margin:0;">عندك اقتراح أو واجهت مشكلة؟</span>
-          <button class="btn btn-outline btn-sm" onclick="openFeedbackLink()">أرسل ملاحظة ↗</button>
+          <button class="btn btn-outline btn-sm" onclick="openFeedbackLink()">أرسل ملاحظة أو اقتراح ↗</button>
         </div>
       </div>
 
@@ -724,7 +724,7 @@
           </div>
           <div class="actions-row" style="margin-top:10px;">
             <button class="btn btn-soft btn-sm" onclick="markUnitAllMastered()">تحديد الكل كمتقن</button>
-            <button class="btn btn-outline btn-sm" onclick="markUnitReviewedToday()">سجّل مراجعتها اليوم</button>
+            <button class="btn btn-outline btn-sm" onclick="markUnitReviewedToday()">راجعتها اليوم؟</button>
           </div>
         </div>
 
@@ -767,18 +767,18 @@
 
         <div class="tajweed-bar" id="tajweedBar" style="display:none;">
           <div class="tajweed-bar-head">
-            <span>اضغط على حرف ملوّن لشرح حكمه</span>
+            <span>اختر حكماً أو أكثر لإبرازه، واضغط على أي حرف ملوّن لشرحه</span>
             <span id="tajweedStatusNote" style="color:var(--primary);"></span>
           </div>
-          <div class="pills" id="tajweedFilterPills">
-            <button class="tajweed-pill active" data-tjf="all" onclick="setTajweedFilter('all')">الكل</button>
-            <button class="tajweed-pill" data-tjf="ghunnah" onclick="setTajweedFilter('ghunnah')"><i
+          <div class="tajweed-pills" id="tajweedFilterPills">
+            <button class="tajweed-pill active" data-tjf="all" aria-pressed="true" onclick="setTajweedFilter('all')">الكل</button>
+            <button class="tajweed-pill" data-tjf="ghunnah" aria-pressed="false" onclick="setTajweedFilter('ghunnah')"><i
                 class="tj-dot tj-dot-ghunnah"></i>الغنة والإدغام</button>
-            <button class="tajweed-pill" data-tjf="ikhafa" onclick="setTajweedFilter('ikhafa')"><i
+            <button class="tajweed-pill" data-tjf="ikhafa" aria-pressed="false" onclick="setTajweedFilter('ikhafa')"><i
                 class="tj-dot tj-dot-ikhafa"></i>الإخفاء والإقلاب</button>
-            <button class="tajweed-pill" data-tjf="qalqalah" onclick="setTajweedFilter('qalqalah')"><i
+            <button class="tajweed-pill" data-tjf="qalqalah" aria-pressed="false" onclick="setTajweedFilter('qalqalah')"><i
                 class="tj-dot tj-dot-qalqalah"></i>القلقلة</button>
-            <button class="tajweed-pill" data-tjf="madd" onclick="setTajweedFilter('madd')"><i
+            <button class="tajweed-pill" data-tjf="madd" aria-pressed="false" onclick="setTajweedFilter('madd')"><i
                 class="tj-dot tj-dot-madd"></i>المدود</button>
           </div>
         </div>
@@ -822,7 +822,6 @@
             <button class="btn btn-outline btn-sm" id="readerPrevBottom" aria-label="الصفحة السابقة" onclick="navigateReaderPage(-1)">→ <span class="nav-word">السابقة</span></button>
             <div class="reader-mask-group">
               <button class="btn btn-soft btn-sm" id="btnMaskToggle" onclick="toggleReaderMask()">إخفاء الآيات</button>
-              <button class="btn btn-outline btn-sm" id="btnRevealAll" style="display:none;" onclick="revealAllMasked()">كشف الكل</button>
             </div>
             <button class="btn btn-outline btn-sm" id="readerNextBottom" aria-label="الصفحة التالية" onclick="navigateReaderPage(1)"><span class="nav-word">التالية</span> ←</button>
           </div>
@@ -1069,7 +1068,7 @@
         <div class="actions-row" style="justify-content:center;margin-top:14px;">
           <button class="btn btn-primary btn-sm" onclick="closeGuideModal()">فهمت، لنبدأ</button>
           <button class="btn btn-outline btn-sm" onclick="closeGuideModal(); openQuickFill();">حدّد محفوظك</button>
-          <button class="btn btn-soft btn-sm" onclick="openFeedbackLink()">أرسل ملاحظة ↗</button>
+          <button class="btn btn-soft btn-sm" onclick="openFeedbackLink()">أرسل ملاحظة أو اقتراح ↗</button>
         </div>
       </div>
     </div>

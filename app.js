@@ -7,7 +7,8 @@ const QURAN_CACHE_KEY = 'miqyas_quran_page_cache_v2';
 const TAJWEED_CACHE_KEY = 'miqyas_tajweed_cache_v2';
 const LAST_PAGE_KEY = 'miqyas_last_page_v1';
 const HINTS_STORAGE_KEY = 'atqin_hints_v1';
-const FEEDBACK_URL = 'https://github.com/abdulrahmankhlifat/quran-app/issues/new'; // استبدله برابط Google Form أو واتساب إذا رغبت
+// ضع رابط نموذج الملاحظات هنا (Google Form أو Tally) — سطر واحد يحدّث جميع أزرار الملاحظات في التطبيق
+const FEEDBACK_URL = 'https://forms.gle/REPLACE_WITH_YOUR_FORM_ID';
 const QURAN_CACHE_MAX = 65;
 const TAJWEED_CACHE_MAX = 40;
 const TAJWEED_CACHE_MS = 7 * 86400000; // Quran Foundation terms: keep their content one week at most
@@ -1687,10 +1688,15 @@ function getAyahAudioUrl(surah, ayah, reciterId = null) {
   return `https://everyayah.com/data/${rec}/${pad3(surah)}${pad3(ayah)}.mp3`;
 }
 
+function buildReciterOptionsHtml() {
+  const active = getActiveReciter();
+  return RECITERS.map(r => `<option value="${r.id}" ${r.id === active ? 'selected' : ''}>${escapeHtml(r.name)}</option>`).join('');
+}
+
 function initReciterSelect() {
   const sel = document.getElementById('reciterSelect');
   if (!sel) return;
-  sel.innerHTML = RECITERS.map(r => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join('');
+  sel.innerHTML = buildReciterOptionsHtml();
   sel.value = getActiveReciter();
   syncAudioBarUI();
 }
@@ -1702,7 +1708,7 @@ function syncAudioBarUI() {
   const statusEl = document.getElementById('audioStatusText');
   const repBtn = document.getElementById('audioRepeatBtn');
   const spdBtn = document.getElementById('audioSpeedBtn');
-  const recSel = document.getElementById('reciterSelect');
+  const activeRec = getActiveReciter();
 
   if (bar) bar.style.display = audioState.barOpen ? 'flex' : 'none';
   if (toggleBtn) {
@@ -1710,7 +1716,9 @@ function syncAudioBarUI() {
     toggleBtn.textContent = audioState.playing ? '⏸ استماع' : 'استماع';
   }
   if (playBtn) playBtn.textContent = audioState.loading ? '…' : (audioState.playing ? '⏸' : '▶');
-  if (recSel) recSel.value = getActiveReciter();
+  document.querySelectorAll('#reciterSelect, .ayah-reciter-select').forEach(el => {
+    if (el.value !== activeRec) el.value = activeRec;
+  });
 
   const rep = state.settings.audioRepeat !== undefined ? Number(state.settings.audioRepeat) : 1;
   if (repBtn) {
@@ -1872,6 +1880,7 @@ function changeReciter(reciterId) {
   if (!RECITERS.some(r => r.id === reciterId)) return;
   state.settings.reciter = reciterId;
   saveState();
+  syncAudioBarUI();
   if (audioState.ayahKey && (audioState.playing || audioState.loading)) {
     const parts = audioState.ayahKey.split(':');
     _playAyahInternal(Number(parts[0]), Number(parts[1]), audioState.ayahKey, audioState.mode, audioState.page, true);
@@ -2157,7 +2166,6 @@ function syncReaderHeader() {
     maskBtn.classList.toggle('btn-primary', readerMaskMode);
     maskBtn.classList.toggle('btn-soft', !readerMaskMode);
   }
-  document.getElementById('btnRevealAll').style.display = readerMaskMode ? 'inline-flex' : 'none';
 
   const hintBox = document.getElementById('hint-reader');
   const hintTxt = document.getElementById('readerHintText');
@@ -2189,12 +2197,40 @@ function setReaderPageStatus(st) {
   }
 }
 
+const TAJWEED_FILTER_GROUPS = ['ghunnah', 'ikhafa', 'qalqalah', 'madd'];
+
+function parseTajweedFilters(filterVal) {
+  const raw = String(filterVal ?? 'all').trim();
+  if (!raw || raw === 'none') return new Set();
+  const tokens = raw.split(/[\s,]+/).filter(Boolean);
+  if (tokens.includes('all')) return new Set(['all']);
+  const valid = tokens.filter(t => TAJWEED_FILTER_GROUPS.includes(t));
+  return new Set(valid);
+}
+
+function toggleTajweedFilterValue(currentVal, clickedGroup) {
+  if (clickedGroup === 'all') return 'all';
+  if (!TAJWEED_FILTER_GROUPS.includes(clickedGroup)) return currentVal || 'all';
+  const active = parseTajweedFilters(currentVal);
+  if (active.has('all')) {
+    return clickedGroup;
+  }
+  if (active.has(clickedGroup)) {
+    active.delete(clickedGroup);
+  } else {
+    active.add(clickedGroup);
+  }
+  if (active.size === 0) return 'none';
+  return TAJWEED_FILTER_GROUPS.filter(g => active.has(g)).join(' ');
+}
+
 function syncTajweedUI() {
   const btn = document.getElementById('btnTajweedToggle');
   const bar = document.getElementById('tajweedBar');
   const note = document.getElementById('tajweedStatusNote');
   const sheet = document.getElementById('mushafSheet');
-  const filter = state.settings.tajweedFilter || 'all';
+  const filterStr = state.settings.tajweedFilter || 'all';
+  const activeSet = parseTajweedFilters(filterStr);
 
   if (btn) {
     btn.classList.toggle('btn-tajweed-on', readerTajweedMode);
@@ -2202,13 +2238,24 @@ function syncTajweedUI() {
   }
   if (bar) bar.style.display = (readerTajweedMode && !readerMaskMode) ? 'block' : 'none';
   if (note) {
-    note.textContent = readerTajweedLoading ? 'جاري التحميل...' : (readerTajweedMap ? 'جاهز ✓' : '');
+    if (readerTajweedLoading) {
+      note.textContent = 'جاري التحميل...';
+    } else if (activeSet.size === 0) {
+      note.textContent = 'اختر حكماً أو «الكل»';
+    } else if (readerTajweedMap) {
+      note.textContent = activeSet.has('all') ? 'الكل ✓' : `${activeSet.size} محدد ✓`;
+    } else {
+      note.textContent = '';
+    }
   }
   document.querySelectorAll('#tajweedFilterPills .tajweed-pill').forEach(p => {
-    p.classList.toggle('active', p.dataset.tjf === filter);
+    const key = p.dataset.tjf;
+    const isOn = key === 'all' ? activeSet.has('all') : (!activeSet.has('all') && activeSet.has(key));
+    p.classList.toggle('active', isOn);
+    p.setAttribute('aria-pressed', isOn ? 'true' : 'false');
   });
   if (sheet) {
-    sheet.dataset.tajweedFilter = filter;
+    sheet.dataset.tajweedFilter = activeSet.size ? [...activeSet].join(' ') : 'none';
     sheet.classList.toggle('tajweed-on', readerTajweedMode && Boolean(readerTajweedMap));
     sheet.classList.toggle('mask-active', readerMaskMode);
   }
@@ -2259,8 +2306,8 @@ function toggleTajweedMode() {
   }
 }
 
-function setTajweedFilter(filter) {
-  state.settings.tajweedFilter = filter;
+function setTajweedFilter(group) {
+  state.settings.tajweedFilter = toggleTajweedFilterValue(state.settings.tajweedFilter, group);
   saveState();
   haptic(8);
   // Pure CSS switch — zero DOM rebuild!
@@ -2271,8 +2318,9 @@ function setTajweedFilter(filter) {
 function doesRuleMatchFilter(ruleKey, filter) {
   const info = TAJWEED_RULES[ruleKey];
   if (!info) return false;
-  if (filter === 'all') return true;
-  return info.group === filter;
+  const active = parseTajweedFilters(filter);
+  if (active.has('all')) return true;
+  return active.has(info.group);
 }
 
 function closeTajweedExplain() {
@@ -2302,8 +2350,11 @@ function renderTajweedExplain(ayahObj, ruleKey, sampleText) {
       </div>
       <div style="font-size:0.84rem;color:var(--text);margin-bottom:10px;line-height:1.6;">${escapeHtml(info.desc)}</div>
       <div style="font-size:0.74rem;color:var(--muted);margin-bottom:8px;">سورة ${escapeHtml(ayahObj.surahName)} — آية ${ayahObj.ayah}</div>
-      <div class="actions-row">
+      <div class="ayah-audio-row">
         <button class="btn btn-primary btn-sm" onclick="playSingleAyah(${ayahObj.surah}, ${ayahObj.ayah}, '${escapeAttr(ayahObj.key)}', true)">▶ سماع الآية</button>
+        <select class="audio-select ayah-reciter-select" aria-label="اختيار القارئ" onchange="changeReciter(this.value)">${buildReciterOptionsHtml()}</select>
+      </div>
+      <div class="actions-row" style="margin-top:6px;">
         <button class="btn btn-soft btn-sm" onclick="closeTajweedExplain(); selectReaderAyah('${escapeAttr(ayahObj.key)}', 'tajweed', '${escapeAttr(TAJWEED_SUBTYPES[info.group] ? info.group : '')}');">تعليم الآية (ملاحظة تجويد)</button>
       </div>
     </div>
@@ -2317,11 +2368,6 @@ function toggleReaderMask() {
   haptic(8);
   syncReaderHeader();
   syncTajweedUI();
-  renderReaderSheet();
-}
-
-function revealAllMasked() {
-  readerAyahs.forEach(a => { readerRevealStage[a.key] = 2; });
   renderReaderSheet();
 }
 
@@ -2436,10 +2482,11 @@ function renderAyahEditor(ayahObj, existing) {
     <div class="ayah-editor-card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
         <div style="font-weight:800;font-size:0.92rem;">سورة ${escapeHtml(ayahObj.surahName)} — آية ${ayahObj.ayah}</div>
-        <div class="actions-row">
-          <button class="btn btn-soft btn-sm" onclick="playSingleAyah(${ayahObj.surah}, ${ayahObj.ayah}, '${escapeAttr(ayahObj.key)}', true)">▶ سماع</button>
-          <button class="btn btn-outline btn-sm" onclick="closeAyahEditor()">إغلاق</button>
-        </div>
+        <button class="btn btn-outline btn-sm" onclick="closeAyahEditor()">إغلاق</button>
+      </div>
+      <div class="ayah-audio-row">
+        <button class="btn btn-soft btn-sm" onclick="playSingleAyah(${ayahObj.surah}, ${ayahObj.ayah}, '${escapeAttr(ayahObj.key)}', true)">▶ سماع</button>
+        <select id="ayahReciterSelect" class="audio-select ayah-reciter-select" aria-label="اختيار القارئ" onchange="changeReciter(this.value)">${buildReciterOptionsHtml()}</select>
       </div>
       <div class="ayah-quote">${escapeHtml(ayahObj.text)} <span class="ayah-end">﴿${ayahObj.ayah}﴾</span></div>
       <button class="btn btn-gold btn-sm" style="margin-top:8px;" onclick="showTafsir('${escapeAttr(ayahObj.key)}', ${Number(ayahObj.surah)}, ${Number(ayahObj.ayah)})">تفسير السعدي</button>
