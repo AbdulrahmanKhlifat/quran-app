@@ -3,12 +3,13 @@
 // ========================
 const STORAGE_KEY = 'miqyas_hifz_v3';
 const API_KEY_STORAGE = 'miqyas_gemini_key';
-const QURAN_CACHE_KEY = 'miqyas_quran_page_cache_v1';
-const TAJWEED_CACHE_KEY = 'miqyas_tajweed_cache_v1';
+const QURAN_CACHE_KEY = 'miqyas_quran_page_cache_v2';
+const TAJWEED_CACHE_KEY = 'miqyas_tajweed_cache_v2';
 const LAST_PAGE_KEY = 'miqyas_last_page_v1';
 const FEEDBACK_URL = 'https://github.com/abdulrahmankhlifat/quran-app/issues/new'; // استبدله برابط Google Form أو واتساب إذا رغبت
 const QURAN_CACHE_MAX = 65;
 const TAJWEED_CACHE_MAX = 40;
+const TAJWEED_CACHE_MS = 7 * 86400000; // Quran Foundation terms: keep their content one week at most
 
 function defaultState() {
   return {
@@ -213,11 +214,12 @@ function daysSince(dateStr) {
 }
 
 function loadState() {
+  let raw = null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultState();
     const parsed = JSON.parse(raw);
-    return {
+    const loaded = {
       ...defaultState(),
       ...parsed,
       settings: { ...defaultState().settings, ...(parsed.settings || {}) },
@@ -226,9 +228,87 @@ function loadState() {
       ayahBookmarks: parsed.ayahBookmarks && typeof parsed.ayahBookmarks === 'object' ? parsed.ayahBookmarks : {},
       dailyLog: parsed.dailyLog || {}
     };
+    repairOldContent(loaded);
+    return loaded;
   } catch {
+    // Keep the unreadable data: the next save would overwrite the only copy
+    try { if (raw) localStorage.setItem(STORAGE_KEY + '_corrupt', raw); } catch {}
     return defaultState();
   }
+}
+
+// Copies of our own content saved before v15: wrong library pages, and the basmala glued to ayah 1
+function repairOldContent(st) {
+  st.mutashabihat.filter(Boolean).forEach(m => {
+    const fixed = MUTASHABIHAT_LIBRARY.find(x => x.was && x.was[0] === m.p1 && x.was[1] === m.p2 &&
+      x.note.split(' (')[0] === String(m.note).split(' (')[0]);
+    if (fixed) Object.assign(m, { p1: Math.min(fixed.p1, fixed.p2), p2: Math.max(fixed.p1, fixed.p2), note: fixed.note });
+  });
+  Object.values(st.ayahBookmarks).forEach(b => {
+    if (typeof b?.text === 'string') b.text = stripLeadingBasmala(b.text, b.surah, b.ayah);
+  });
+}
+
+const isPageNumber = p => Number.isInteger(p) && p >= 1 && p <= 604;
+
+// A backup file is outside input: keep only known fields with valid values (they are printed into HTML)
+function sanitizeBackup(data) {
+  const isObj = x => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
+  if (!isObj(data) || !isObj(data.pages)) throw new Error('not a backup');
+  const isDay = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+  const day = x => isDay(x) ? x : '';
+  const text = x => typeof x === 'string' ? x : '';
+  const status = x => ['mastered', 'shaky', 'weak'].includes(x) ? x : 'none';
+  const out = { pages: {}, ayahBookmarks: {}, mutashabihat: [], dailyLog: {}, settings: {} };
+
+  Object.entries(data.pages).forEach(([k, d]) => {
+    if (!isPageNumber(Number(k)) || !isObj(d)) return;
+    const page = { status: status(d.status), note: text(d.note), lastReviewed: day(d.lastReviewed) };
+    if (d.prevStatus !== undefined) Object.assign(page, { prevStatus: status(d.prevStatus), prevLastReviewed: day(d.prevLastReviewed) });
+    out.pages[Number(k)] = page;
+  });
+  Object.values(isObj(data.ayahBookmarks) ? data.ayahBookmarks : {}).forEach(b => {
+    if (!isObj(b)) return;
+    const surah = Number(b.surah), ayah = Number(b.ayah), page = Number(b.page);
+    if (!SURAHS.some(x => x.id === surah) || !Number.isInteger(ayah) || ayah < 1 || ayah > 286 || !isPageNumber(page)) return;
+    const key = `${surah}:${ayah}`;
+    out.ayahBookmarks[key] = {
+      key, surah, surahName: getSurahName(surah), ayah, page, text: text(b.text),
+      reason: Object.hasOwn(BOOKMARK_REASONS, b.reason) ? b.reason : 'general',
+      note: text(b.note), updatedAt: day(b.updatedAt),
+      ...(Object.hasOwn(TAJWEED_SUBTYPES, b.tajweedType) ? { tajweedType: b.tajweedType } : {})
+    };
+  });
+  (Array.isArray(data.mutashabihat) ? data.mutashabihat : []).forEach((m, i) => {
+    const p1 = Number(m?.p1), p2 = Number(m?.p2);
+    if (!isPageNumber(p1) || !isPageNumber(p2) || p1 === p2) return;
+    out.mutashabihat.push({ id: `m_${Date.now()}_i${i}`, p1: Math.min(p1, p2), p2: Math.max(p1, p2), note: text(m.note), createdAt: day(m.createdAt) });
+  });
+  Object.entries(isObj(data.dailyLog) ? data.dailyLog : {}).forEach(([k, list]) => {
+    if (isDay(k) && Array.isArray(list)) out.dailyLog[k] = [...new Set(list.map(Number).filter(isPageNumber))];
+  });
+  const defaults = defaultState().settings;
+  Object.keys(defaults).forEach(k => {
+    if (isObj(data.settings) && typeof data.settings[k] === typeof defaults[k]) out.settings[k] = data.settings[k];
+  });
+  repairOldContent(out);
+  return out;
+}
+
+// Phone + computer: for each page and bookmark the most recently touched copy wins
+function mergeBackup(cur, inc) {
+  Object.entries(inc.pages).forEach(([p, d]) => {
+    if (!cur.pages[p] || d.lastReviewed > (cur.pages[p].lastReviewed || '')) cur.pages[p] = d;
+  });
+  Object.entries(inc.ayahBookmarks).forEach(([k, b]) => {
+    if (!cur.ayahBookmarks[k] || b.updatedAt > (cur.ayahBookmarks[k].updatedAt || '')) cur.ayahBookmarks[k] = b;
+  });
+  Object.entries(inc.dailyLog).forEach(([k, list]) => {
+    cur.dailyLog[k] = [...new Set([...(cur.dailyLog[k] || []), ...list])];
+  });
+  inc.mutashabihat.forEach(m => {
+    if (!cur.mutashabihat.some(x => x.p1 === m.p1 && x.p2 === m.p2 && normalizeAr(x.note) === normalizeAr(m.note))) cur.mutashabihat.push(m);
+  });
 }
 
 function saveState() {
@@ -271,17 +351,17 @@ function buildDemoState() {
   ds.ayahBookmarks = {
     '2:80': {
       key: '2:80', surah: 2, surahName: 'البقرة', ayah: 80, page: 12,
-      text: 'وَقَالُوا لَن تَمَسَّنَا النَّارُ إِلَّا أَيَّامًا مَّعْدُودَةً قُلْ أَتَّخَذْتُمْ عِندَ اللَّهِ عَهْدًا فَلَن يُخْلِفَ اللَّهُ عَهْدَهُ أَمْ تَقُولُونَ عَلَى اللَّهِ مَا لَا تَعْلَمُونَ',
+      text: 'وَقَالُوا۟ لَن تَمَسَّنَا ٱلنَّارُ إِلَّآ أَيَّامًۭا مَّعْدُودَةًۭ ۚ قُلْ أَتَّخَذْتُمْ عِندَ ٱللَّهِ عَهْدًۭا فَلَن يُخْلِفَ ٱللَّهُ عَهْدَهُۥٓ ۖ أَمْ تَقُولُونَ عَلَى ٱللَّهِ مَا لَا تَعْلَمُونَ',
       reason: 'mutashabih', note: 'في البقرة «أياماً معدودة» وفي آل عمران «أياماً معدودات»', updatedAt: recent
     },
     '7:107': {
       key: '7:107', surah: 7, surahName: 'الأعراف', ayah: 107, page: 164,
-      text: 'فَأَلْقَىٰ عَصَاهُ فَإِذَا هِيَ ثُعْبَانٌ مُّبِينٌ',
+      text: 'فَأَلْقَىٰ عَصَاهُ فَإِذَا هِىَ ثُعْبَانٌۭ مُّبِينٌۭ',
       reason: 'forget', note: 'الربط مع الآية التي تليها (ونزع يده)', updatedAt: recent
     },
     '11:84': {
       key: '11:84', surah: 11, surahName: 'هود', ayah: 84, page: 231,
-      text: 'وَإِلَىٰ مَدْيَنَ أَخَاهُمْ شُعَيْبًا قَالَ يَا قَوْمِ اعْبُدُوا اللَّهَ مَا لَكُم مِّنْ إِلَٰهٍ غَيْرُهُ وَلَا تَنقُصُوا الْمِكْيَالَ وَالْمِيزَانَ',
+      text: '۞ وَإِلَىٰ مَدْيَنَ أَخَاهُمْ شُعَيْبًۭا ۚ قَالَ يَٰقَوْمِ ٱعْبُدُوا۟ ٱللَّهَ مَا لَكُم مِّنْ إِلَٰهٍ غَيْرُهُۥ ۖ وَلَا تَنقُصُوا۟ ٱلْمِكْيَالَ وَٱلْمِيزَانَ ۚ إِنِّىٓ أَرَىٰكُم بِخَيْرٍۢ وَإِنِّىٓ أَخَافُ عَلَيْكُمْ عَذَابَ يَوْمٍۢ مُّحِيطٍۢ',
       reason: 'start', note: 'التمييز بين مطلع قصة شعيب في الأعراف وهود', updatedAt: recent
     }
   };
@@ -312,6 +392,7 @@ function exitDemoMode() {
   state = realStateBackup || loadState();
   realStateBackup = null;
   document.getElementById('demoBanner').classList.remove('active');
+  applyTheme();
   renderAll();
   showToast('تمت العودة لبياناتك الحقيقية');
 }
@@ -372,21 +453,19 @@ function restorePageSnapshot(snap) {
   saveState();
 }
 
-// Smart status toggle: tapping the SAME status reverts to the previous status
+// Tapping the same status again on the same day undoes the tap; on a later day it records a new review
 function applyPageStatusToggle(p, targetStatus, logToday = true) {
   const key = String(p);
   const cur = getPage(p);
   const curStatus = cur.status || 'none';
   const t = todayStr();
 
-  if (curStatus === targetStatus) {
-    if (curStatus === 'none' && (cur.prevStatus === undefined || cur.prevStatus === 'none')) {
-      return { reverted: false, changed: false, from: 'none', to: 'none' };
-    }
-    const prevStatus = (cur.prevStatus !== undefined && cur.prevStatus !== curStatus) ? cur.prevStatus : 'none';
-    const prevLastReviewed = cur.prevLastReviewed !== undefined
-      ? cur.prevLastReviewed
-      : (prevStatus === 'none' ? '' : (cur.lastReviewed || ''));
+  if (curStatus === 'none' && targetStatus === 'none' && cur.toggledOn !== t) {
+    return { reverted: false, changed: false, from: 'none', to: 'none' };
+  }
+  if (curStatus === targetStatus && cur.toggledOn === t) {
+    const prevStatus = cur.prevStatus || 'none';
+    const prevLastReviewed = cur.prevLastReviewed || '';
 
     if (cur.addedLogDate === t) removePageFromTodayLog(p);
 
@@ -409,6 +488,7 @@ function applyPageStatusToggle(p, targetStatus, logToday = true) {
     status: targetStatus,
     prevStatus: curStatus,
     prevLastReviewed: cur.lastReviewed || '',
+    toggledOn: t,
     addedLogDate: (logToday && targetStatus !== 'none' && !alreadyLoggedToday) ? t : ''
   };
   patch.lastReviewed = targetStatus !== 'none' ? t : '';
@@ -471,13 +551,6 @@ function getSmartPageForUnit(start, end, bmMap = null) {
   return { page: start, reason: 'start' };
 }
 
-function openActiveUnitSmartPage() {
-  if (!activeUnit) return;
-  const { start, end } = activeUnit.item;
-  const pick = getSmartPageForUnit(start, end, getBookmarksCountMap());
-  openPageReader(pick.page);
-}
-
 function getLastReadPage() {
   try {
     const p = parseInt(localStorage.getItem(LAST_PAGE_KEY) || '', 10);
@@ -530,21 +603,39 @@ function getUnitStats(start, end) {
   return { total, mastered, shaky, weak, none, overdue, memorized: mastered + shaky + weak, score };
 }
 
-function getDueQueueCount(bmMap = null) {
+function buildReviewQueue(bmMap = getBookmarksCountMap()) {
   const t = todayStr();
-  const bmsByPage = bmMap || getBookmarksCountMap();
-  let count = 0;
+  const queue = [];
   for (let p = 1; p <= 604; p++) {
     const pd = getPage(p);
     if (pd.status === 'none') continue;
-    const bms = bmsByPage[p] || 0;
-    const overdue = isPageOverdue(p);
-    if (pd.status === 'weak' || pd.status === 'shaky' || bms > 0 || overdue) {
-      if (pd.lastReviewed === t && pd.status !== 'weak') continue;
-      count++;
-    }
+    if (pd.lastReviewed === t && pd.status !== 'weak') continue;
+    const days = daysSince(pd.lastReviewed);
+    const bms = bmMap[p] || 0;
+    let priority = 0;
+    let reason = '';
+    if (pd.status === 'weak') { priority = 1000 + Math.min(days, 300) + bms * 20; reason = 'ضعيفة'; }
+    else if (pd.status === 'shaky') { priority = 600 + Math.min(days, 300) + bms * 20; reason = 'مهزوزة'; }
+    else if (bms > 0) { priority = 420 + Math.min(days, 300) + bms * 25; reason = `آيات معلّمة: ${bms}`; }
+    else if (isPageOverdue(p)) { priority = 300 + Math.min(days, 300); reason = `متأخرة (${days} يوم)`; }
+    else if (!pd.lastReviewed) { priority = 150; reason = 'لم تُراجع بعد'; }
+    else continue;
+    queue.push({ p, pd, priority, reason, bms });
   }
-  return count;
+  return queue.sort((a, b) => b.priority - a.priority);
+}
+
+// Bulk changes and deletions: one tap on «تراجع» restores everything
+function toastWithUndo(msg, before) {
+  showToast(msg, () => {
+    state = JSON.parse(before);
+    saveState();
+    applyTheme();
+    renderAll();
+    if (activeUnit) renderUnitModal();
+    if (readerPage) { syncReaderHeader(); renderReaderSheet(); }
+    showToast('تم التراجع');
+  }, 7000);
 }
 
 window._toastUndoFn = null;
@@ -636,7 +727,7 @@ function renderGlobalStats() {
   }
   const bmMap = getBookmarksCountMap();
   const bmCount = getBookmarksArray().length;
-  const dueCount = getDueQueueCount(bmMap);
+  const dueCount = buildReviewQueue(bmMap).length;
 
   const lastP = getLastReadPage();
   const crBtn = document.getElementById('continueReadBtn');
@@ -645,14 +736,16 @@ function renderGlobalStats() {
     document.getElementById('continueReadLabel').textContent = lastP ? `متابعة القراءة (ص ${lastP})` : 'افتح المصحف';
   }
 
-  // Show compact onboarding bar for fresh visitors while keeping the clean Figma dashboard visible
-  const isEmptyFresh = !isDemoMode && st.memorized === 0;
-  const wc = document.getElementById('welcomeCard');
-  if (wc) wc.style.display = isEmptyFresh ? 'flex' : 'none';
-  const sg = document.getElementById('statsGrid');
-  if (sg) sg.style.display = '';
-  const obw = document.getElementById('overallBarWrap');
-  if (obw) obw.style.display = '';
+  // New user: one clear first step, no wall of zeros
+  const isFresh = !isDemoMode && st.memorized === 0;
+  document.getElementById('heroSub').textContent = isFresh
+    ? 'حدّد ما تحفظه، ونرتّب لك مراجعة كل يوم.'
+    : dueCount ? `صفحات تنتظر مراجعتك اليوم: ${dueCount}` : 'لا مراجعة مستحقة اليوم. بارك الله في حفظك.';
+  document.getElementById('heroCtaLabel').textContent = isFresh ? 'حدّد محفوظك' : dueCount ? 'ابدأ المراجعة' : 'اختبر حفظك';
+  document.getElementById('heroCta').onclick = isFresh ? openQuickFill : () => switchTab(dueCount ? 'review' : 'quiz');
+  document.getElementById('heroDemoBtn').style.display = isFresh ? '' : 'none';
+  document.getElementById('statsGrid').style.display = isFresh ? 'none' : '';
+  document.getElementById('overallBarWrap').style.display = isFresh ? 'none' : '';
 
   // Badges
   const topBm = document.getElementById('topBmCount');
@@ -665,25 +758,25 @@ function renderGlobalStats() {
 
   const grid = document.getElementById('statsGrid');
   grid.innerHTML = `
-    <div class="stat-card clickable" onclick="switchTab('mushaf'); setMushafMode('surahs'); setFilter('all');" title="${completedSurahs} / 114 سورة كاملة">
+    <button class="stat-card clickable" onclick="switchTab('mushaf'); setMushafMode('surahs'); setFilter('all');" title="${completedSurahs} / 114 سورة كاملة">
       <div class="stat-lbl">إجمالي<br>المحفوظ</div>
       <div class="stat-val">${st.memorized}</div>
-    </div>
+    </button>
 
-    <div class="stat-card clickable is-accent" onclick="switchTab('mushaf'); setMushafMode('surahs'); setFilter('mastered');" title="نسبة الإتقان: ${st.score}%">
+    <button class="stat-card clickable is-accent" onclick="switchTab('mushaf'); setMushafMode('surahs'); setFilter('mastered');" title="نسبة الإتقان: ${st.score}%">
       <div class="stat-lbl">الصفحات<br>المتقنة</div>
       <div class="stat-val">${st.mastered}</div>
-    </div>
+    </button>
 
-    <div class="stat-card clickable" onclick="switchTab('review')" title="اضغط لبدء المراجعة">
+    <button class="stat-card clickable" onclick="switchTab('review')" title="اضغط لبدء المراجعة">
       <div class="stat-lbl">ورد اليوم<br>المستحق</div>
       <div class="stat-val">${dueCount}</div>
-    </div>
+    </button>
 
-    <div class="stat-card clickable" onclick="openBookmarksView()" title="ضعيف ${st.weak} · مهزوز ${st.shaky}">
+    <button class="stat-card clickable" onclick="openBookmarksView()" title="ضعيف ${st.weak} · مهزوز ${st.shaky}">
       <div class="stat-lbl">الآيات<br>المعلّمة</div>
       <div class="stat-val">${bmCount}</div>
-    </div>
+    </button>
   `;
 
   document.getElementById('overallPctText').textContent = `${st.score}%`;
@@ -789,7 +882,7 @@ function renderMushaf() {
     if (st.weak > 0) badges += `<span class="tag tag-w">ضعيف ${st.weak}</span>`;
     if (st.shaky > 0) badges += `<span class="tag tag-s">مهزوز ${st.shaky}</span>`;
     if (bmInUnit > 0) badges += `<span class="tag tag-b">معلّمة ${bmInUnit}</span>`;
-    if (st.overdue > 0) badges += `<span class="tag tag-o">تنشيط ${st.overdue}</span>`;
+    if (st.overdue > 0) badges += `<span class="tag tag-o">متأخرة ${st.overdue}</span>`;
     if (st.mastered === st.total && st.overdue === 0 && bmInUnit === 0) badges += `<span class="tag tag-m">متقن ✓</span>`;
 
     const smart = getSmartPageForUnit(item.start, item.end, bmMap);
@@ -799,7 +892,7 @@ function renderMushaf() {
     html += `
       <div class="surah-card" onclick="openUnitModal('${type}', ${item.id})">
         <div class="surah-top">
-          <div class="surah-name">${mushafMode === 'surahs' ? 'سورة ' : ''}${item.name}</div>
+          <button class="surah-name">${mushafMode === 'surahs' ? 'سورة ' : ''}${item.name}</button>
           <span class="surah-num">${item.id}</span>
         </div>
         <div class="surah-meta">
@@ -838,7 +931,7 @@ function renderBookmarksList() {
     container.innerHTML = `
       <div class="card empty-state">
         <div style="font-weight:800;font-size:0.96rem;color:var(--text);margin-bottom:4px;">لا توجد آيات معلّمة بعد</div>
-        <p class="help-text">افتح أي سورة ← اختر <b>«تفاصيل وقراءة»</b> ← اضغط <b>«عرض نص الصفحة»</b>، ثم اضغط على أي آية أخطأت فيها لتحديدها هنا.</p>
+        <p class="help-text">افتح أي صفحة للقراءة، ثم اضغط على الآية التي أخطأت فيها لتظهر هنا.</p>
       </div>
     `;
     return;
@@ -861,8 +954,8 @@ function renderBookmarksList() {
         ${b.text ? `<div class="ayah-quote">${escapeHtml(b.text)} <span class="ayah-end">﴿${b.ayah}﴾</span></div>` : ''}
         ${b.note ? `<div style="font-size:0.84rem;color:var(--muted);">ملاحظة: ${escapeHtml(b.note)}</div>` : ''}
         <div class="actions-row">
-          <button class="btn btn-primary btn-sm" onclick="openPageReader(${b.page}, '${escapeAttr(b.key)}')">فتح الصفحة في المصحف</button>
-          <button class="btn btn-soft btn-sm" onclick="markBookmarkFixed('${escapeAttr(b.key)}')">أتقنتها (إزالة العلامة)</button>
+          <button class="btn btn-primary btn-sm" onclick="openPageReader(${b.page}, '${escapeAttr(b.key)}')">فتح الصفحة</button>
+          <button class="btn btn-soft btn-sm" onclick="markBookmarkFixed('${escapeAttr(b.key)}')">أتقنتها</button>
         </div>
       </div>
     `;
@@ -870,23 +963,25 @@ function renderBookmarksList() {
 }
 
 function removeBookmark(key) {
+  const before = JSON.stringify(state);
   delete state.ayahBookmarks[key];
   saveState();
   renderGlobalStats();
   renderMushaf();
   if (activeUnit) renderUnitModal();
   if (readerPage) renderReaderSheet();
-  showToast('تمت إزالة علامة الآية');
+  toastWithUndo('تمت إزالة علامة الآية', before);
 }
 
 function markBookmarkFixed(key) {
+  const before = JSON.stringify(state);
   const b = state.ayahBookmarks[key];
-  if (b) setPageData(b.page, { lastReviewed: todayStr() }, true);
+  if (b && getPage(b.page).status !== 'none') setPageData(b.page, { lastReviewed: todayStr() }, true);
   delete state.ayahBookmarks[key];
   saveState();
   renderGlobalStats();
   renderMushaf();
-  showToast('ما شاء الله! تمت إزالة العلامة وتسجيل المراجعة');
+  toastWithUndo('ما شاء الله! أُزيلت العلامة وسُجّلت المراجعة', before);
 }
 
 // ========================
@@ -947,15 +1042,15 @@ function renderUnitModal() {
     const hasBm = (bmMap[p] || 0) > 0;
     const sel = (unitTool === 'detail' && selectedDetailPage === p) ? 'selected-detail' : '';
     html += `
-      <div class="page-tile st-${pd.status} ${sel}" onclick="handlePageTileClick(${p}, this)">
-        ${overdue ? '<span class="overdue-dot" title="تحتاج تنشيط"></span>' : ''}
+      <button class="page-tile st-${pd.status} ${sel}" aria-label="صفحة ${p}: ${statusArabic(pd.status)}" onclick="handlePageTileClick(${p}, this)">
+        ${overdue ? '<span class="overdue-dot" title="متأخرة المراجعة"></span>' : ''}
         <div class="page-num">${p}</div>
         <div class="page-icons">
           ${hasBm ? '<span style="color:var(--blue);" title="آيات معلّمة">●</span>' : ''}
           ${pd.note ? '<span style="color:var(--gold);" title="ملاحظة">●</span>' : ''}
           ${hasMut ? '<span style="color:var(--primary);" title="متشابهات">⇄</span>' : ''}
         </div>
-      </div>
+      </button>
     `;
   }
   grid.innerHTML = html;
@@ -965,7 +1060,7 @@ function renderUnitModal() {
     renderPageDetail(selectedDetailPage);
     detailBox.style.display = 'block';
   } else if (unitTool === 'detail') {
-    detailBox.innerHTML = `<div class="empty-state" style="padding:12px;">اضغط على أي صفحة أعلاه لعرض تفاصيلها، أو اختر تبويب <b>«فتح للقراءة»</b> للفتح الفوري بضغطة واحدة.</div>`;
+    detailBox.innerHTML = `<div class="empty-state" style="padding:12px;">اضغط على أي صفحة أعلاه لعرض تفاصيلها.</div>`;
     detailBox.style.display = 'block';
   } else {
     detailBox.style.display = 'none';
@@ -984,12 +1079,13 @@ function handlePageTileClick(p, el) {
     if (el) {
       el.classList.remove('st-mastered', 'st-shaky', 'st-weak', 'st-none');
       el.classList.add('st-' + res.to);
+      el.setAttribute('aria-label', `صفحة ${p}: ${statusArabic(res.to)}`);
       const dot = el.querySelector('.overdue-dot');
       if (dot && !isPageOverdue(p)) dot.remove();
       else if (!dot && isPageOverdue(p)) {
         const s = document.createElement('span');
         s.className = 'overdue-dot';
-        s.title = 'تحتاج تنشيط';
+        s.title = 'متأخرة المراجعة';
         el.prepend(s);
       }
     }
@@ -1055,7 +1151,7 @@ function renderPageDetail(p) {
       </div>
     </div>
 
-    <div class="help-text" style="margin-bottom:4px;">اضغط مجدداً على الحالة المفعّلة لإرجاعها لحالتها السابقة:</div>
+    <div class="help-text" style="margin-bottom:4px;">اضغط مرة ثانية على التقييم نفسه للتراجع:</div>
     <div class="brush-row" style="margin-bottom:12px;margin-top:4px;">
       <button class="brush-btn st-mastered ${pd.status==='mastered'?'selected':''}" onclick="setSinglePageStatus(${p},'mastered')">متقن</button>
       <button class="brush-btn st-shaky ${pd.status==='shaky'?'selected':''}" onclick="setSinglePageStatus(${p},'shaky')">مهزوز</button>
@@ -1101,8 +1197,8 @@ function setSinglePageStatus(p, st) {
 }
 
 function markSinglePageReviewed(p) {
-  const cur = getPage(p);
-  setPageData(p, { status: cur.status === 'none' ? 'mastered' : cur.status, lastReviewed: todayStr() }, true);
+  if (getPage(p).status === 'none') return showToast('حدّد حالة الصفحة أولاً (متقن / مهزوز / ضعيف)');
+  setPageData(p, { lastReviewed: todayStr() }, true);
   renderUnitModal();
   renderGlobalStats();
   showToast(`تم تسجيل مراجعة صفحة ${p} اليوم`);
@@ -1126,6 +1222,7 @@ function quickLinkMutashabih(p1) {
 
 function markUnitAllMastered() {
   if (!activeUnit) return;
+  const before = JSON.stringify(state);
   const { start, end } = activeUnit.item;
   const t = todayStr();
   for (let p = start; p <= end; p++) {
@@ -1140,11 +1237,12 @@ function markUnitAllMastered() {
   saveState();
   renderUnitModal();
   renderGlobalStats();
-  showToast('تم تعيين جميع الصفحات كـ «متقن»');
+  toastWithUndo('تم تعيين جميع الصفحات كـ «متقن»', before);
 }
 
 function markUnitReviewedToday() {
   if (!activeUnit) return;
+  const before = JSON.stringify(state);
   const { start, end } = activeUnit.item;
   const t = todayStr();
   for (let p = start; p <= end; p++) {
@@ -1154,7 +1252,7 @@ function markUnitReviewedToday() {
   saveState();
   renderUnitModal();
   renderGlobalStats();
-  showToast('تم تسجيل مراجعة الصفحات المحفوظة اليوم');
+  toastWithUndo('سُجّلت مراجعة الصفحات المحفوظة اليوم', before);
 }
 
 function jumpToPage(p) {
@@ -1212,10 +1310,15 @@ function _touchCacheLRU(storageKey, pageNum) {
   } catch { return null; }
 }
 
-function getPageCache() { return _readCacheObj(QURAN_CACHE_KEY); }
 function savePageToCache(pageNum, ayahs) { _writeCacheLRU(QURAN_CACHE_KEY, QURAN_CACHE_MAX, pageNum, ayahs); }
-function getTajweedCache() { return _readCacheObj(TAJWEED_CACHE_KEY); }
-function saveTajweedToCache(pageNum, tjMap) { _writeCacheLRU(TAJWEED_CACHE_KEY, TAJWEED_CACHE_MAX, pageNum, tjMap); }
+function saveTajweedToCache(pageNum, map) { _writeCacheLRU(TAJWEED_CACHE_KEY, TAJWEED_CACHE_MAX, pageNum, { at: Date.now(), map }); }
+function purgeOldCaches() {
+  try {
+    ['miqyas_quran_page_cache_v1', 'miqyas_tajweed_cache_v1'].forEach(k => localStorage.removeItem(k));
+    const fresh = Object.entries(_readCacheObj(TAJWEED_CACHE_KEY)).filter(([, v]) => Date.now() - v.at < TAJWEED_CACHE_MS);
+    localStorage.setItem(TAJWEED_CACHE_KEY, JSON.stringify(Object.fromEntries(fresh)));
+  } catch {}
+}
 
 function getStorageBytes(str) {
   if (!str) return 0;
@@ -1340,7 +1443,8 @@ function convertAlQuranCloudTajweed(rawStr) {
     if (next === out) break;
     out = next;
   }
-  return sanitizeTajweedHtml(out);
+  // This edition writes the dagger alef as U+0672 (shows as a wrong letter) and has stray brackets in 32:3
+  return sanitizeTajweedHtml(out.replace(/\u0672/g, '\u0670').replace(/[\[\]]/g, ''));
 }
 
 function stripLeadingBasmalaFromTajweed(cleanHtml, surahNum, ayahNum) {
@@ -1390,9 +1494,7 @@ function stripLeadingBasmalaFromTajweed(cleanHtml, surahNum, ayahNum) {
 
 async function fetchTajweedPage(pageNum) {
   const cached = _touchCacheLRU(TAJWEED_CACHE_KEY, pageNum);
-  if (cached && typeof cached === 'object' && Object.keys(cached).length) {
-    return cached;
-  }
+  if (cached && Date.now() - cached.at < TAJWEED_CACHE_MS) return cached.map;
   // Primary: Quran.com API v4 (clean HTML tajweed tags)
   try {
     const res = await fetch(`https://api.quran.com/api/v4/verses/by_page/${pageNum}?fields=text_uthmani_tajweed&per_page=50`);
@@ -1688,11 +1790,13 @@ quranAudio.addEventListener('error', () => {
   showToast('تعذر تحميل ملف الصوت لهذه الآية');
 });
 
+// The API glues the basmala to ayah 1; the reader already prints it on its own line
 function stripLeadingBasmala(text, surahNum, ayahNum) {
-  if (surahNum === 1 || surahNum === 9 || ayahNum !== 1) return text;
-  return text.replace(/^بِسۡمِ ٱللَّهِ ٱلرَّحۡمَـٰنِ ٱلرَّحِیمِ\s*/, '')
-             .replace(/^بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\s*/, '')
-             .trim();
+  const clean = text.trim();
+  if (surahNum === 1 || surahNum === 9 || ayahNum !== 1) return clean;
+  const words = clean.split(/\s+/);
+  const letters = words.slice(0, 4).join(' ').replace(/\u0671/g, 'ا').replace(/\u06CC/g, 'ي').replace(/[^\u0621-\u063A\u0641-\u064A ]/g, '');
+  return letters === 'بسم الله الرحمن الرحيم' ? words.slice(4).join(' ') : clean;
 }
 
 async function fetchQuranPage(pageNum) {
@@ -1729,7 +1833,7 @@ async function fetchQuranPage(pageNum) {
   const json2 = await res2.json();
   const verses = json2?.verses || [];
   if (!verses.length) throw new Error('لم يتم العثور على آيات لهذه الصفحة');
-  const mapped2 = verses.map(v => {
+  return verses.map(v => {
     const [sStr, aStr] = String(v.verse_key).split(':');
     const sNum = Number(sStr), aNum = Number(aStr);
     return {
@@ -1738,11 +1842,9 @@ async function fetchQuranPage(pageNum) {
       surahName: getSurahName(sNum),
       ayah: aNum,
       page: pageNum,
-      text: v.text_uthmani
+      text: v.text_uthmani.trim()
     };
-  });
-  savePageToCache(pageNum, mapped2);
-  return mapped2;
+  }); // not saved: Quran Foundation content may not be stored for longer than a week
 }
 
 function applyReaderFontSize() {
@@ -1835,6 +1937,7 @@ async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
   readerRevealStage = Object.create(null);
   readerMutExpanded = false;
   readerTajweedMap = null;
+  readerAyahs = [];
   document.getElementById('readerModal').classList.add('open');
   document.getElementById('ayahEditorContainer').innerHTML = '';
   document.getElementById('tajweedExplainContainer').innerHTML = '';
@@ -1846,12 +1949,14 @@ async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
   syncWakeLock();
 
   const sheet = document.getElementById('mushafSheet');
+  sheet.closest('.modal-body').scrollTop = 0;
   sheet.classList.remove('slide-next', 'slide-prev');
   sheet.innerHTML = `<div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.92rem;">جاري تحميل نص صفحة ${readerPage} من المصحف...</div>`;
 
   try {
-    readerAyahs = await fetchQuranPage(currentReqPage);
-    if (readerPage !== currentReqPage) return;
+    const ayahs = await fetchQuranPage(currentReqPage);
+    if (readerPage !== currentReqPage) return; // the user already turned the page
+    readerAyahs = ayahs;
     if (readerTajweedMode) {
       loadTajweedForCurrentPage(true);
     }
@@ -1866,6 +1971,7 @@ async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
       if (readerTajweedMode) fetchTajweedPage(currentReqPage + 1).catch(() => {});
     }
   } catch (err) {
+    if (readerPage !== currentReqPage) return;
     sheet.innerHTML = `
       <div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.88rem;">
         <div>تعذر تحميل نص الصفحة (تأكد من الاتصال بالإنترنت في المرة الأولى لفتح الصفحة).</div>
@@ -1884,9 +1990,8 @@ function closePageReader() {
   readerMutExpanded = false;
   document.getElementById('tajweedExplainContainer').innerHTML = '';
   syncWakeLock();
-  renderGlobalStats();
+  renderAll();
   if (activeUnit) renderUnitModal();
-  if (mushafMode === 'bookmarks') renderBookmarksList();
   if (document.getElementById('fullMapModal')?.classList.contains('open')) renderFullMap();
 }
 
@@ -1904,11 +2009,11 @@ function syncReaderHeader() {
   document.getElementById('readerTitle').textContent = `صفحة ${readerPage}`;
   document.getElementById('readerSub').textContent = `${ss} · ${statusArabic(pd.status)}`;
 
-  document.getElementById('btnMaskToggle').textContent = readerMaskMode ? 'إنهاء وضع الاختبار' : 'وضع الاختبار (إخفاء)';
+  document.getElementById('btnMaskToggle').textContent = readerMaskMode ? 'إنهاء الاختبار' : 'اختبرني';
   document.getElementById('btnRevealAll').style.display = readerMaskMode ? 'inline-flex' : 'none';
   document.getElementById('readerHintText').innerHTML = readerMaskMode
-    ? '<b>تلميح تدريجي:</b> ضغطة أولى تكشف <b>أول كلمتين</b> · ثانية تكشف <b>الآية كاملة</b> · ثالثة لتعليم الآية.'
-    : 'اضغط على <b>أي آية</b> لتعليمها · اسحب يميناً أو يساراً لتقليب الصفحات.';
+    ? 'اضغط على الآية لكشف <b>أول كلمتين</b>، ثم مرة ثانية لكشفها <b>كاملة</b>.'
+    : 'اضغط على <b>أي آية</b> لتعليمها أو قراءة تفسيرها.';
 
   document.getElementById('readerStatusBtns').innerHTML = `
     <button class="btn btn-sm" title="اضغط مجدداً للتراجع" style="background:var(--mastered-bg);color:var(--mastered);${pd.status==='mastered'?'border:1.5px solid var(--mastered);':''}" onclick="setReaderPageStatus('mastered')">${pd.status==='mastered'?'✓ ':''}متقن</button>
@@ -1917,10 +2022,8 @@ function syncReaderHeader() {
   `;
   const pb = document.getElementById('readerPrevBottom');
   const nb = document.getElementById('readerNextBottom');
-  const bn = document.getElementById('readerBottomNum');
   if (pb) pb.disabled = readerPage <= 1;
   if (nb) nb.disabled = readerPage >= 604;
-  if (bn) bn.textContent = `${readerPage} / 604`;
 }
 
 function setReaderPageStatus(st) {
@@ -1932,7 +2035,7 @@ function setReaderPageStatus(st) {
   if (res.reverted) {
     showToast(`ص ${readerPage}: تراجع إلى «${statusArabic(res.to)}»`);
   } else {
-    showToast(`ص ${readerPage}: ${statusArabic(res.to)} (اضغطها مجدداً للتراجع)`);
+    showToast(`ص ${readerPage}: ${statusArabic(res.to)} (اضغط مرة ثانية للتراجع)`);
   }
 }
 
@@ -2055,7 +2158,6 @@ function renderTajweedExplain(ayahObj, ruleKey, sampleText) {
       </div>
     </div>
   `;
-  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 function toggleReaderMask() {
@@ -2095,15 +2197,15 @@ function renderReaderSheet() {
     const stage = readerMaskMode ? (readerRevealStage[a.key] || 0) : 2;
 
     if (stage === 0) {
-      html += `<span class="ayah-span ${bmClass} ${activeClass} ${playClass} masked-ayah" data-key="${a.key}" onclick="handleReaderAyahClick('${a.key}', event)">${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
+      html += `<span class="ayah-span ${bmClass} ${activeClass} ${playClass} masked-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
     } else if (stage === 1) {
       const parts = splitFirstTwoWords(a.text);
-      html += `<span class="ayah-span ${bmClass} ${activeClass} ${playClass} hinted-ayah" data-key="${a.key}" onclick="handleReaderAyahClick('${a.key}', event)">${escapeHtml(parts.head)}${parts.rest ? ` <span class="ayah-hint-rest">${escapeHtml(parts.rest)}</span>` : ''}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
+      html += `<span class="ayah-span ${bmClass} ${activeClass} ${playClass} hinted-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${escapeHtml(parts.head)}${parts.rest ? ` <span class="ayah-hint-rest">${escapeHtml(parts.rest)}</span>` : ''}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
     } else {
       const innerHtml = (readerTajweedMode && !readerMaskMode && readerTajweedMap && readerTajweedMap[a.key])
         ? readerTajweedMap[a.key]
         : escapeHtml(a.text);
-      html += `<span class="ayah-span ${bmClass} ${activeClass} ${playClass}" data-key="${a.key}" onclick="handleReaderAyahClick('${a.key}', event)">${innerHtml}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
+      html += `<span class="ayah-span ${bmClass} ${activeClass} ${playClass}" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${innerHtml}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
     }
   });
 
@@ -2197,12 +2299,13 @@ function renderAyahEditor(ayahObj, existing) {
       ${tjChipsHtml}
       <input type="text" id="bmNoteInput" class="input" style="width:100%;margin-bottom:10px;" value="${escapeAttr(existing?.note || '')}" placeholder="ملاحظة سريعة (مثلاً: نهاية الآية عليماً حكيماً، أو أخلطها مع...)" />
       <div class="actions-row">
-        <button class="btn btn-primary btn-sm" onclick="saveCurrentAyahBookmark()">${existing ? 'تحديث العلامة' : 'حفظ العلامة (Bookmark)'}</button>
+        <button class="btn btn-primary btn-sm" onclick="saveCurrentAyahBookmark()">${existing ? 'تحديث العلامة' : 'حفظ العلامة'}</button>
         ${existing ? `<button class="btn btn-danger btn-sm" onclick="removeCurrentAyahBookmark()">إزالة العلامة</button>` : ''}
       </div>
     </div>
   `;
-  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  // The editor opens in the footer: keep the chosen ayah visible above it
+  document.querySelector('#mushafSheet .active-ayah')?.scrollIntoView({ block: 'nearest' });
 }
 
 function pickBookmarkReason(r) {
@@ -2254,12 +2357,13 @@ function saveCurrentAyahBookmark() {
 
 function removeCurrentAyahBookmark() {
   if (!readerSelectedKey) return;
+  const before = JSON.stringify(state);
   delete state.ayahBookmarks[readerSelectedKey];
   saveState();
   renderReaderSheet();
   renderGlobalStats();
   if (activeUnit) renderUnitModal();
-  showToast('تمت إزالة العلامة');
+  toastWithUndo('تمت إزالة العلامة', before);
   closeAyahEditor();
 }
 
@@ -2324,6 +2428,7 @@ function openQuickFill() { document.getElementById('quickFillModal').classList.a
 function closeQuickFill() { document.getElementById('quickFillModal').classList.remove('open'); }
 
 function applyPresetRange(startP, endP, label) {
+  const before = JSON.stringify(state);
   const t = todayStr();
   for (let p = startP; p <= endP; p++) {
     const cur = getPage(p);
@@ -2334,10 +2439,11 @@ function applyPresetRange(startP, endP, label) {
   saveState();
   closeQuickFill();
   renderAll();
-  showToast(`تمت تعبئة ${label} كـ «متقن»`);
+  toastWithUndo(`تمت تعبئة ${label} كـ «متقن»`, before);
 }
 
 function applyPreset110() {
+  const before = JSON.stringify(state);
   const t = todayStr();
   const p1 = getPage(1);
   if (p1.status === 'none') {
@@ -2352,10 +2458,11 @@ function applyPreset110() {
   saveState();
   closeQuickFill();
   renderAll();
-  showToast('تم تعبئة 110 سور كـ «متقن»');
+  toastWithUndo('تمت تعبئة 110 سور كـ «متقن»', before);
 }
 
 function applyCustomRange() {
+  const before = JSON.stringify(state);
   let a = parseInt(document.getElementById('qfFrom').value, 10);
   let b = parseInt(document.getElementById('qfTo').value, 10);
   if (a > b) [a, b] = [b, a];
@@ -2375,7 +2482,7 @@ function applyCustomRange() {
   saveState();
   closeQuickFill();
   renderAll();
-  showToast(`تم تطبيق الحالة على الصفحات ${startP} – ${endP}`);
+  toastWithUndo(`تم تطبيق الحالة على الصفحات ${startP} – ${endP}`, before);
 }
 
 // ========================
@@ -2412,32 +2519,15 @@ function renderReview() {
     ` : '';
   }
 
-  const bmMap = getBookmarksCountMap();
   const mutMap = getMutashabihatCountMap();
-  const queue = [];
-  for (let p = 1; p <= 604; p++) {
-    const pd = getPage(p);
-    if (pd.status === 'none') continue;
-    const days = daysSince(pd.lastReviewed);
-    const overdue = isPageOverdue(p);
-    const bms = bmMap[p] || 0;
-    let priority = 0;
-    let reason = '';
-    if (pd.status === 'weak') { priority = 1000 + Math.min(days, 300) + bms * 20; reason = 'صفحة ضعيفة'; }
-    else if (pd.status === 'shaky') { priority = 600 + Math.min(days, 300) + bms * 20; reason = 'صفحة مهزوزة'; }
-    else if (bms > 0) { priority = 420 + Math.min(days, 300) + bms * 25; reason = `فيها ${bms} آية معلّمة`; }
-    else if (overdue) { priority = 300 + Math.min(days, 300); reason = `متأخرة (${days} يوم)`; }
-    else if (!pd.lastReviewed) { priority = 150; reason = 'لم تُسجّل لها مراجعة'; }
-    else continue;
-
-    if (pd.lastReviewed === t && pd.status !== 'weak') continue;
-    queue.push({ p, pd, priority, reason, bms });
-  }
-
-  queue.sort((a, b) => b.priority - a.priority);
+  const queue = buildReviewQueue();
   const top = queue.slice(0, Math.max(target, 20));
   const container = document.getElementById('reviewQueueList');
 
+  if (getUnitStats(1, 604).memorized === 0) {
+    container.innerHTML = `<div class="card empty-state">حدّد ما تحفظه أولاً، وسيظهر وردك هنا كل يوم.<div style="margin-top:12px;"><button class="btn btn-primary" onclick="openQuickFill()">حدّد محفوظك</button></div></div>`;
+    return;
+  }
   if (!top.length) {
     container.innerHTML = `<div class="card empty-state">ممتاز! لا توجد صفحات ضعيفة أو مهزوزة أو متأخرة اليوم. يمكنك استخدام <b>المُمتحِن الذكي</b> لتنشيط محفوظك.</div>`;
     return;
@@ -2452,17 +2542,14 @@ function renderReview() {
             <b>${pageLabel(p)}</b>
             <span class="tag ${pd.status==='weak'?'tag-w':pd.status==='shaky'?'tag-s':bms?'tag-b':'tag-o'}">${reason}</span>
           </div>
-          <div class="actions-row">
-            <button class="btn btn-primary btn-sm" onclick="openPageReader(${p})">قراءة</button>
-            <button class="btn btn-outline btn-sm" onclick="jumpToPage(${p})">تفاصيل</button>
-          </div>
+          <button class="btn btn-primary btn-sm" onclick="openPageReader(${p})">قراءة</button>
         </div>
         ${pd.note ? `<div style="font-size:0.8rem;color:var(--muted);">ملاحظة: ${escapeHtml(pd.note)}</div>` : ''}
         ${mutCount ? `<div style="font-size:0.78rem;color:var(--primary);font-weight:700;">مرتبطة بـ ${mutCount} متشابه</div>` : ''}
-        <div class="actions-row">
-          <button class="btn btn-sm" style="background:var(--mastered-bg);color:var(--mastered);" onclick="quickReviewGrade(${p},'mastered')">راجعتها (متقن)</button>
-          <button class="btn btn-sm" style="background:var(--shaky-bg);color:var(--shaky);" onclick="quickReviewGrade(${p},'shaky')">ما زالت مهزوزة</button>
-          <button class="btn btn-sm" style="background:var(--weak-bg);color:var(--weak);" onclick="quickReviewGrade(${p},'weak')">ضعيفة</button>
+        <div class="grade-row">
+          <button class="btn btn-sm" style="background:var(--mastered-bg);color:var(--mastered);" onclick="quickReviewGrade(${p},'mastered')">متقن</button>
+          <button class="btn btn-sm" style="background:var(--shaky-bg);color:var(--shaky);" onclick="quickReviewGrade(${p},'shaky')">مهزوز</button>
+          <button class="btn btn-sm" style="background:var(--weak-bg);color:var(--weak);" onclick="quickReviewGrade(${p},'weak')">ضعيف</button>
         </div>
       </div>
     `;
@@ -2563,6 +2650,7 @@ function startQuiz() {
         continue;
       }
       if (pd.status === 'none') continue;
+      if (quizMode === 'pageturn' && getPage(p + 1).status === 'none') continue;
       if (scope === 'weakShaky' && pd.status === 'mastered') continue;
 
       let weight = 1;
@@ -2916,6 +3004,7 @@ function setMutSub(sub) {
 }
 
 function addMutashabihRecord(p1, p2, note) {
+  if (!isPageNumber(p1) || !isPageNumber(p2) || p1 === p2) return false;
   const a = Math.min(p1, p2), b = Math.max(p1, p2);
   const exists = state.mutashabihat.some(m => m.p1 === a && m.p2 === b && normalizeAr(m.note) === normalizeAr(note));
   if (exists) return false;
@@ -2962,7 +3051,7 @@ function renderMyMutashabihat() {
   });
 
   if (!items.length) {
-    container.innerHTML = `<div class="card empty-state">لا توجد متشابهات مضافة بعد. يمكنك الإضافة يدوياً، أو من <b>مكتبة الجاهز (30)</b>، أو عبر <b>الاستيراد الذكي</b>.</div>`;
+    container.innerHTML = `<div class="card empty-state">لا توجد متشابهات مضافة بعد. يمكنك الإضافة يدوياً، أو من <b>المكتبة</b>، أو عبر <b>الاستيراد</b>.</div>`;
     return;
   }
 
@@ -2987,20 +3076,19 @@ function renderMyMutashabihat() {
 }
 
 function reviewMutPair(p1, p2) {
-  const t = todayStr();
-  [p1, p2].forEach(p => {
-    const cur = getPage(p);
-    setPageData(p, { status: cur.status === 'none' ? 'mastered' : cur.status, lastReviewed: t }, true);
-  });
+  const memorized = [p1, p2].filter(p => getPage(p).status !== 'none');
+  if (!memorized.length) return showToast('الصفحتان غير محفوظتين بعد');
+  memorized.forEach(p => setPageData(p, { lastReviewed: todayStr() }, true));
   renderGlobalStats();
-  showToast(`تم تسجيل مراجعة ص ${p1} و ص ${p2} معاً اليوم`);
+  showToast(`سُجّلت مراجعة ص ${memorized.join(' و ص ')} اليوم`);
 }
 
 function deleteMut(id) {
+  const before = JSON.stringify(state);
   state.mutashabihat = state.mutashabihat.filter(m => m.id !== id);
   saveState();
   renderMyMutashabihat();
-  showToast('تم حذف المتشابه');
+  toastWithUndo('تم حذف المتشابه', before);
 }
 
 function renderMutLibrary() {
@@ -3106,7 +3194,7 @@ async function runSmartExtract(mode) {
       parts.push({ inline_data: { mime_type: smartFileData.mimeType, data: smartFileData.base64 } });
     }
 
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -3146,7 +3234,9 @@ function localParseMutashabihat(text) {
   const out = [];
   for (const line of lines) {
     const norm = line.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-    const nums = (norm.match(/\b([1-9]|[1-9]\d|[1-5]\d\d|60[0-4])\b/g) || []).map(Number).filter(n => n >= 1 && n <= 604);
+    // «آية 61 ص 9»: numbers written after ص / صفحة are the pages
+    const marked = [...norm.matchAll(/(?:^|\s)(?:ص|صفحة|صفحه)\s*(\d{1,3})\b/g)].map(m => Number(m[1])).filter(isPageNumber);
+    const nums = marked.length >= 2 ? marked : (norm.match(/\b([1-9]|[1-9]\d|[1-5]\d\d|60[0-4])\b/g) || []).map(Number).filter(n => n >= 1 && n <= 604);
     if (nums.length >= 2 && nums[0] !== nums[1]) {
       out.push({ p1: nums[0], p2: nums[1], note: line });
       continue;
@@ -3185,9 +3275,7 @@ function toggleAllPreview(val) {
 function commitPreviewMutashabihat() {
   let added = 0;
   previewMutItems.filter(x => x.checked).forEach(x => {
-    if (x.p1 >= 1 && x.p1 <= 604 && x.p2 >= 1 && x.p2 <= 604 && x.p1 !== x.p2) {
-      if (addMutashabihRecord(x.p1, x.p2, x.note)) added++;
-    }
+    if (addMutashabihRecord(x.p1, x.p2, x.note)) added++;
   });
   document.getElementById('previewCard').style.display = 'none';
   setMutSub('my');
@@ -3280,12 +3368,12 @@ function openFeedbackLink() {
 
 function exportBackup() {
   try { localStorage.setItem('atqin_last_backup', String(Date.now())); } catch {}
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(isDemoMode ? realStateBackup : state, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `miqyas-hifz-backup-${todayStr()}.json`;
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   showToast('تم تنزيل ملف النسخة الاحتياطية');
 }
 
@@ -3296,26 +3384,20 @@ function importBackup(input) {
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      const data = JSON.parse(reader.result);
+      const data = sanitizeBackup(JSON.parse(reader.result));
       if (isDemoMode) exitDemoMode();
+      const before = JSON.stringify(state);
       if (mode === 'replace') {
-        state = { ...defaultState(), ...data, ayahBookmarks: data.ayahBookmarks || {} };
+        state = { ...defaultState(), ...data, settings: { ...defaultState().settings, ...data.settings } };
       } else {
-        state.pages = { ...state.pages, ...(data.pages || {}) };
-        state.ayahBookmarks = { ...state.ayahBookmarks, ...(data.ayahBookmarks || {}) };
-        state.settings = { ...state.settings, ...(data.settings || {}) };
-        state.dailyLog = { ...state.dailyLog, ...(data.dailyLog || {}) };
-        if (Array.isArray(data.mutashabihat)) {
-          data.mutashabihat.forEach(m => addMutashabihRecord(m.p1, m.p2, m.note));
-        }
+        mergeBackup(state, data);
       }
       saveState();
       applyTheme();
       renderAll();
-      refreshReportPreview();
-      showToast(mode === 'merge' ? 'تم دمج البيانات بنجاح' : 'تم استبدال البيانات بنجاح');
+      toastWithUndo(mode === 'merge' ? 'تم دمج البيانات بنجاح' : 'تم استبدال البيانات بنجاح', before);
     } catch {
-      showToast('ملف JSON غير صالح!');
+      showToast('هذا الملف ليس نسخة احتياطية من أتقن — لم يتغيّر شيء');
     }
     input.value = '';
   };
@@ -3705,34 +3787,70 @@ function closeGuideModal() {
   document.getElementById('guideModal').classList.remove('open');
 }
 
+function closeTopLayer() {
+  const isOpen = id => document.getElementById(id).classList.contains('open');
+  if (isOpen('guideModal')) closeGuideModal();
+  else if (isOpen('shareCardModal')) closeShareCardModal();
+  else if (isOpen('readerModal')) {
+    if (readerActiveTjRule) closeTajweedExplain();
+    else if (readerSelectedKey) closeAyahEditor();
+    else closePageReader();
+  }
+  else if (isOpen('fullMapModal')) closeFullMapModal();
+  else if (isOpen('unitModal')) closeUnitModal();
+  else if (isOpen('quickFillModal')) closeQuickFill();
+}
+
+// Phone Back button closes the open window instead of leaving the app; focus moves into the window and back
+(function initLayers() {
+  const layers = [...document.querySelectorAll('.modal-backdrop')];
+  const focusBefore = new Map();
+  let inHistory = Boolean(history.state?.layer);
+  let ignorePop = false;
+  function sync() {
+    const open = layers.some(l => l.classList.contains('open'));
+    if (open && !inHistory && !ignorePop) { history.pushState({ layer: 1 }, ''); inHistory = true; }
+    else if (!open && inHistory) { inHistory = false; ignorePop = true; history.back(); }
+  }
+  window.addEventListener('popstate', () => {
+    if (ignorePop) ignorePop = false;
+    else { inHistory = false; closeTopLayer(); }
+    sync();
+  });
+  const observer = new MutationObserver(() => {
+    layers.forEach(l => {
+      const open = l.classList.contains('open');
+      if (open && !focusBefore.has(l)) {
+        focusBefore.set(l, document.activeElement);
+        l.querySelector('.close-btn').focus({ preventScroll: true });
+      } else if (!open && focusBefore.has(l)) {
+        focusBefore.get(l)?.focus?.({ preventScroll: true });
+        focusBefore.delete(l);
+      }
+    });
+    sync();
+  });
+  layers.forEach(l => observer.observe(l, { attributes: true, attributeFilter: ['class'] }));
+})();
+
 // Desktop Keyboard Shortcuts (Esc, ArrowLeft/ArrowRight, Space in Reader)
 document.addEventListener('keydown', (e) => {
   const tag = (document.activeElement?.tagName || '').toLowerCase();
   const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
 
-  if (e.key === 'Escape') {
-    if (document.getElementById('guideModal')?.classList.contains('open')) { closeGuideModal(); return; }
-    if (document.getElementById('shareCardModal')?.classList.contains('open')) { closeShareCardModal(); return; }
-    if (document.getElementById('readerModal')?.classList.contains('open')) {
-      if (readerActiveTjRule) { closeTajweedExplain(); return; }
-      if (readerSelectedKey) { closeAyahEditor(); return; }
-      closePageReader(); return;
-    }
-    if (document.getElementById('fullMapModal')?.classList.contains('open')) { closeFullMapModal(); return; }
-    if (document.getElementById('unitModal')?.classList.contains('open')) { closeUnitModal(); return; }
-    if (document.getElementById('quickFillModal')?.classList.contains('open')) { closeQuickFill(); return; }
-    return;
-  }
+  if (e.key === 'Escape') { closeTopLayer(); return; }
 
   if (typing) return;
+  if (e.key === 'Enter' && document.activeElement?.classList.contains('ayah-span')) { document.activeElement.click(); return; }
   if (readerPage) {
     if (e.key === 'ArrowLeft') { e.preventDefault(); navigateReaderPage(1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); navigateReaderPage(-1); }
-    else if (e.code === 'Space') { e.preventDefault(); toggleReaderMask(); }
+    else if (e.code === 'Space' && tag !== 'button') { e.preventDefault(); toggleReaderMask(); }
   }
 });
 
 // Boot
+purgeOldCaches();
 applyTheme();
 initQuickFillSelects();
 initReciterSelect();
