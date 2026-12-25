@@ -183,3 +183,80 @@ test('Tajweed multi-select filter toggles multiple rules simultaneously and rese
   assert.equal(f, 'all');
   assert.equal(run(`doesRuleMatchFilter('madda_obligatory', '${f}')`), true);
 });
+
+test('Page Bridges builds consecutive memorized pairs prioritizing weak and shaky pages', () => {
+  const { run } = loadApp();
+  const pages = {
+    1: { status: 'mastered' },
+    2: { status: 'mastered' },
+    // gap at page 3 -> (2,3) and (3,4) must NOT be paired
+    4: { status: 'shaky' },
+    5: { status: 'mastered' },
+    10: { status: 'mastered' },
+    11: { status: 'weak' }
+  };
+  const pairs = run(`buildConsecutiveBridgePairs(${JSON.stringify(pages)})`);
+  assert.deepEqual(pairs.map(x => [x.p, x.nextP]), [[10, 11], [4, 5], [1, 2]]);
+  assert.equal(pairs[0].priority, 2); // weak first
+  assert.equal(pairs[1].priority, 1); // shaky second
+  assert.equal(pairs[2].priority, 0); // mastered third
+
+  // Less than 2 consecutive pages -> empty
+  const isolated = { 1: { status: 'mastered' }, 3: { status: 'mastered' }, 5: { status: 'weak' } };
+  assert.deepEqual(run(`buildConsecutiveBridgePairs(${JSON.stringify(isolated)})`), []);
+
+  // Short final ayah (< 4 words) automatically includes previous ayah for context
+  const curAyahs = [
+    { key: '78:1', surah: 78, surahName: 'النبأ', ayah: 1, text: 'عَمَّ يَتَسَاءَلُونَ عَنِ النَّبَإِ الْعَظِيمِ' },
+    { key: '78:2', surah: 78, surahName: 'النبأ', ayah: 2, text: 'كَلَّا سَيَعْلَمُونَ' }
+  ];
+  const nextAyahs = [
+    { key: '78:3', surah: 78, surahName: 'النبأ', ayah: 3, text: 'ثُمَّ كَلَّا سَيَعْلَمُونَ أَلَمْ نَجْعَلِ الْأَرْضَ مِهَادًا' },
+    { key: '78:4', surah: 78, surahName: 'النبأ', ayah: 4, text: 'وَالْجِبَالَ أَوْتَادًا وَخَلَقْنَاكُمْ أَزْوَاجًا' }
+  ];
+  const prompt = run(`buildBridgePrompt(${JSON.stringify(curAyahs)}, ${JSON.stringify(nextAyahs)}, 582, 583)`);
+  assert.equal(prompt.promptAyahs.length, 2);
+  assert.equal(prompt.openingAyah.key, '78:3');
+});
+
+test('Listener Mode cycles marks and recommends accurate ratings', () => {
+  const { run } = loadApp();
+  assert.equal(run(`cycleListenerMark('')`), 'hesitation');
+  assert.equal(run(`cycleListenerMark('hesitation')`), 'mistake');
+  assert.equal(run(`cycleListenerMark('mistake')`), '');
+
+  // 0 mistakes & 0 hesitations -> mastered
+  assert.equal(run(`recommendListenerRating(0, 0)`), 'mastered');
+  // 1-2 total issues with at most 1 mistake -> shaky
+  assert.equal(run(`recommendListenerRating(0, 1)`), 'shaky');
+  assert.equal(run(`recommendListenerRating(0, 2)`), 'shaky');
+  assert.equal(run(`recommendListenerRating(1, 0)`), 'shaky');
+  assert.equal(run(`recommendListenerRating(1, 1)`), 'shaky');
+  // 2+ mistakes OR 3+ total issues -> weak
+  assert.equal(run(`recommendListenerRating(2, 0)`), 'weak');
+  assert.equal(run(`recommendListenerRating(0, 3)`), 'weak');
+  assert.equal(run(`recommendListenerRating(1, 2)`), 'weak');
+});
+
+test('Error Cleaning tracks cleanStreak, resets on mistake, graduates at 2, and stays backward-compatible', () => {
+  const { run } = loadApp();
+  // Legacy bookmark without cleanStreak defaults safely to 0
+  const step1 = run(`applyErrorCleaningOutcome({ key: '2:80' }, true)`);
+  assert.deepEqual(step1, { nextStreak: 1, graduated: false });
+
+  // Second consecutive clean pass graduates at streak >= 2
+  const step2 = run(`applyErrorCleaningOutcome({ key: '2:80', cleanStreak: 1 }, true)`);
+  assert.deepEqual(step2, { nextStreak: 2, graduated: true });
+
+  // Hesitation / mistake resets streak back to 0
+  const fail = run(`applyErrorCleaningOutcome({ key: '2:80', cleanStreak: 1 }, false)`);
+  assert.deepEqual(fail, { nextStreak: 0, graduated: false });
+
+  // sanitizeBackup preserves valid cleanStreak and ignores invalid values
+  const out = run(`sanitizeBackup({ pages: {}, ayahBookmarks: {
+    a: { surah: 2, ayah: 80, page: 12, reason: 'forget', cleanStreak: 1 },
+    b: { surah: 2, ayah: 81, page: 12, reason: 'start', cleanStreak: -5 }
+  } })`);
+  assert.equal(out.ayahBookmarks['2:80'].cleanStreak, 1);
+  assert.equal(out.ayahBookmarks['2:81'].cleanStreak, undefined);
+});

@@ -401,43 +401,66 @@
       </div>
 
       <div class="card" id="quizSetupCard">
-        <div class="seg-toggle" style="margin-bottom:14px;">
-          <button id="qModePassage" class="active" onclick="setQuizMode('passage')">أكمل من بداية الآية</button>
-          <button id="qModeTurn" onclick="setQuizMode('pageturn')">قلب الصفحة</button>
-          <button id="qModePages" onclick="setQuizMode('pages')">برقم الصفحة</button>
+        <div class="quiz-mode-grid" role="radiogroup" aria-label="اختر نوع الاختبار">
+          <button class="quiz-mode-card active" id="qModePassage" onclick="setQuizMode('passage')" aria-pressed="true">
+            <span class="qmc-title">أكمل من بداية الآية</span>
+            <span class="qmc-sub">مقطع ~نصف صفحة</span>
+          </button>
+          <button class="quiz-mode-card" id="qModeBridges" onclick="setQuizMode('bridges')" aria-pressed="false">
+            <span class="qmc-title">جسور الصفحات</span>
+            <span class="qmc-sub">نهاية ص ← بداية التالية</span>
+          </button>
+          <button class="quiz-mode-card" id="qModeCleanup" onclick="setQuizMode('cleanup')" aria-pressed="false">
+            <span class="qmc-head-row">
+              <span class="qmc-title">تنظيف الأخطاء</span>
+              <span class="qmc-badge empty" id="quizCleanupBadge">0</span>
+            </span>
+            <span class="qmc-sub">تثبيت الآيات المعلّمة</span>
+          </button>
+          <button class="quiz-mode-card" id="qModePages" onclick="setQuizMode('pages')" aria-pressed="false">
+            <span class="qmc-title">برقم الصفحة</span>
+            <span class="qmc-sub">تسميع أوفلاين</span>
+          </button>
         </div>
-        <p class="help-text" id="quizModeDesc" style="margin:-6px 0 12px;">يعرض لك بداية آية من محفوظك لتكمل التسميع (~نصف صفحة / 5–6 آيات)، مع دعم الاستمرار للصفحة التالية تلقائياً.</p>
-        <div class="grid-2" style="margin-bottom:12px;">
-          <div>
-            <label id="quizCountLabel" style="font-size:0.8rem;font-weight:700;color:var(--muted);">عدد المقاطع في الاختبار</label>
-            <select id="quizCount" class="select" style="width:100%;margin-top:5px;">
-              <option value="5">5 أسئلة (سريع)</option>
-              <option value="10">10 أسئلة (متوسط)</option>
-              <option value="15">15 سؤالاً (مكثف)</option>
-            </select>
+
+        <p class="help-text" id="quizModeDesc" style="margin:0 0 12px;">يعرض لك بداية آية من محفوظك لتكمل التسميع (~نصف صفحة / 5–6 آيات)، مع دعم الاستمرار للصفحة التالية تلقائياً.</p>
+
+        <div id="quizOptionsWrap">
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div>
+              <label id="quizCountLabel" style="font-size:0.8rem;font-weight:700;color:var(--muted);">عدد المقاطع في الاختبار</label>
+              <select id="quizCount" class="select" style="width:100%;margin-top:5px;">
+                <option value="5">5 أسئلة (سريع)</option>
+                <option value="10">10 أسئلة (متوسط)</option>
+                <option value="15">15 سؤالاً (مكثف)</option>
+              </select>
+            </div>
+            <div id="quizScopeField">
+              <label style="font-size:0.8rem;font-weight:700;color:var(--muted);">نطاق الاختبار</label>
+              <select id="quizScope" class="select" style="width:100%;margin-top:5px;" onchange="onQuizScopeChange()">
+                <option value="weighted">ذكي موزون (يركز على الأضعف والمتأخر)</option>
+                <option value="weakShaky">ضعيفة وتحتاج تثبيت فقط</option>
+                <option value="bookmarked">الصفحات التي فيها آيات معلّمة</option>
+                <option value="allMemorized">كل المحفوظ بشكل متساوٍ</option>
+                <option value="surah">سورة محددة</option>
+                <option value="juz">جزء محدد</option>
+              </select>
+            </div>
           </div>
-          <div>
-            <label style="font-size:0.8rem;font-weight:700;color:var(--muted);">نطاق الاختبار</label>
-            <select id="quizScope" class="select" style="width:100%;margin-top:5px;" onchange="onQuizScopeChange()">
-              <option value="weighted">ذكي موزون (يركز على الأضعف والمتأخر)</option>
-              <option value="weakShaky">ضعيفة وتحتاج تثبيت فقط</option>
-              <option value="bookmarked">الصفحات التي فيها آيات معلّمة</option>
-              <option value="allMemorized">كل المحفوظ بشكل متساوٍ</option>
-              <option value="surah">سورة محددة</option>
-              <option value="juz">جزء محدد</option>
-            </select>
+          <div id="quizUnitWrap" style="display:none;margin-bottom:12px;">
+            <label id="quizUnitLabel" style="font-size:0.8rem;font-weight:700;color:var(--muted);">اختر السورة:</label>
+            <select id="quizSurahSelect" class="select" style="width:100%;margin-top:5px;"></select>
+            <select id="quizJuzSelect" class="select" style="width:100%;margin-top:5px;display:none;"></select>
           </div>
+          <label class="quiz-opt-row" id="quizSurahToggleRow">
+            <input type="checkbox" id="quizShowSurahToggle" checked onchange="setQuizShowSurah(this.checked)" />
+            <span>إظهار اسم السورة مع السؤال</span>
+          </label>
         </div>
-        <div id="quizUnitWrap" style="display:none;margin-bottom:12px;">
-          <label id="quizUnitLabel" style="font-size:0.8rem;font-weight:700;color:var(--muted);">اختر السورة:</label>
-          <select id="quizSurahSelect" class="select" style="width:100%;margin-top:5px;"></select>
-          <select id="quizJuzSelect" class="select" style="width:100%;margin-top:5px;display:none;"></select>
-        </div>
-        <label class="quiz-opt-row" id="quizSurahToggleRow">
-          <input type="checkbox" id="quizShowSurahToggle" checked onchange="setQuizShowSurah(this.checked)" />
-          <span>إظهار اسم السورة مع بداية الآية</span>
-        </label>
-        <button class="btn btn-primary" style="width:100%;" onclick="startQuiz()">ابدأ الاختبار الآن</button>
+
+        <div id="quizCleanupNotice" style="display:none;"></div>
+
+        <button class="btn btn-primary" id="quizStartBtn" style="width:100%;" onclick="startQuiz()">ابدأ الاختبار الآن</button>
       </div>
 
       <div id="quizStage" style="display:none;"></div>
@@ -736,9 +759,9 @@
   </div>
 
   <!-- Quran Page Reader & Ayah Bookmark Modal -->
-  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="readerTitle" id="readerModal" style="z-index:130;" onclick="if(event.target===this) closePageReader()">
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="readerTitle" id="readerModal" style="z-index:130;" onclick="if(event.target===this && !listenerSession.active) closePageReader()">
     <div class="modal">
-      <div class="modal-head">
+      <div class="modal-head" id="readerNormalHead">
         <div>
           <h2 id="readerTitle">صفحة 1</h2>
           <div id="readerSub" style="font-size:0.76rem;color:var(--muted);"></div>
@@ -753,16 +776,35 @@
           </button>
         </div>
       </div>
+
+      <!-- Sticky Listener Mode Top Bar (shown only when Listener Mode is active) -->
+      <div class="modal-head listener-topbar" id="listenerTopBar" style="display:none;">
+        <div class="listener-counters" id="listenerCounters">
+          <span class="lc-mistake">أخطاء: <b>0</b></span>
+          <span class="lc-sep" aria-hidden="true">·</span>
+          <span class="lc-hesitation">تردد: <b>0</b></span>
+        </div>
+        <div class="listener-top-actions">
+          <button class="btn btn-primary btn-sm" onclick="openListenerSummary()">إنهاء التسميع</button>
+          <button class="btn btn-outline btn-sm" onclick="cancelListenerMode()">إلغاء</button>
+        </div>
+      </div>
+
       <div class="modal-body">
         <div class="reader-toolbar">
           <div class="actions-row">
             <button class="btn btn-outline btn-sm" id="btnTajweedToggle" onclick="toggleTajweedMode()">تجويد</button>
             <button class="btn btn-outline btn-sm" id="btnAudioToggle" onclick="toggleAudioBar()">استماع</button>
+            <button class="btn btn-outline btn-sm" id="btnListenerToggle" onclick="startListenerMode()">وضع المُسمّع</button>
             <div class="font-stepper" title="تغيير حجم خط المصحف">
               <button onclick="adjustReaderFont(1)" aria-label="تكبير الخط">أ+</button>
               <button onclick="adjustReaderFont(-1)" aria-label="تصغير الخط">أ-</button>
             </div>
           </div>
+        </div>
+
+        <div class="listener-helper" id="listenerHelper" style="display:none;">
+          اضغط على الآية مرة للتردد، مرتين للخطأ، وثالثة لإلغاء التحديد.
         </div>
 
         <div class="tajweed-bar" id="tajweedBar" style="display:none;">
@@ -853,6 +895,25 @@
         <div class="ayah-quote" id="tafsirAyahQuote"></div>
         <div class="tafsir-text" id="tafsirModalContent"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- Listener Mode Post-Recitation Summary Sheet -->
+  <div class="modal-backdrop listener-summary-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="listenerSummaryTitle" id="listenerSummaryModal"
+    onclick="if(event.target===this) closeListenerSummary()">
+    <div class="modal tafsir-modal">
+      <div class="modal-head tafsir-modal-head">
+        <div style="min-width:0;">
+          <h2 id="listenerSummaryTitle">ملخص جلسة التسميع</h2>
+          <div class="tafsir-modal-sub" id="listenerSummarySub"></div>
+        </div>
+        <button class="btn btn-outline btn-sm tafsir-close-btn close-btn" onclick="closeListenerSummary()"
+          aria-label="العودة للقارئ">
+          <span>عودة</span>
+        </button>
+      </div>
+      <div class="modal-body" id="listenerSummaryBody"></div>
     </div>
   </div>
 
