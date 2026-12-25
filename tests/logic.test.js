@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
-function loadApp(saved = {}) {
+function loadApp(saved = {}, extraGlobals = {}) {
   const stub = new Proxy(function () {}, {
     get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? function* () {} : k === 'length' ? 0 : k === 'value' ? '' : stub,
     set: () => true, apply: () => stub, construct: () => stub
@@ -14,13 +14,17 @@ function loadApp(saved = {}) {
   const localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } };
   const ctx = vm.createContext({
     document: stub, navigator: {}, history: { state: null }, localStorage, Audio: stub, MutationObserver: stub,
-    requestAnimationFrame() {}, setTimeout() {}, clearTimeout() {}, console
+    requestAnimationFrame() {}, setTimeout() {}, clearTimeout() {}, console, ...extraGlobals
   });
   ctx.window = ctx;
   ctx.addEventListener = () => {};
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   vm.runInContext(read('data.js') + read('app.js'), ctx);
-  return { run: code => JSON.parse(vm.runInContext(`JSON.stringify(${code})`, ctx) ?? 'null'), store };
+  return {
+    run: code => JSON.parse(vm.runInContext(`JSON.stringify(${code})`, ctx) ?? 'null'),
+    runAsync: code => vm.runInContext(code, ctx),
+    store
+  };
 }
 
 test('page tables match the Madinah Mushaf', () => {
@@ -259,4 +263,79 @@ test('Error Cleaning tracks cleanStreak, resets on mistake, graduates at 2, and 
   } })`);
   assert.equal(out.ayahBookmarks['2:80'].cleanStreak, 1);
   assert.equal(out.ayahBookmarks['2:81'].cleanStreak, undefined);
+});
+
+test('bundled 604-page Mushaf dataset matches Madinah pagination, 114 surahs, 6236 ayahs, and Juz starts', () => {
+  const { run } = loadApp();
+  const dataPath = path.join(__dirname, '..', 'data', 'mushaf-uthmani-604.json');
+  const dataset = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+  const surahsTable = run('SURAHS');
+  const juzStarts = run('JUZ_STARTS');
+
+  assert.equal(Object.keys(dataset.pages).length, 604);
+  let totalAyahs = 0;
+  const surahBounds = new Map();
+  const juzFirstPage = new Map();
+
+  for (let p = 1; p <= 604; p++) {
+    const arr = dataset.pages[String(p)];
+    assert.ok(Array.isArray(arr) && arr.length > 0, `Page ${p} must be non-empty`);
+    for (const [sNum, aNum, text, juz] of arr) {
+      assert.ok(sNum >= 1 && sNum <= 114 && aNum >= 1 && text.length > 0);
+      totalAyahs++;
+      if (!surahBounds.has(sNum)) surahBounds.set(sNum, { start: p, end: p });
+      else {
+        const b = surahBounds.get(sNum);
+        b.start = Math.min(b.start, p);
+        b.end = Math.max(b.end, p);
+      }
+      if (!juzFirstPage.has(juz)) juzFirstPage.set(juz, p);
+      else juzFirstPage.set(juz, Math.min(juzFirstPage.get(juz), p));
+    }
+  }
+
+  assert.equal(totalAyahs, 6236);
+  assert.equal(surahBounds.size, 114);
+  for (const s of surahsTable) {
+    assert.deepEqual(surahBounds.get(s.id), { start: s.start, end: s.end });
+  }
+  assert.equal(juzFirstPage.get(7), 121);
+  assert.equal(juzFirstPage.get(11), 201);
+  for (let j = 1; j <= 30; j++) {
+    assert.equal(juzFirstPage.get(j), juzStarts[j - 1]);
+  }
+});
+
+test('fetchQuranPage loads all pages 100% offline from bundled Mushaf without external API calls', async () => {
+  const dataPath = path.join(__dirname, '..', 'data', 'mushaf-uthmani-604.json');
+  const rawJson = fs.readFileSync(dataPath, 'utf8');
+  let localFetches = 0;
+  const offlineFetch = async (url) => {
+    if (String(url).includes('mushaf-uthmani-604.json')) {
+      localFetches++;
+      return { ok: true, status: 200, json: async () => JSON.parse(rawJson) };
+    }
+    throw new Error(`Offline mode: blocked external request to ${url}`);
+  };
+
+  const { runAsync } = loadApp({}, { fetch: offlineFetch });
+  const [p1, p2, p121, p187, p201, p604] = await runAsync(
+    'Promise.all([1, 2, 121, 187, 201, 604].map(n => fetchQuranPage(n)))'
+  );
+
+  // Single lazy fetch shared across all concurrent page loads
+  assert.equal(localFetches, 1);
+  // Al-Fatiha 1:1 retains Basmalah
+  assert.ok(p1[0].text.includes('بِسْمِ'));
+  // Al-Baqarah 2:1 strips Basmalah (printed separately by reader)
+  assert.equal(p2[0].key, '2:1');
+  assert.ok(!p2[0].text.includes('بِسْمِ'));
+  // Juz 7 starts on page 121, Juz 11 starts on page 201
+  assert.ok(p121.some(a => a.juz === 7));
+  assert.ok(p201.some(a => a.juz === 11));
+  // At-Tawbah 9:1 on page 187 has no Basmalah
+  const tawbah1 = p187.find(a => a.key === '9:1');
+  assert.ok(tawbah1 && !tawbah1.text.includes('بِسْمِ'));
+  // Page 604 ends with Surah 114 (An-Nas)
+  assert.equal(p604[p604.length - 1].surah, 114);
 });

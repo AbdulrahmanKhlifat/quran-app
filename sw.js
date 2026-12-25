@@ -1,10 +1,11 @@
-const CACHE_NAME = 'atqin-cache-v20';
+const CACHE_NAME = 'atqin-cache-v21';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './data.js',
   './app.js',
+  './data/mushaf-uthmani-604.json',
   './manifest.json',
   './icon.png',
   './icon-192.png',
@@ -38,11 +39,11 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Only cache-first for same-origin app shell assets; let external APIs/audio stream normally
+  // Only cache-first for same-origin app shell & bundled Mushaf assets; let external APIs/audio stream normally
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(req).then((cached) => {
+    caches.match(req, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
       return fetch(req).then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
@@ -50,7 +51,9 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
         }
         return res;
-      }).catch(() => req.mode === 'navigate' ? caches.match('./index.html') : Response.error());
+      }).catch(() => req.mode === 'navigate'
+        ? caches.match('./index.html', { ignoreSearch: true })
+        : Response.error());
     })
   );
 });

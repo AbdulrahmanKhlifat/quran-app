@@ -9,9 +9,13 @@ const LAST_PAGE_KEY = 'miqyas_last_page_v1';
 const HINTS_STORAGE_KEY = 'atqin_hints_v1';
 // ضع رابط نموذج الملاحظات هنا (Google Form أو Tally) — سطر واحد يحدّث جميع أزرار الملاحظات في التطبيق
 const FEEDBACK_URL = 'https://forms.gle/REPLACE_WITH_YOUR_FORM_ID';
+const BUNDLED_MUSHAF_URL = './data/mushaf-uthmani-604.json';
 const QURAN_CACHE_MAX = 65;
 const TAJWEED_CACHE_MAX = 40;
 const TAJWEED_CACHE_MS = 7 * 86400000; // Quran Foundation terms: keep their content one week at most
+let bundledMushafPages = null;
+let bundledMushafPromise = null;
+const hydratedPageCache = new Map();
 
 function defaultState() {
   return {
@@ -1509,13 +1513,13 @@ function updateStorageUsageUI() {
     const qRaw = localStorage.getItem(QURAN_CACHE_KEY) || '';
     const tRaw = localStorage.getItem(TAJWEED_CACHE_KEY) || '';
     const dataKB = (getStorageBytes(dataRaw) / 1024).toFixed(1);
-    const cachePages = Object.keys(_readCacheObj(QURAN_CACHE_KEY)).length;
     const tjPages = Object.keys(_readCacheObj(TAJWEED_CACHE_KEY)).length;
     const cacheKB = ((getStorageBytes(qRaw) + getStorageBytes(tRaw)) / 1024).toFixed(0);
     const totalKB = ((getStorageBytes(dataRaw) + getStorageBytes(qRaw) + getStorageBytes(tRaw)) / 1024).toFixed(0);
-    el.textContent = `المساحة المستخدمة محلياً: ~${totalKB} KB من ~5,120 KB (بياناتك: ${dataKB} KB · كاش القراءة: ${cachePages} ص · كاش التجويد: ${tjPages} ص ≈ ${cacheKB} KB · الصوتيات: بث مباشر 0 KB)`;
+    const mushafStatus = bundledMushafPages ? 'المصحف كاملاً (604 صفحة) جاهز أوفلاين ✓' : 'المصحف المدمج (604 صفحة) متاح أوفلاين';
+    el.textContent = `${mushafStatus} · بياناتك: ${dataKB} KB · كاش التجويد: ${tjPages} ص (${cacheKB} KB) · الإجمالي المحلي: ~${totalKB} KB · الصوتيات: بث مباشر`;
   } catch {
-    el.textContent = 'المساحة المستخدمة محلياً: خفيفة وآمنة.';
+    el.textContent = 'المصحف كاملاً (604 صفحة) جاهز أوفلاين · المساحة المحلية خفيفة وآمنة.';
   }
 }
 
@@ -1983,13 +1987,77 @@ function stripLeadingBasmala(text, surahNum, ayahNum) {
   return letters === 'بسم الله الرحمن الرحيم' ? words.slice(4).join(' ') : clean;
 }
 
+function mapBundledPageAyahs(pageNum, tuples) {
+  const pNum = Number(pageNum);
+  return tuples.map(t => {
+    const sNum = Number(t[0]);
+    const aNum = Number(t[1]);
+    const rawText = String(t[2] || '');
+    const juz = Number(t[3]) || 0;
+    const hizbQuarter = Number(t[4]) || 0;
+    return {
+      key: `${sNum}:${aNum}`,
+      surah: sNum,
+      surahName: getSurahName(sNum),
+      ayah: aNum,
+      page: pNum,
+      juz,
+      hizbQuarter,
+      text: stripLeadingBasmala(rawText, sNum, aNum)
+    };
+  });
+}
+
+async function loadBundledMushaf() {
+  if (bundledMushafPages) return bundledMushafPages;
+  if (bundledMushafPromise) return bundledMushafPromise;
+  bundledMushafPromise = (async () => {
+    try {
+      const res = await fetch(BUNDLED_MUSHAF_URL);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const pages = json?.pages;
+      if (!pages || typeof pages !== 'object' || Object.keys(pages).length < 604) {
+        throw new Error('Invalid bundled mushaf data');
+      }
+      bundledMushafPages = pages;
+      updateStorageUsageUI();
+      return bundledMushafPages;
+    } catch {
+      bundledMushafPromise = null;
+      return null;
+    }
+  })();
+  return bundledMushafPromise;
+}
+
 async function fetchQuranPage(pageNum) {
-  const cached = _touchCacheLRU(QURAN_CACHE_KEY, pageNum);
+  const p = Number(pageNum);
+  if (!isPageNumber(p)) throw new Error('رقم صفحة غير صالح');
+
+  // 1. Fast path: already hydrated in memory (0ms, zero localStorage churn)
+  const mem = hydratedPageCache.get(p);
+  if (mem) return mem;
+
+  // 2. Primary offline-first source: bundled 604-page Tanzil Uthmani JSON (precached by SW)
+  const bundled = await loadBundledMushaf();
+  const tuples = bundled?.[String(p)];
+  if (Array.isArray(tuples) && tuples.length) {
+    const mapped = mapBundledPageAyahs(p, tuples);
+    hydratedPageCache.set(p, mapped);
+    return mapped;
+  }
+
+  // 3. Fallback: existing localStorage LRU cache
+  const cached = _touchCacheLRU(QURAN_CACHE_KEY, p);
   if (Array.isArray(cached) && cached.length) {
+    hydratedPageCache.set(p, cached);
     return cached;
   }
+
+  // 4. Tertiary network fallback: AlQuran Cloud -> Quran.com
   try {
-    const res = await fetch(`https://api.alquran.cloud/v1/page/${pageNum}/quran-uthmani`);
+    const res = await fetch(`https://api.alquran.cloud/v1/page/${p}/quran-uthmani`);
     if (res.ok) {
       const json = await res.json();
       const rawAyahs = json?.data?.ayahs || [];
@@ -2002,17 +2070,18 @@ async function fetchQuranPage(pageNum) {
             surah: sNum,
             surahName: getSurahName(sNum),
             ayah: aNum,
-            page: pageNum,
+            page: p,
             text: stripLeadingBasmala(a.text, sNum, aNum)
           };
         });
-        savePageToCache(pageNum, mapped);
+        hydratedPageCache.set(p, mapped);
+        savePageToCache(p, mapped);
         return mapped;
       }
     }
   } catch {}
 
-  const res2 = await fetch(`https://api.quran.com/api/v4/verses/by_page/${pageNum}?fields=text_uthmani&per_page=50`);
+  const res2 = await fetch(`https://api.quran.com/api/v4/verses/by_page/${p}?fields=text_uthmani&per_page=50`);
   if (!res2.ok) throw new Error('تعذر جلب الصفحة من الإنترنت');
   const json2 = await res2.json();
   const verses = json2?.verses || [];
@@ -2025,7 +2094,7 @@ async function fetchQuranPage(pageNum) {
       surah: sNum,
       surahName: getSurahName(sNum),
       ayah: aNum,
-      page: pageNum,
+      page: p,
       text: v.text_uthmani.trim()
     };
   }); // not saved: Quran Foundation content may not be stored for longer than a week
@@ -3433,10 +3502,9 @@ async function loadCleanupQuestion() {
   quizState.cleanupQ = { bm, prevAyah: null, openingCue: extractAyahOpening(bm.text || '') };
   renderQuizCard();
 
-  // Try to load previous ayah on the same page/Surah (cache-first, graceful offline fallback)
+  // Try to load previous ayah on the same page/Surah (bundled 604-page offline-first)
   try {
-    const cachedPage = _readCacheObj(QURAN_CACHE_KEY)[String(bm.page)];
-    const ayahs = cachedPage || await fetchQuranPage(bm.page).catch(() => null);
+    const ayahs = await fetchQuranPage(bm.page).catch(() => null);
     if (!quizState || quizState.mode !== 'cleanup' || quizState.cleanupQueue[quizState.index] !== key) return;
     let prevAyah = null;
     if (Array.isArray(ayahs) && ayahs.length) {
@@ -5393,6 +5461,13 @@ initQuickFillSelects();
 initReciterSelect();
 updateStorageUsageUI();
 renderAll();
+
+// Non-blocking background hydration of bundled 604-page Mushaf after initial paint
+(() => {
+  const warm = () => { if (typeof fetch === 'function') loadBundledMushaf().catch(() => {}); };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 2500 });
+  else setTimeout(warm, 1200);
+})();
 
 // Protect progress: persistent storage + backup reminder every 3 weeks
 (() => {
