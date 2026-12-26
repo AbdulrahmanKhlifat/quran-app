@@ -643,3 +643,21 @@ test('Share Card RTL ratio and Arabic days pluralization helpers format cleanly 
   assert.equal(run(`formatArabicDays(-2)`), '0 أيام');
   assert.equal(run(`isFeedbackConfigured()`), false);
 });
+
+test('computeMapGridNavPage navigates 604-page RTL map grid cleanly and clamps bounds', () => {
+  const { run } = loadApp();
+  // RTL: ArrowLeft advances (+1), ArrowRight goes back (-1)
+  assert.equal(run(`computeMapGridNavPage(1, 'ArrowLeft', 21)`), 2);
+  assert.equal(run(`computeMapGridNavPage(1, 'ArrowRight', 21)`), 1);
+  assert.equal(run(`computeMapGridNavPage(604, 'ArrowLeft', 21)`), 604);
+  assert.equal(run(`computeMapGridNavPage(604, 'ArrowRight', 21)`), 603);
+  // Desktop 21-col row step vs Mobile 7-col row step
+  assert.equal(run(`computeMapGridNavPage(1, 'ArrowDown', 21)`), 22);
+  assert.equal(run(`computeMapGridNavPage(22, 'ArrowUp', 21)`), 1);
+  assert.equal(run(`computeMapGridNavPage(1, 'ArrowDown', 7)`), 8);
+  assert.equal(run(`computeMapGridNavPage(5, 'ArrowUp', 7)`), 1);
+  assert.equal(run(`computeMapGridNavPage(600, 'ArrowDown', 21)`), 604);
+  // Home / End
+  assert.equal(run(`computeMapGridNavPage(150, 'Home', 21)`), 1);
+  assert.equal(run(`computeMapGridNavPage(150, 'End', 21)`), 604);
+});

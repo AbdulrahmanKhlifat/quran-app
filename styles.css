@@ -34,7 +34,7 @@
   --primary-border: rgba(21, 84, 61, 0.24);
 
   /* Quiet Gold/Bronze — used sparingly */
-  --gold: #8a6922;
+  --gold: #735412;
   --gold-soft: rgba(184, 147, 74, 0.10);
   --gold-border: rgba(184, 147, 74, 0.36);
 
@@ -91,13 +91,13 @@
   --gold-soft: rgba(201, 164, 92, 0.12);
   --gold-border: rgba(201, 164, 92, 0.36);
 
-  --mastered: #2ba074;
+  --mastered: #3cc490;
   --mastered-bg: rgba(43, 160, 116, 0.13);
   --mastered-border: rgba(43, 160, 116, 0.34);
-  --shaky: #d4943a;
+  --shaky: #e0a043;
   --shaky-bg: rgba(212, 148, 58, 0.12);
   --shaky-border: rgba(212, 148, 58, 0.34);
-  --weak: #d95b6a;
+  --weak: #f27c89;
   --weak-bg: rgba(217, 91, 106, 0.12);
   --weak-border: rgba(217, 91, 106, 0.34);
   --none: #64706b;
@@ -162,6 +162,24 @@ button { cursor: pointer; border: none; background: none; padding: 0; }
 button:disabled { opacity: 0.42; cursor: not-allowed; pointer-events: none; }
 svg { display: block; flex-shrink: 0; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.skip-link {
+  position: fixed;
+  top: -120px;
+  inset-inline-start: 14px;
+  z-index: 300;
+  background: var(--primary);
+  color: var(--primary-ink);
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+}
+.skip-link:focus {
+  top: 12px;
+}
 
 @media (pointer: coarse) {
   input, textarea, select { font-size: 16px; }
@@ -997,7 +1015,6 @@ svg { display: block; flex-shrink: 0; }
   border-radius: 11px;
   padding: 10px 13px;
   font-size: 0.86rem;
-  outline: none;
   transition: border-color 140ms, background-color 140ms;
   color: var(--text);
   max-width: 100%;
@@ -1005,6 +1022,10 @@ svg { display: block; flex-shrink: 0; }
 .input::placeholder, .textarea::placeholder { color: var(--muted); opacity: 0.85; }
 .input:focus, .select:focus, .textarea:focus {
   border-color: var(--primary);
+}
+.input:focus-visible, .select:focus-visible, .textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 .search-input {
   width: 100%;
@@ -1571,7 +1592,7 @@ svg { display: block; flex-shrink: 0; }
   font-family: 'Cairo', sans-serif;
   font-size: 0.7rem;
   font-weight: 800;
-  color: #8a6922;
+  color: #735412;
   margin-inline: 3px 5px;
   vertical-align: middle;
 }
@@ -1776,7 +1797,6 @@ svg { display: block; flex-shrink: 0; }
 .grade-btn-sub {
   font-size: 0.64rem;
   font-weight: 600;
-  opacity: 0.85;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2585,29 +2605,51 @@ body:has(.modal-backdrop.open) { overflow: hidden; }
 .juz-cells {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  gap: 3px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
 }
-@media (min-width: 560px) { .juz-cells { grid-template-columns: repeat(20, minmax(0, 1fr)); } }
+@media (min-width: 560px) { .juz-cells { grid-template-columns: repeat(21, minmax(0, 1fr)); gap: 3px; } }
 .mcell {
-  aspect-ratio: 1 / 1;
-  min-height: 20px;
-  border-radius: 4px;
+  min-height: 38px;
+  border-radius: 6px;
   border: 1px solid transparent;
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 0.56rem;
+  font-size: 0.72rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   display: grid;
   place-items: center;
   cursor: pointer;
   position: relative;
+  padding: 0;
+}
+@media (min-width: 560px) {
+  .mcell {
+    aspect-ratio: 1 / 1;
+    min-height: 22px;
+    border-radius: 4px;
+    font-size: 0.56rem;
+  }
 }
 .mcell.st-mastered { background: var(--mastered); color: var(--primary-ink); }
 .mcell.st-shaky { background: #d4943a; color: #1b1102; }
 .mcell.st-weak { background: var(--weak); color: #ffffff; }
+[data-theme="dark"] .mcell.st-weak { color: #1b060a; }
 .mcell.st-overdue { background: var(--overdue); color: #ffffff; }
+[data-theme="dark"] .mcell.st-overdue { color: #120c24; }
+.mut-page-link {
+  color: var(--primary);
+  font-weight: 800;
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 2px 3px;
+  border-radius: 5px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mut-page-link:hover { background: var(--primary-soft); }
+}
 .mcell.has-bm::after {
   content: "";
   position: absolute;

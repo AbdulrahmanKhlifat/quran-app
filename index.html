@@ -38,9 +38,10 @@
 </head>
 
 <body>
+  <a class="skip-link" href="#mainContent">تخطّي إلى المحتوى الرئيسي</a>
 
   <!-- Demo Mode Active Strip -->
-  <div class="demo-banner" id="demoBanner">
+  <div class="demo-banner" id="demoBanner" role="region" aria-label="وضع المعاينة التجريبية">
     <div class="demo-banner-inner">
       <span>هذا مثال تجريبي — بياناتك لا تتأثر.</span>
       <button class="btn btn-gold btn-sm" onclick="exitDemoMode()">إنهاء</button>
@@ -76,30 +77,30 @@
           </svg>
           <span>تثبيت</span>
         </button>
-        <button class="icon-circle gold" onclick="openBookmarksView()" title="الآيات المعلّمة">
+        <button class="icon-circle gold" id="topBmBtn" onclick="openBookmarksView()" title="الآيات المعلّمة" aria-label="الآيات المعلّمة">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round">
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
           </svg>
-          <span class="icon-badge empty" id="topBmCount">0</span>
+          <span class="icon-badge empty" id="topBmCount" aria-hidden="true">0</span>
         </button>
         <button class="icon-circle" onclick="openGuideModal()" title="دليل الاستخدام السريع"
           aria-label="دليل الاستخدام">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
-            stroke-linecap="round" stroke-linejoin="round">
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="10" />
             <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
             <line x1="12" y1="17" x2="12.01" y2="17" />
           </svg>
         </button>
-        <button class="icon-circle" onclick="toggleTheme()" id="themeBtn" title="تبديل المظهر"></button>
+        <button class="icon-circle" onclick="toggleTheme()" id="themeBtn" title="تبديل المظهر" aria-label="تبديل المظهر"></button>
       </div>
     </div>
   </header>
 
   <!-- Desktop Navigation -->
-  <nav class="desktop-nav" id="desktopNav">
-    <button class="dtab active" data-tab="mushaf" onclick="switchTab('mushaf')">
+  <nav class="desktop-nav" id="desktopNav" aria-label="التنقل الرئيسي">
+    <button class="dtab active" data-tab="mushaf" aria-current="page" onclick="switchTab('mushaf')">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
         stroke-linecap="round" stroke-linejoin="round">
         <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
@@ -145,7 +146,7 @@
   </nav>
 
   <!-- Main Content -->
-  <main class="container">
+  <main class="container" id="mainContent">
     <div id="dashboardHeader">
       <!-- Compact Top Progress Snapshot (Hidden for new users) -->
       <section class="home-compact-bar" id="homeCompactBar" style="display:none;">
@@ -300,6 +301,7 @@
               </svg>
             </span>
             <input type="search" id="searchInput" class="input search-input"
+              aria-label="ابحث بسورة أو رقم صفحة من 1 إلى 604"
               placeholder="ابحث بسورة أو رقم صفحة (1–604)" oninput="onSearchInput()" />
         </div>
 
@@ -428,7 +430,7 @@
         <div id="quizOptionsWrap">
           <div class="grid-2" style="margin-bottom:12px;">
             <div>
-              <label id="quizCountLabel" style="font-size:0.8rem;font-weight:700;color:var(--muted);">عدد المقاطع في الاختبار</label>
+              <label id="quizCountLabel" for="quizCount" style="font-size:0.8rem;font-weight:700;color:var(--muted);">عدد المقاطع في الاختبار</label>
               <select id="quizCount" class="select" style="width:100%;margin-top:5px;">
                 <option value="5">5 أسئلة (سريع)</option>
                 <option value="10">10 أسئلة (متوسط)</option>
@@ -436,7 +438,7 @@
               </select>
             </div>
             <div id="quizScopeField">
-              <label style="font-size:0.8rem;font-weight:700;color:var(--muted);">نطاق الاختبار</label>
+              <label for="quizScope" style="font-size:0.8rem;font-weight:700;color:var(--muted);">نطاق الاختبار</label>
               <select id="quizScope" class="select" style="width:100%;margin-top:5px;" onchange="onQuizScopeChange()">
                 <option value="weighted">ذكي موزون (يركز على الأضعف والمتأخر)</option>
                 <option value="weakShaky">ضعيفة وتحتاج تثبيت فقط</option>
@@ -448,9 +450,9 @@
             </div>
           </div>
           <div id="quizUnitWrap" style="display:none;margin-bottom:12px;">
-            <label id="quizUnitLabel" style="font-size:0.8rem;font-weight:700;color:var(--muted);">اختر السورة:</label>
-            <select id="quizSurahSelect" class="select" style="width:100%;margin-top:5px;"></select>
-            <select id="quizJuzSelect" class="select" style="width:100%;margin-top:5px;display:none;"></select>
+            <label id="quizUnitLabel" for="quizSurahSelect" style="font-size:0.8rem;font-weight:700;color:var(--muted);">اختر السورة:</label>
+            <select id="quizSurahSelect" class="select" aria-label="اختر السورة للاختبار" style="width:100%;margin-top:5px;"></select>
+            <select id="quizJuzSelect" class="select" aria-label="اختر الجزء للاختبار" style="width:100%;margin-top:5px;display:none;"></select>
           </div>
           <label class="quiz-opt-row" id="quizSurahToggleRow">
             <input type="checkbox" id="quizShowSurahToggle" checked onchange="setQuizShowSurah(this.checked)" />
@@ -495,26 +497,27 @@
           <summary>+ ربط صفحتين متشابهتين يدوياً</summary>
           <div class="grid-2" style="margin-bottom:8px;">
             <div>
-              <label style="font-size:0.78rem;font-weight:700;color:var(--muted);">الصفحة الأولى (1–604)</label>
+              <label for="mutP1" style="font-size:0.78rem;font-weight:700;color:var(--muted);">الصفحة الأولى (1–604)</label>
               <input type="number" id="mutP1" class="input" style="width:100%;margin-top:4px;" min="1" max="604"
                 placeholder="مثلاً 156" />
             </div>
             <div>
-              <label style="font-size:0.78rem;font-weight:700;color:var(--muted);">الصفحة الثانية (1–604)</label>
+              <label for="mutP2" style="font-size:0.78rem;font-weight:700;color:var(--muted);">الصفحة الثانية (1–604)</label>
               <input type="number" id="mutP2" class="input" style="width:100%;margin-top:4px;" min="1" max="604"
                 placeholder="مثلاً 369" />
             </div>
           </div>
           <input type="text" id="mutNote" class="input" style="width:100%;margin-bottom:10px;"
+            aria-label="وجه التشابه أو الضابط"
             placeholder="وجه التشابه أو الضابط (مثلاً: الأعراف مع الشعراء...)" />
           <button class="btn btn-primary" onclick="addManualMutashabih()">حفظ الربط</button>
         </details>
 
         <div class="filter-panel" style="display:flex;gap:8px;flex-wrap:wrap;">
-          <select id="mutSurahFilter" class="select" style="flex:1;min-width:140px;" onchange="renderMyMutashabihat()">
+          <select id="mutSurahFilter" class="select" aria-label="تصفية المتشابهات حسب السورة" style="flex:1;min-width:140px;" onchange="renderMyMutashabihat()">
             <option value="all">كل السور</option>
           </select>
-          <input type="search" id="mutSearch" class="input" style="flex:1;min-width:140px;"
+          <input type="search" id="mutSearch" class="input" aria-label="ابحث في متشابهاتي" style="flex:1;min-width:140px;"
             placeholder="ابحث في متشابهاتي..." oninput="renderMyMutashabihat()" />
         </div>
 
@@ -596,7 +599,7 @@
         </div>
         <details class="fold">
           <summary>معاينة نص التقرير</summary>
-          <textarea id="reportPreview" class="textarea" rows="7" style="width:100%;font-size:0.8rem;" readonly></textarea>
+          <textarea id="reportPreview" class="textarea" rows="7" style="width:100%;font-size:0.8rem;" aria-label="معاينة نص تقرير الحفظ" readonly></textarea>
         </details>
       </div>
 
@@ -636,8 +639,8 @@
   </main>
 
   <!-- Mobile Bottom Navigation -->
-  <nav class="mobile-nav" id="mobileNav">
-    <button class="mtab active" data-tab="mushaf" onclick="switchTab('mushaf')">
+  <nav class="mobile-nav" id="mobileNav" aria-label="التنقل السفلي">
+    <button class="mtab active" data-tab="mushaf" aria-current="page" onclick="switchTab('mushaf')">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
         stroke-linecap="round" stroke-linejoin="round">
         <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
@@ -827,10 +830,10 @@
           <div class="audio-row-top">
             <div class="audio-controls">
               <button class="audio-btn primary" id="audioPlayBtn" onclick="toggleAudioPlay()"
-                title="تشغيل / إيقاف مؤقت">▶</button>
-              <button class="audio-btn" onclick="stepAudioAyah(-1)" title="الآية السابقة">⏮</button>
-              <button class="audio-btn" onclick="stepAudioAyah(1)" title="الآية التالية">⏭</button>
-              <button class="audio-btn" onclick="stopAudioPlayback()" title="إيقاف">■</button>
+                aria-label="تشغيل أو إيقاف التلاوة" title="تشغيل / إيقاف مؤقت">▶</button>
+              <button class="audio-btn" onclick="stepAudioAyah(-1)" aria-label="الآية السابقة" title="الآية السابقة">⏮</button>
+              <button class="audio-btn" onclick="stepAudioAyah(1)" aria-label="الآية التالية" title="الآية التالية">⏭</button>
+              <button class="audio-btn" onclick="stopAudioPlayback()" aria-label="إيقاف التلاوة" title="إيقاف">■</button>
             </div>
             <div class="audio-status" id="audioStatusText">جاهز لتلاوة الصفحة</div>
           </div>
@@ -960,16 +963,16 @@
           <div style="font-weight:800;margin-bottom:8px;">أو اختر من سورة إلى سورة:</div>
           <div class="grid-2" style="margin-bottom:8px;">
             <div>
-              <label style="font-size:0.78rem;font-weight:700;color:var(--muted);">من سورة:</label>
+              <label for="qfFrom" style="font-size:0.78rem;font-weight:700;color:var(--muted);">من سورة:</label>
               <select id="qfFrom" class="select" style="width:100%;margin-top:4px;"></select>
             </div>
             <div>
-              <label style="font-size:0.78rem;font-weight:700;color:var(--muted);">إلى سورة:</label>
+              <label for="qfTo" style="font-size:0.78rem;font-weight:700;color:var(--muted);">إلى سورة:</label>
               <select id="qfTo" class="select" style="width:100%;margin-top:4px;"></select>
             </div>
           </div>
           <div style="margin-bottom:10px;">
-            <label style="font-size:0.78rem;font-weight:700;color:var(--muted);">الحالة المطلوبة:</label>
+            <label for="qfStatus" style="font-size:0.78rem;font-weight:700;color:var(--muted);">الحالة المطلوبة:</label>
             <select id="qfStatus" class="select" style="width:100%;margin-top:4px;">
               <option value="mastered">متقن</option>
               <option value="shaky">تحتاج تثبيت</option>
@@ -1017,6 +1020,7 @@
           <span><i class="dot" style="background:#d4943a"></i>تحتاج تثبيت</span>
           <span><i class="dot" style="background:var(--weak)"></i>ضعيف</span>
           <span><i class="dot" style="background:var(--overdue)"></i>متأخرة المراجعة</span>
+          <span><i class="dot" style="background:var(--blue)"></i>آيات معلّمة</span>
           <span><i class="dot" style="background:var(--none-border)"></i>غير محفوظ</span>
         </div>
         <div class="full-map-wrap" id="fullMapGrid"></div>
@@ -1138,7 +1142,7 @@
 
   <div class="toast" id="toast" role="status"></div>
 
-  <div id="installHelp" class="install-help" role="dialog" aria-label="تثبيت التطبيق" hidden>
+  <div id="installHelp" class="install-help" role="dialog" aria-modal="true" aria-label="تثبيت التطبيق" hidden>
     <p id="installHelpText"></p>
     <p class="help-text">تقدمك محفوظ في هذا المتصفح فقط. صدّر نسخة احتياطية قبل الانتقال إلى متصفح آخر أو تطبيق مثبّت.</p>
     <button class="btn btn-primary btn-sm" id="installNativeBtn" onclick="runNativeInstall()">تثبيت من هذا المتصفح</button>

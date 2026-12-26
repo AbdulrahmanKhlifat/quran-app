@@ -817,9 +817,13 @@ function applyTheme() {
   const t = state.settings.theme || 'light';
   document.documentElement.setAttribute('data-theme', t);
   document.getElementById('metaThemeColor').setAttribute('content', t === 'dark' ? '#0E1412' : '#FFFFFF');
-  document.getElementById('themeBtn').innerHTML = t === 'dark'
-    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`
-    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
+  const themeBtn = document.getElementById('themeBtn');
+  const nextLabel = t === 'dark' ? 'تفعيل الوضع الفاتح' : 'تفعيل الوضع الداكن';
+  themeBtn.setAttribute('aria-label', nextLabel);
+  themeBtn.setAttribute('title', nextLabel);
+  themeBtn.innerHTML = t === 'dark'
+    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`
+    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
   syncReaderPaperUI();
 }
 
@@ -852,7 +856,12 @@ function switchTab(tab, skipScroll = false) {
   if (audioState && audioState.playing && !readerPage) stopAudioPlayback();
   document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
   document.getElementById('tab-' + tab).classList.add('active');
-  document.querySelectorAll('.dtab, .mtab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.dtab, .mtab').forEach(b => {
+    const isAct = b.dataset.tab === tab;
+    b.classList.toggle('active', isAct);
+    if (isAct) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
 
   const dash = document.getElementById('dashboardHeader');
   if (dash) dash.style.display = (tab === 'mushaf') ? '' : 'none';
@@ -964,6 +973,10 @@ function renderGlobalStats() {
   const topBm = document.getElementById('topBmCount');
   topBm.textContent = bmCount;
   topBm.classList.toggle('empty', bmCount === 0);
+  const topBmBtn = document.getElementById('topBmBtn');
+  if (topBmBtn) {
+    topBmBtn.setAttribute('aria-label', bmCount > 0 ? `الآيات المعلّمة (${bmCount})` : 'الآيات المعلّمة');
+  }
 
   const navDue = document.getElementById('navDueBadge');
   navDue.textContent = dueCount > 99 ? '99+' : dueCount;
@@ -1408,7 +1421,7 @@ function renderPageDetail(p) {
       <button class="brush-btn st-none ${pd.status==='none'?'selected':''}" onclick="setSinglePageStatus(${p},'none')">غير محفوظ</button>
     </div>
 
-    <label style="font-size:0.78rem;font-weight:700;color:var(--muted);">ملاحظة عامة للصفحة:</label>
+    <label for="detailNoteInput" style="font-size:0.78rem;font-weight:700;color:var(--muted);">ملاحظة عامة للصفحة:</label>
     <div style="display:flex;gap:6px;margin-top:4px;margin-bottom:12px;">
       <input type="text" id="detailNoteInput" class="input" style="flex:1;" value="${escapeAttr(pd.note || '')}" placeholder="مثلاً: بداية السطر الخامس - متشابه..." />
       <button class="btn btn-primary btn-sm" onclick="savePageNote(${p})">حفظ</button>
@@ -1426,8 +1439,8 @@ function renderPageDetail(p) {
       <div style="font-size:0.82rem;font-weight:800;">المتشابهات المرتبطة (${linked.length})</div>
       ${linkedHtml || '<div class="help-text">لا توجد متشابهات مرتبطة بعد.</div>'}
       <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
-        <input type="number" id="quickLinkPage" class="input" style="width:110px;" min="1" max="604" placeholder="صفحة مشابهة" />
-        <input type="text" id="quickLinkNote" class="input" style="flex:1;min-width:140px;" placeholder="الضابط أو وجه التشابه..." />
+        <input type="number" id="quickLinkPage" class="input" aria-label="رقم الصفحة المشابهة" style="width:110px;" min="1" max="604" placeholder="صفحة مشابهة" />
+        <input type="text" id="quickLinkNote" class="input" aria-label="الضابط أو وجه التشابه" style="flex:1;min-width:140px;" placeholder="الضابط أو وجه التشابه..." />
         <button class="btn btn-outline btn-sm" onclick="quickLinkMutashabih(${p})">+ ربط</button>
       </div>
     </div>
@@ -1646,7 +1659,10 @@ function sanitizeTajweedNode(node) {
   }
   if (tag === 'tajweed') {
     const norm = normalizeTajweedClass(node.getAttribute('class'));
-    if (norm) return `<tajweed class="${norm}" data-tj="${norm}">${inner}</tajweed>`;
+    if (norm) {
+      const ruleName = TAJWEED_RULES[norm]?.name || '';
+      return `<tajweed class="${norm}" data-tj="${norm}" role="button" tabindex="0" aria-label="${escapeAttr(ruleName)}">${inner}</tajweed>`;
+    }
   }
   return inner;
 }
@@ -4050,7 +4066,7 @@ function renderAyahEditor(ayahObj, existing) {
       <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-top:8px;">سبب التحديد:</div>
       <div class="reason-chips">${chipsHtml}</div>
       ${tjChipsHtml}
-      <input type="text" id="bmNoteInput" class="input" style="width:100%;margin-bottom:10px;" value="${escapeAttr(existing?.note || '')}" placeholder="ملاحظة سريعة (مثلاً: نهاية الآية عليماً حكيماً، أو أخلطها مع...)" />
+      <input type="text" id="bmNoteInput" class="input" aria-label="ملاحظة سريعة للآية" style="width:100%;margin-bottom:10px;" value="${escapeAttr(existing?.note || '')}" placeholder="ملاحظة سريعة (مثلاً: نهاية الآية عليماً حكيماً، أو أخلطها مع...)" />
       <div class="actions-row">
         <button class="btn btn-primary btn-sm" onclick="saveCurrentAyahBookmark()">${existing ? 'تحديث العلامة' : 'حفظ العلامة'}</button>
         ${existing ? `<button class="btn btn-danger btn-sm" onclick="removeCurrentAyahBookmark()">إزالة العلامة</button>` : ''}
@@ -4383,11 +4399,13 @@ function onQuizScopeChange() {
   if (scope === 'surah') {
     wrap.style.display = 'block';
     lbl.textContent = 'اختر السورة للاختبار:';
+    lbl.setAttribute('for', 'quizSurahSelect');
     sSel.style.display = 'block';
     jSel.style.display = 'none';
   } else if (scope === 'juz') {
     wrap.style.display = 'block';
     lbl.textContent = 'اختر الجزء للاختبار:';
+    lbl.setAttribute('for', 'quizJuzSelect');
     sSel.style.display = 'none';
     jSel.style.display = 'block';
   } else {
@@ -5260,7 +5278,7 @@ function renderQuizCard() {
             <div class="cleanup-context-lbl">الآية السابقة (سياق التسميع):</div>
             <div>${escapeHtml(q.prevAyah.text)} <span class="ayah-end">﴿${q.prevAyah.ayah}﴾</span></div>
           </div>
-          <div class="cleanup-blurred-box" onclick="revealCleanupAyah()">
+          <div class="cleanup-blurred-box" role="button" tabindex="0" aria-label="اضغط لإظهار الآية" onclick="revealCleanupAyah()" onkeydown="if(event.key==='Enter'||event.code==='Space'){event.preventDefault();revealCleanupAyah();}">
             <span class="ayah-span masked-ayah">${escapeHtml(bm.text || 'الآية المطلوبة')}<span class="ayah-end">﴿${bm.ayah}﴾</span></span>
           </div>
         `;
@@ -5268,7 +5286,7 @@ function renderQuizCard() {
         const opening = q.openingCue?.opening || '';
         const rest = q.openingCue?.rest || '';
         cueHtml = `
-          <div class="cleanup-blurred-box" onclick="revealCleanupAyah()">
+          <div class="cleanup-blurred-box" role="button" tabindex="0" aria-label="اضغط لإظهار الآية" onclick="revealCleanupAyah()" onkeydown="if(event.key==='Enter'||event.code==='Space'){event.preventDefault();revealCleanupAyah();}">
             <span>${escapeHtml(opening)}${rest ? ' ' : ''}<span class="passage-dots">...</span></span>
             ${rest ? `<span class="ayah-hint-rest"> ${escapeHtml(rest)}</span>` : ''}
             <span class="ayah-end">﴿${bm.ayah}﴾</span>
@@ -5579,13 +5597,13 @@ function renderQuizCard() {
         ansHtml = `<div class="help-text" style="margin:10px 0;">هذه آخر آية في صفحة ${p} — سمّع بداية الصفحة التالية (${Math.min(604, p + 1)}) ثم افتحها للتحقق.</div>`;
       } else if (ansStage === 0) {
         ansHtml = `
-          <div class="quiz-answer-box" onclick="advanceAyahQuizReveal()" style="cursor:pointer;">
+          <div class="quiz-answer-box" role="button" tabindex="0" aria-label="اضغط لكشف الإجابة" onclick="advanceAyahQuizReveal()" onkeydown="if(event.key==='Enter'||event.code==='Space'){event.preventDefault();advanceAyahQuizReveal();}" style="cursor:pointer;">
             <span class="ayah-span masked-ayah">${followAyahs.map(a => `${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span>`).join(' ')}</span>
           </div>
         `;
       } else if (ansStage === 1) {
         ansHtml = `
-          <div class="quiz-answer-box" onclick="advanceAyahQuizReveal()" style="cursor:pointer;">
+          <div class="quiz-answer-box" role="button" tabindex="0" aria-label="اضغط لكشف الإجابة كاملة" onclick="advanceAyahQuizReveal()" onkeydown="if(event.key==='Enter'||event.code==='Space'){event.preventDefault();advanceAyahQuizReveal();}" style="cursor:pointer;">
             ${followAyahs.map((a, idx) => {
               if (idx === 0) {
                 const parts = splitFirstTwoWords(a.text);
@@ -5811,9 +5829,9 @@ function renderMyMutashabihat() {
     <div class="list-item">
       <div class="list-item-head">
         <div style="font-weight:800;font-size:0.9rem;">
-          <span style="color:var(--primary);cursor:pointer;" onclick="openPageReader(${m.p1})">${pageLabel(m.p1)}</span>
-          <span style="margin:0 6px;color:var(--gold);">⇄</span>
-          <span style="color:var(--primary);cursor:pointer;" onclick="openPageReader(${m.p2})">${pageLabel(m.p2)}</span>
+          <button type="button" class="mut-page-link" onclick="openPageReader(${m.p1})">${pageLabel(m.p1)}</button>
+          <span style="margin:0 6px;color:var(--gold);" aria-hidden="true">⇄</span>
+          <button type="button" class="mut-page-link" onclick="openPageReader(${m.p2})">${pageLabel(m.p2)}</button>
         </div>
         <button class="btn btn-danger btn-sm" onclick="deleteMut('${m.id}')">حذف</button>
       </div>
@@ -6135,14 +6153,27 @@ function setInstallButton(visible) {
   if (btn) btn.style.display = visible ? 'inline-flex' : 'none';
 }
 
+let installHelpOpener = null;
+
 function showInstallHelp(text) {
+  const dlg = document.getElementById('installHelp');
+  if (!dlg) return;
+  installHelpOpener = document.activeElement;
   document.getElementById('installHelpText').textContent = text || installHelpText();
   document.getElementById('installNativeBtn').hidden = !deferredInstallPrompt;
-  document.getElementById('installHelp').hidden = false;
+  dlg.hidden = false;
+  if (typeof syncLayerInertState === 'function') syncLayerInertState();
+  const firstBtn = [...dlg.querySelectorAll('button')].find(b => !b.hidden && !b.disabled);
+  firstBtn?.focus({ preventScroll: true });
 }
 
 function closeInstallHelp() {
-  document.getElementById('installHelp').hidden = true;
+  const dlg = document.getElementById('installHelp');
+  if (!dlg || dlg.hidden) return;
+  dlg.hidden = true;
+  if (typeof syncLayerInertState === 'function') syncLayerInertState();
+  installHelpOpener?.focus?.({ preventScroll: true });
+  installHelpOpener = null;
 }
 
 async function copyAppLink() {
@@ -6214,10 +6245,25 @@ function setMapFilter(f) {
   renderFullMap();
 }
 
+function computeMapGridNavPage(currentPage, key, cols = 21) {
+  const p = Number(currentPage);
+  if (!isPageNumber(p)) return 1;
+  if (key === 'Home') return 1;
+  if (key === 'End') return 604;
+  // RTL Mushaf layout: ArrowLeft advances (+1), ArrowRight goes back (-1)
+  if (key === 'ArrowLeft') return Math.min(604, p + 1);
+  if (key === 'ArrowRight') return Math.max(1, p - 1);
+  const step = Math.max(1, Number(cols) || 21);
+  if (key === 'ArrowDown') return Math.min(604, p + step);
+  if (key === 'ArrowUp') return Math.max(1, p - step);
+  return p;
+}
+
 function renderFullMap() {
   const grid = document.getElementById('fullMapGrid');
   if (!grid) return;
   const bmMap = getBookmarksCountMap();
+  const focusPage = isPageNumber(fullMapSelectedPage) ? fullMapSelectedPage : 1;
   let html = '';
   for (let i = 0; i < JUZS.length; i++) {
     const j = JUZS[i];
@@ -6236,9 +6282,12 @@ function renderFullMap() {
       else if (fullMapFilter === 'none') match = (pd.status === 'none');
 
       const sel = fullMapSelectedPage === p ? 'selected' : '';
-      cells += `<span class="mcell st-${visualSt} ${hasBm ? 'has-bm' : ''} ${match ? '' : 'dim'} ${sel}" data-p="${p}">${p}</span>`;
+      const tabIdx = p === focusPage ? '0' : '-1';
+      const stLabel = overdue ? 'متقن متأخر' : statusArabic(pd.status);
+      const bmLabel = hasBm ? '، آيات معلّمة' : '';
+      cells += `<button type="button" class="mcell st-${visualSt} ${hasBm ? 'has-bm' : ''} ${match ? '' : 'dim'} ${sel}" data-p="${p}" tabindex="${tabIdx}" aria-label="صفحة ${p}: ${stLabel}${bmLabel}" aria-pressed="${sel ? 'true' : 'false'}">${p}</button>`;
     }
-    html += `<div class="juz-row"><span class="juz-row-lbl">ج${j.id}</span><div class="juz-cells">${cells}</div></div>`;
+    html += `<div class="juz-row"><span class="juz-row-lbl" aria-hidden="true">ج${j.id}</span><div class="juz-cells">${cells}</div></div>`;
   }
   grid.innerHTML = html;
   renderMapFooter();
@@ -6266,7 +6315,7 @@ function renderMapFooter() {
   `;
 }
 
-// Single delegated click listener for all 604 squares
+// Single delegated click & roving-tabindex keyboard listener for all 604 squares
 document.getElementById('fullMapGrid').addEventListener('click', (e) => {
   const cell = e.target.closest('.mcell');
   if (!cell) return;
@@ -6278,10 +6327,33 @@ document.getElementById('fullMapGrid').addEventListener('click', (e) => {
     return;
   }
   const prevSel = document.querySelector('#fullMapGrid .mcell.selected');
-  if (prevSel) prevSel.classList.remove('selected');
+  if (prevSel) {
+    prevSel.classList.remove('selected');
+    prevSel.setAttribute('aria-pressed', 'false');
+    prevSel.setAttribute('tabindex', '-1');
+  }
+  document.querySelectorAll('#fullMapGrid .mcell[tabindex="0"]').forEach(c => c.setAttribute('tabindex', '-1'));
   cell.classList.add('selected');
+  cell.setAttribute('aria-pressed', 'true');
+  cell.setAttribute('tabindex', '0');
   fullMapSelectedPage = p;
   renderMapFooter();
+});
+
+document.getElementById('fullMapGrid').addEventListener('keydown', (e) => {
+  const cell = e.target.closest('.mcell');
+  if (!cell) return;
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+  e.preventDefault();
+  const curP = parseInt(cell.dataset.p, 10);
+  const cols = window.innerWidth >= 560 ? 21 : 7;
+  const nextP = computeMapGridNavPage(curP, e.key, cols);
+  const nextCell = document.querySelector(`#fullMapGrid .mcell[data-p="${nextP}"]`);
+  if (nextCell) {
+    cell.setAttribute('tabindex', '-1');
+    nextCell.setAttribute('tabindex', '0');
+    nextCell.focus();
+  }
 });
 
 // Shareable Achievement Card (Canvas)
@@ -6525,6 +6597,8 @@ function closeGuideModal() {
 }
 
 function closeTopLayer() {
+  const installDlg = document.getElementById('installHelp');
+  if (installDlg && !installDlg.hidden) { closeInstallHelp(); return; }
   const isOpen = id => document.getElementById(id)?.classList.contains('open');
   if (isOpen('listenerSummaryModal')) closeListenerSummary();
   else if (isOpen('tafsirModal')) closeTafsirModal();
@@ -6542,6 +6616,68 @@ function closeTopLayer() {
   else if (isOpen('fullMapModal')) closeFullMapModal();
   else if (isOpen('unitModal')) closeUnitModal();
   else if (isOpen('quickFillModal')) closeQuickFill();
+}
+
+const MODAL_Z_ORDER = [
+  'listenerSummaryModal',
+  'tafsirModal',
+  'guideModal',
+  'shareCardModal',
+  'readerModal',
+  'fullMapModal',
+  'unitModal',
+  'quickFillModal'
+];
+
+function getActiveTopDialog() {
+  const installDlg = document.getElementById('installHelp');
+  if (installDlg && !installDlg.hidden) return installDlg;
+  for (let i = 0; i < MODAL_Z_ORDER.length; i++) {
+    const el = document.getElementById(MODAL_Z_ORDER[i]);
+    if (el && el.classList.contains('open')) return el;
+  }
+  return null;
+}
+
+function getFocusableElements(container) {
+  if (!container) return [];
+  const selector = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), summary';
+  return [...container.querySelectorAll(selector)].filter(el => {
+    if (el.hidden || el.closest('[hidden], [inert]')) return false;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 || r.height > 0;
+  });
+}
+
+function syncLayerInertState() {
+  const activeDialog = getActiveTopDialog();
+  const bgTargets = [
+    document.querySelector('.skip-link'),
+    document.getElementById('demoBanner'),
+    document.querySelector('header.topbar'),
+    document.getElementById('desktopNav'),
+    document.getElementById('mainContent'),
+    document.getElementById('mobileNav')
+  ].filter(Boolean);
+
+  bgTargets.forEach(el => {
+    const hide = Boolean(activeDialog);
+    el.inert = hide;
+    if (hide) el.setAttribute('aria-hidden', 'true');
+    else el.removeAttribute('aria-hidden');
+  });
+
+  // Never mark #toast inert; only mark non-topmost open modals inert
+  MODAL_Z_ORDER.forEach(id => {
+    const m = document.getElementById(id);
+    if (!m) return;
+    const isUnderlying = m.classList.contains('open') && m !== activeDialog;
+    m.inert = isUnderlying;
+    if (isUnderlying) m.setAttribute('aria-hidden', 'true');
+    else m.removeAttribute('aria-hidden');
+  });
 }
 
 // Phone Back button closes the top-most open modal one layer at a time without leaving the app
@@ -6563,6 +6699,7 @@ function closeTopLayer() {
       ignorePopCount += diff;
       try { history.go(-diff); } catch {}
     }
+    syncLayerInertState();
   }
 
   window.addEventListener('popstate', () => {
@@ -6576,19 +6713,47 @@ function closeTopLayer() {
   });
 
   const observer = new MutationObserver(() => {
+    syncLayerInertState();
     layers.forEach(l => {
       const open = l.classList.contains('open');
       if (open && !focusBefore.has(l)) {
         focusBefore.set(l, document.activeElement);
         l.querySelector('.close-btn, .tafsir-close-btn')?.focus({ preventScroll: true });
       } else if (!open && focusBefore.has(l)) {
-        focusBefore.get(l)?.focus?.({ preventScroll: true });
+        const prev = focusBefore.get(l);
         focusBefore.delete(l);
+        if (prev && !prev.closest?.('[inert]')) prev.focus?.({ preventScroll: true });
       }
     });
     sync();
   });
   layers.forEach(l => observer.observe(l, { attributes: true, attributeFilter: ['class'] }));
+
+  // Focus trap (Tab / Shift+Tab) scoped strictly to the topmost open modal or #installHelp
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const topDlg = getActiveTopDialog();
+    if (!topDlg) return;
+    const focusables = getFocusableElements(topDlg);
+    if (!focusables.length) {
+      e.preventDefault();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey) {
+      if (!topDlg.contains(active) || active === first) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else {
+      if (!topDlg.contains(active) || active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  });
 })();
 
 // Desktop Keyboard Shortcuts (Esc, ArrowLeft/ArrowRight, Space in Reader)
@@ -6599,6 +6764,20 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { closeTopLayer(); return; }
 
   if (typing) return;
+  if ((e.key === 'Enter' || e.code === 'Space') && tag === 'tajweed') {
+    e.preventDefault();
+    e.stopPropagation();
+    const tjEl = document.activeElement;
+    const ayahEl = tjEl.closest?.('.ayah-span');
+    const key = ayahEl?.dataset?.key;
+    const ruleKey = tjEl.dataset?.tj || normalizeTajweedClass(tjEl.getAttribute('class'));
+    const activeFilter = state.settings.tajweedFilter || 'all';
+    if (key && ruleKey && readerTajweedMode && !readerMaskMode && doesRuleMatchFilter(ruleKey, activeFilter)) {
+      const ayahObj = readerAyahs.find(a => a.key === key);
+      if (ayahObj) renderTajweedExplain(ayahObj, ruleKey, tjEl.textContent || '');
+    }
+    return;
+  }
   if ((e.key === 'Enter' || e.code === 'Space') && document.activeElement?.classList.contains('ayah-span')) {
     e.preventDefault();
     document.activeElement.click();
