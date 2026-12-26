@@ -69,12 +69,12 @@ const TAJWEED_RULES = {
 };
 
 const RECITERS = [
-  { id: 'Husary_Muallim_128kbps', name: 'محمود خليل الحصري (المعلّم — للتجويد)', chapterReciterId: 12 },
-  { id: 'Husary_128kbps', name: 'محمود خليل الحصري (مرتّل)', chapterReciterId: 6 },
-  { id: 'Minshawy_Murattal_128kbps', name: 'محمد صديق المنشاوي (مرتّل)', chapterReciterId: 9 },
-  { id: 'MaherAlMuaiqly128kbps', name: 'ماهر المعيقلي', chapterReciterId: null },
-  { id: 'Yasser_Ad-Dussary_128kbps', name: 'ياسر الدوسري', chapterReciterId: 97 },
-  { id: 'Abdul_Basit_Murattal_64kbps', name: 'عبد الباسط عبد الصمد (خفيف)', chapterReciterId: 2 }
+  { id: 'Husary_Muallim_128kbps', name: 'محمود خليل الحصري (المعلّم — للتجويد)', chapterProvider: 'qurancom', chapterReciterId: 12 },
+  { id: 'Husary_128kbps', name: 'محمود خليل الحصري (مرتّل)', chapterProvider: 'qurancom', chapterReciterId: 6 },
+  { id: 'Minshawy_Murattal_128kbps', name: 'محمد صديق المنشاوي (مرتّل)', chapterProvider: 'qurancom', chapterReciterId: 9 },
+  { id: 'MaherAlMuaiqly128kbps', name: 'ماهر المعيقلي', chapterProvider: 'mp3quran', chapterReciterId: 102, chapterBaseUrl: 'https://cdn.mp3quran.net/audio/maher-muaiqly/r1/' },
+  { id: 'Yasser_Ad-Dussary_128kbps', name: 'ياسر الدوسري', chapterProvider: 'qurancom', chapterReciterId: 97 },
+  { id: 'Abdul_Basit_Murattal_64kbps', name: 'عبد الباسط عبد الصمد (خفيف)', chapterProvider: 'qurancom', chapterReciterId: 2 }
 ];
 
 const AUDIO_SPEEDS = [0.85, 1, 1.25];

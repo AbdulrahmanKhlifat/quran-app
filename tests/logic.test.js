@@ -528,15 +528,64 @@ test('Hybrid Chapter Audio chunks multi-Surah ranges, keeps Basmalah at 0s, and 
   assert.equal(midSurahSpec.stopAtMs, 24100); // 24000 + 100ms safe pad inside 200ms gap before 24200
 });
 
-test('Hybrid Audio selects chapter engine for 5 mapped reciters and falls back to EveryAyah for Maher or missing timestamps', () => {
+test('Hybrid Audio selects chapter engine for all 6 mapped reciters and falls back to EveryAyah on per-ayah repeat or missing timestamps', () => {
   const { run } = loadApp();
-  for (const id of ['Husary_Muallim_128kbps', 'Husary_128kbps', 'Minshawy_Murattal_128kbps', 'Yasser_Ad-Dussary_128kbps', 'Abdul_Basit_Murattal_64kbps']) {
+  for (const id of ['Husary_Muallim_128kbps', 'Husary_128kbps', 'Minshawy_Murattal_128kbps', 'MaherAlMuaiqly128kbps', 'Yasser_Ad-Dussary_128kbps', 'Abdul_Basit_Murattal_64kbps']) {
     assert.equal(run(`shouldUseChapterAudio('${id}', 1)`), true, `${id} should use Chapter Audio`);
   }
-  // Maher Al-Muaiqly (null) automatically falls back to EveryAyah
-  assert.equal(run(`shouldUseChapterAudio('MaherAlMuaiqly128kbps', 1)`), false);
+  const maherSrc = run(`getChapterAudioSource('MaherAlMuaiqly128kbps')`);
+  assert.equal(maherSrc.provider, 'mp3quran');
+  assert.equal(maherSrc.chapterReciterId, 102);
+  assert.ok(maherSrc.baseUrl.includes('cdn.mp3quran.net'));
+
+  // Per-ayah repeat or unmapped reciters automatically fall back to EveryAyah
+  assert.equal(run(`shouldUseChapterAudio('MaherAlMuaiqly128kbps', 3)`), false);
+  assert.equal(run(`shouldUseChapterAudio('UnknownReciter', 1)`), false);
   // Missing / empty timestamps trigger fallback validation failure
   assert.equal(run(`validateChapterTimestamps([{ key: '2:1' }, { key: '2:2' }], { '2:1': [0, 5000] })`), false);
   assert.equal(run(`validateChapterTimestamps([{ key: '2:1' }], {})`), false);
   assert.equal(run(`validateChapterTimestamps([{ key: '2:1' }], { '2:1': [0, 5000] })`), true);
+});
+
+test('MP3Quran ayat_timing normalization ignores ayah 0, preserves ms units, handles Surah 1 & 112 Basmalah, and rejects invalid payloads', () => {
+  const { run } = loadApp();
+  const baseUrl = 'https://cdn.mp3quran.net/audio/maher-muaiqly/r1/';
+
+  // 1. Surah 112 (Al-Ikhlas): ayah 0 (Basmalah) ignored; start at 0ms plays Basmalah while 112:1 stays highlighted
+  const surah112Raw = [
+    { ayah: 0, start_time: 0, end_time: 4149 },
+    { ayah: 1, start_time: 4260, end_time: 7054 },
+    { ayah: 2, start_time: 7160, end_time: 9010 },
+    { ayah: 3, start_time: 9120, end_time: 11410 },
+    { ayah: 4, start_time: 11520, end_time: 14930 }
+  ];
+  const norm112 = run(`normalizeMp3QuranTimings(112, ${JSON.stringify(surah112Raw)}, '${baseUrl}')`);
+  assert.equal(norm112.audioUrl, 'https://cdn.mp3quran.net/audio/maher-muaiqly/r1/112.mp3');
+  assert.equal(norm112.totalAyahs, 4);
+  assert.equal(norm112.timestamps['112:0'], undefined);
+  assert.deepEqual(norm112.timestamps['112:1'], [4260, 7054]);
+  assert.equal(run(`computeChunkStartMs(112, 1, ${JSON.stringify(norm112.timestamps)})`), 0);
+  const items112 = [
+    { key: '112:1', surah: 112, ayah: 1, page: 604 },
+    { key: '112:2', surah: 112, ayah: 2, page: 604 }
+  ];
+  assert.equal(run(`resolveAyahFromTimestamp(${JSON.stringify(items112)}, ${JSON.stringify(norm112.timestamps)}, 1500)`).item.key, '112:1');
+  assert.equal(run(`resolveAyahFromTimestamp(${JSON.stringify(items112)}, ${JSON.stringify(norm112.timestamps)}, 7500)`).item.key, '112:2');
+
+  // 2. Surah 1 (Al-Fatihah): starts cleanly at 0ms without clipping Basmalah
+  const surah1Raw = [
+    { ayah: 1, start_time: 0, end_time: 4623 },
+    { ayah: 2, start_time: 4700, end_time: 8500 }
+  ];
+  const norm1 = run(`normalizeMp3QuranTimings(1, ${JSON.stringify(surah1Raw)}, '${baseUrl}')`);
+  assert.equal(norm1.audioUrl, 'https://cdn.mp3quran.net/audio/maher-muaiqly/r1/001.mp3');
+  assert.equal(run(`computeChunkStartMs(1, 1, ${JSON.stringify(norm1.timestamps)})`), 0);
+  assert.deepEqual(norm1.timestamps['1:1'], [0, 4623]);
+
+  // 3. Invalid/empty/inverted payloads return null so playback falls back silently to EveryAyah
+  assert.equal(run(`normalizeMp3QuranTimings(2, [], '${baseUrl}')`), null);
+  assert.equal(run(`normalizeMp3QuranTimings(2, null, '${baseUrl}')`), null);
+  assert.equal(run(`normalizeMp3QuranTimings(2, [{ ayah: 0, start_time: 0, end_time: 4000 }], '${baseUrl}')`), null);
+  assert.equal(run(`normalizeMp3QuranTimings(2, [{ ayah: 1, start_time: 5000, end_time: 3000 }], '${baseUrl}')`), null);
+  assert.equal(run(`normalizeMp3QuranTimings(2, [{ ayah: 1, start_time: 0, end_time: 5000 }], '')`), null);
 });

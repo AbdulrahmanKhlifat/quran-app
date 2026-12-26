@@ -4,7 +4,7 @@
 |---|---|---|
 | Quran text (Uthmani) | [Tanzil Project](https://tanzil.net), served by [AlQuran Cloud](https://alquran.cloud/terms-and-conditions) | CC BY 3.0, verbatim only, credit and link required |
 | Tajweed markup, Tafsir As-Sa'di, fallback page text | [Quran Foundation / Quran.com](https://api-docs.quran.foundation/legal/developer-terms/) | Credit required, no modification, no storage beyond 7 days |
-| Recitations (streamed, never stored) | [EveryAyah.com](https://everyayah.com) | Rights remain with the reciters and publishers |
+| Recitations (streamed, never stored) | [EveryAyah.com](https://everyayah.com), [Quran.com / QuranicAudio](https://quran.com), [MP3Quran.net](https://mp3quran.net) | Rights remain with the reciters and publishers |
 | Amiri font | The Amiri Project Authors | SIL OFL 1.1, `fonts/Amiri-OFL.txt` |
 | Cairo font | The Cairo Project Authors | SIL OFL 1.1, `fonts/Cairo-OFL.txt` |
 | Interface icons | [Lucide](https://lucide.dev/license) (ISC), parts from Feather (MIT, Cole Bemis) | Notice kept |

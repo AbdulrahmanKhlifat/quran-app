@@ -2227,12 +2227,52 @@ function _playAyahInternal(surah, ayah, key, mode, pageNum, resetRepeat = true) 
 
 // === HYBRID CHAPTER AUDIO ENGINE (FULL-SURAH MP3 + TIMESTAMPS FOR TRUE WASL, WITH EVERYAYAH FALLBACK) ===
 const CHAPTER_META_CACHE_MAX = 20;
-const chapterAudioMetaCache = new Map(); // `${chapterReciterId}:${surah}` -> { audioUrl, timestamps, totalAyahs }
+const chapterAudioMetaCache = new Map(); // `${provider}:${chapterReciterId}:${surah}` -> { audioUrl, timestamps, totalAyahs }
 
-function getChapterReciterId(reciterId = null) {
+function getChapterAudioSource(reciterId = null) {
   const id = reciterId || getActiveReciter();
   const rec = RECITERS.find(r => r.id === id);
-  return (rec && Number.isInteger(rec.chapterReciterId)) ? rec.chapterReciterId : null;
+  if (!rec || !Number.isInteger(rec.chapterReciterId)) return null;
+  const provider = rec.chapterProvider || 'qurancom';
+  if (provider === 'mp3quran' && !rec.chapterBaseUrl) return null;
+  return {
+    provider,
+    chapterReciterId: rec.chapterReciterId,
+    baseUrl: rec.chapterBaseUrl || null
+  };
+}
+
+function getChapterReciterId(reciterId = null) {
+  const src = getChapterAudioSource(reciterId);
+  return src ? src.chapterReciterId : null;
+}
+
+// Normalize MP3Quran API v3 `ayat_timing` records ({ ayah, start_time, end_time } in ms).
+// Ignores ayah === 0 (Basmalah entry) so computeChunkStartMs starts at 0ms while Ayah 1 stays highlighted.
+function normalizeMp3QuranTimings(surahNum, rawList, baseUrl) {
+  const s = Number(surahNum);
+  if (!Number.isInteger(s) || s < 1 || s > 114) return null;
+  if (!Array.isArray(rawList) || !rawList.length) return null;
+  if (typeof baseUrl !== 'string' || !baseUrl.trim()) return null;
+
+  const timestamps = Object.create(null);
+  let count = 0;
+  for (let i = 0; i < rawList.length; i++) {
+    const t = rawList[i];
+    if (!t) continue;
+    const ayah = Number(t.ayah);
+    if (!Number.isInteger(ayah) || ayah <= 0) continue; // Ignore ayah === 0 (Basmalah) and invalid keys
+    const startMs = Number(t.start_time);
+    const endMs = Number(t.end_time);
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs < 0 || endMs <= startMs) continue;
+    timestamps[`${s}:${ayah}`] = [startMs, endMs];
+    count++;
+  }
+  if (!count) return null;
+
+  const cleanBase = baseUrl.replace(/\/+$/, '');
+  const audioUrl = `${cleanBase}/${String(s).padStart(3, '0')}.mp3`;
+  return { audioUrl, timestamps, totalAyahs: count };
 }
 
 function chunkRangeBySurah(queue) {
@@ -2324,39 +2364,54 @@ function resolveAyahFromTimestamp(chunkItems, timestampsMap, currentTimeMs) {
 }
 
 function shouldUseChapterAudio(reciterId, perAyahRepeat = 1) {
-  return getChapterReciterId(reciterId) !== null && Number(perAyahRepeat) === 1;
+  return getChapterAudioSource(reciterId) !== null && Number(perAyahRepeat) === 1;
 }
 
-async function fetchChapterAudioData(chapterReciterId, surahNum) {
-  const cacheKey = `${chapterReciterId}:${surahNum}`;
+async function fetchChapterAudioData(sourceOrId, surahNum) {
+  const src = (sourceOrId && typeof sourceOrId === 'object')
+    ? sourceOrId
+    : { provider: 'qurancom', chapterReciterId: Number(sourceOrId), baseUrl: null };
+  const cacheKey = `${src.provider}:${src.chapterReciterId}:${surahNum}`;
   if (chapterAudioMetaCache.has(cacheKey)) {
     const hit = chapterAudioMetaCache.get(cacheKey);
     chapterAudioMetaCache.delete(cacheKey);
     chapterAudioMetaCache.set(cacheKey, hit);
     return hit;
   }
-  const url = `https://api.quran.com/api/v4/chapter_recitations/${chapterReciterId}/${surahNum}?segments=true`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const json = await res.json();
-  const af = json?.audio_file;
-  const audioUrl = af?.audio_url;
-  const rawTs = af?.timestamps;
-  if (!audioUrl || !Array.isArray(rawTs) || !rawTs.length) {
-    throw new Error('Missing chapter audio timestamps');
-  }
-  // Strip bulky word-level `segments` immediately; keep compact [fromMs, toMs] map
-  const timestamps = Object.create(null);
-  let count = 0;
-  for (let i = 0; i < rawTs.length; i++) {
-    const t = rawTs[i];
-    if (t && t.verse_key && Number.isFinite(t.timestamp_from) && Number.isFinite(t.timestamp_to)) {
-      timestamps[t.verse_key] = [Number(t.timestamp_from), Number(t.timestamp_to)];
-      count++;
+
+  let data;
+  if (src.provider === 'mp3quran') {
+    const url = `https://www.mp3quran.net/api/v3/ayat_timing?surah=${surahNum}&read=${src.chapterReciterId}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    data = normalizeMp3QuranTimings(surahNum, json, src.baseUrl);
+    if (!data) throw new Error('Missing or invalid MP3Quran timestamps');
+  } else {
+    const url = `https://api.quran.com/api/v4/chapter_recitations/${src.chapterReciterId}/${surahNum}?segments=true`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    const af = json?.audio_file;
+    const audioUrl = af?.audio_url;
+    const rawTs = af?.timestamps;
+    if (!audioUrl || !Array.isArray(rawTs) || !rawTs.length) {
+      throw new Error('Missing chapter audio timestamps');
     }
+    // Strip bulky word-level `segments` immediately; keep compact [fromMs, toMs] map
+    const timestamps = Object.create(null);
+    let count = 0;
+    for (let i = 0; i < rawTs.length; i++) {
+      const t = rawTs[i];
+      if (t && t.verse_key && Number.isFinite(t.timestamp_from) && Number.isFinite(t.timestamp_to)) {
+        timestamps[t.verse_key] = [Number(t.timestamp_from), Number(t.timestamp_to)];
+        count++;
+      }
+    }
+    if (!count) throw new Error('Empty chapter timestamps');
+    data = { audioUrl, timestamps, totalAyahs: count };
   }
-  if (!count) throw new Error('Empty chapter timestamps');
-  const data = { audioUrl, timestamps, totalAyahs: count };
+
   while (chapterAudioMetaCache.size >= CHAPTER_META_CACHE_MAX) {
     const oldest = chapterAudioMetaCache.keys().next().value;
     chapterAudioMetaCache.delete(oldest);
@@ -2462,8 +2517,8 @@ async function playChapterChunk(chunkIdx, startOffsetInChunk = 0) {
     stopAudioPlayback();
     return;
   }
-  const chRecId = getChapterReciterId();
-  if (!chRecId) {
+  const chSource = getChapterAudioSource();
+  if (!chSource) {
     fallbackRangeToEveryAyah(chunk.startIndex + startOffsetInChunk);
     return;
   }
@@ -2500,7 +2555,7 @@ async function playChapterChunk(chunkIdx, startOffsetInChunk = 0) {
   updatePlayingAyahHighlight();
 
   try {
-    const data = await fetchChapterAudioData(chRecId, chunk.surah);
+    const data = await fetchChapterAudioData(chSource, chunk.surah);
     if (audioState.seqId !== mySeq) return;
     if (!validateChapterTimestamps(chunk.items, data.timestamps)) {
       fallbackRangeToEveryAyah(chunk.startIndex + safeOffset);
@@ -2515,7 +2570,7 @@ async function playChapterChunk(chunkIdx, startOffsetInChunk = 0) {
     // Silently prefetch next Surah chunk's metadata if multi-Surah range
     const nextChunk = audioState.chapterChunks[chunkIdx + 1];
     if (nextChunk) {
-      fetchChapterAudioData(chRecId, nextChunk.surah).catch(() => {});
+      fetchChapterAudioData(chSource, nextChunk.surah).catch(() => {});
     }
 
     seekAndPlayChapter(data.audioUrl, startMs, mySeq, curItem);
