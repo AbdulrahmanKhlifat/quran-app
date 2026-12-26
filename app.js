@@ -2,7 +2,6 @@
 // 2. STATE & STORAGE (100% BACKWARD-COMPATIBLE WITH miqyas_hifz_v3)
 // ========================
 const STORAGE_KEY = 'miqyas_hifz_v3';
-const API_KEY_STORAGE = 'miqyas_gemini_key';
 const QURAN_CACHE_KEY = 'miqyas_quran_page_cache_v2';
 const TAJWEED_CACHE_KEY = 'miqyas_tajweed_cache_v2';
 const LAST_PAGE_KEY = 'miqyas_last_page_v1';
@@ -26,6 +25,7 @@ function defaultState() {
       dailyTarget: 10,
       staleDays: 30,
       theme: 'light',
+      readerPaper: 'auto',
       readerFontSize: 1.56,
       tajweedFilter: 'all',
       reciter: 'Husary_Muallim_128kbps',
@@ -47,7 +47,6 @@ let unitTool = 'brush';
 let currentBrush = 'mastered';
 let selectedDetailPage = null;
 let quizState = null;
-let smartFileData = null;
 let previewMutItems = [];
 
 // Reader & Feature State
@@ -267,6 +266,40 @@ function getStreakData() {
     }
   }
   return { days, streak };
+}
+
+function formatArabicDays(n) {
+  const v = Math.max(0, Math.floor(Number(n) || 0));
+  if (v === 1) return 'يوم واحد';
+  if (v === 2) return 'يومان';
+  if (v === 0 || (v >= 3 && v <= 10)) return `${v} أيام`;
+  return `${v} يوماً`;
+}
+
+function formatShareRatio(val, total) {
+  return `${val} من ${total}`;
+}
+
+function clampSettingInt(rawValue, min, max, fallback) {
+  const parsed = parseInt(String(rawValue ?? '').trim(), 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, parsed));
+}
+
+function shouldLogBrushPaint(prevStatus, targetStatus) {
+  return Boolean(prevStatus && prevStatus !== 'none' && targetStatus !== 'none');
+}
+
+function isFeedbackConfigured() {
+  return typeof FEEDBACK_URL === 'string' && FEEDBACK_URL.trim().length > 0 && !FEEDBACK_URL.includes('REPLACE_WITH_YOUR_FORM_ID');
+}
+
+function syncFeedbackVisibility() {
+  const show = isFeedbackConfigured();
+  const backupRow = document.getElementById('backupFeedbackRow');
+  const guideBtn = document.getElementById('guideFeedbackBtn');
+  if (backupRow) backupRow.style.display = show ? 'flex' : 'none';
+  if (guideBtn) guideBtn.style.display = show ? '' : 'none';
 }
 
 function renderStreakStrip() {
@@ -787,6 +820,26 @@ function applyTheme() {
   document.getElementById('themeBtn').innerHTML = t === 'dark'
     ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`
     : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
+  syncReaderPaperUI();
+}
+
+function syncReaderPaperUI() {
+  const isDark = (state.settings.theme || 'light') === 'dark';
+  const useCream = isDark && state.settings.readerPaper === 'cream';
+  const sheet = document.getElementById('mushafSheet');
+  const btn = document.getElementById('btnPaperToggle');
+  if (sheet) sheet.classList.toggle('paper-cream', useCream);
+  if (btn) {
+    btn.style.display = isDark ? 'inline-flex' : 'none';
+    btn.textContent = useCream ? 'ورق داكن' : 'ورق مصحف';
+  }
+}
+
+function toggleReaderPaper() {
+  state.settings.readerPaper = state.settings.readerPaper === 'cream' ? 'auto' : 'cream';
+  saveState();
+  syncReaderPaperUI();
+  haptic(8);
 }
 
 function toggleTheme() {
@@ -1268,7 +1321,8 @@ function handlePageTileClick(p, el) {
     return;
   }
   if (unitTool === 'brush') {
-    const res = applyPageStatusToggle(p, currentBrush, true);
+    const prevStatus = getPage(p).status || 'none';
+    const res = applyPageStatusToggle(p, currentBrush, shouldLogBrushPaint(prevStatus, currentBrush));
     if (!res.changed) return;
     haptic(res.reverted ? 15 : 10);
     if (el) {
@@ -2027,6 +2081,9 @@ function syncMediaSession(item) {
 
 function syncAudioBarUI() {
   const bar = document.getElementById('readerAudioBar');
+  const mini = document.getElementById('readerAudioMini');
+  const miniPlayBtn = document.getElementById('audioMiniPlayBtn');
+  const miniStatusEl = document.getElementById('audioMiniStatusText');
   const toggleBtn = document.getElementById('btnAudioToggle');
   const playBtn = document.getElementById('audioPlayBtn');
   const statusEl = document.getElementById('audioStatusText');
@@ -2034,13 +2091,17 @@ function syncAudioBarUI() {
   const rangeRepBtn = document.getElementById('audioRangeRepeatBtn');
   const spdBtn = document.getElementById('audioSpeedBtn');
   const activeRec = getActiveReciter();
+  const hasDetailPanel = Boolean(readerSelectedKey || readerActiveTjRule);
 
-  if (bar) bar.style.display = audioState.barOpen ? 'flex' : 'none';
+  if (bar) bar.style.display = (audioState.barOpen && !hasDetailPanel) ? 'flex' : 'none';
+  if (mini) mini.style.display = (audioState.barOpen && hasDetailPanel) ? 'flex' : 'none';
   if (toggleBtn) {
     toggleBtn.classList.toggle('btn-audio-on', audioState.barOpen || audioState.playing);
     toggleBtn.textContent = audioState.playing ? '⏸ استماع' : 'استماع';
   }
-  if (playBtn) playBtn.textContent = audioState.loading ? '…' : (audioState.playing ? '⏸' : '▶');
+  const playSymbol = audioState.loading ? '…' : (audioState.playing ? '⏸' : '▶');
+  if (playBtn) playBtn.textContent = playSymbol;
+  if (miniPlayBtn) miniPlayBtn.textContent = playSymbol;
   document.querySelectorAll('#reciterSelect, .ayah-reciter-select').forEach(el => {
     if (el.value !== activeRec) el.value = activeRec;
   });
@@ -2084,7 +2145,15 @@ function syncAudioBarUI() {
     } else {
       statusEl.textContent = readerPage ? `جاهز لتلاوة صفحة ${readerPage}` : 'جاهز للتلاوة';
     }
+    if (miniStatusEl) miniStatusEl.textContent = statusEl.textContent;
   }
+}
+
+function expandAudioFromMini() {
+  if (readerActiveTjRule) closeTajweedExplain();
+  if (readerSelectedKey) closeAyahEditor();
+  audioState.barOpen = true;
+  syncAudioBarUI();
 }
 
 function updatePlayingAyahHighlight() {
@@ -2713,10 +2782,12 @@ function playSingleAyah(surah, ayah, key, openBar = true) {
 
 function toggleAudioBar() {
   audioState.barOpen = !audioState.barOpen;
-  if (audioState.barOpen && readerAyahs.length) {
-    syncAudioRangeSelectors(true);
+  if (audioState.barOpen) {
+    if (readerActiveTjRule) closeTajweedExplain();
+    if (readerSelectedKey) closeAyahEditor();
+    if (readerAyahs.length) syncAudioRangeSelectors(true);
     syncAudioBarUI();
-  } else if (!audioState.barOpen && audioState.playing) {
+  } else if (audioState.playing) {
     stopAudioPlayback();
   } else {
     syncAudioBarUI();
@@ -3128,6 +3199,7 @@ async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
   document.getElementById('ayahEditorContainer').innerHTML = '';
   document.getElementById('tajweedExplainContainer').innerHTML = '';
   applyReaderFontSize();
+  syncReaderPaperUI();
   syncReaderHeader();
   syncTajweedUI();
   syncAudioBarUI();
@@ -3365,6 +3437,7 @@ function closeTajweedExplain() {
   readerActiveTjRule = null;
   const box = document.getElementById('tajweedExplainContainer');
   if (box) box.innerHTML = '';
+  syncAudioBarUI();
 }
 
 function renderTajweedExplain(ayahObj, ruleKey, sampleText) {
@@ -3375,6 +3448,7 @@ function renderTajweedExplain(ayahObj, ruleKey, sampleText) {
   // Close bookmark editor so screen stays focused and clean
   readerSelectedKey = null;
   document.getElementById('ayahEditorContainer').innerHTML = '';
+  syncAudioBarUI();
 
   box.innerHTML = `
     <div class="tj-explain-card">
@@ -3577,8 +3651,11 @@ async function navigateListenerPage(delta) {
 
 function cancelListenerMode(force = false) {
   const { total } = getListenerCounts();
-  if (!force && total > 0 && listenerSession.visitedPages.length > 1) {
-    if (!confirm('لديك ملاحظات مسجّلة على عدة صفحات. هل تريد الخروج دون حفظ؟')) return;
+  if (!force && total > 0) {
+    const msg = listenerSession.visitedPages.length > 1
+      ? 'لديك ملاحظات مسجّلة على عدة صفحات. هل تريد الخروج دون حفظ؟'
+      : 'لديك ملاحظات مسجّلة في هذه الجلسة. هل تريد الخروج دون حفظ؟';
+    if (!confirm(msg)) return;
   }
   closeListenerSummary();
   resetListenerSessionState();
@@ -3960,7 +4037,7 @@ function renderAyahEditor(ayahObj, existing) {
 
   box.innerHTML = `
     <div class="ayah-editor-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+      <div class="ayah-editor-head">
         <div style="font-weight:800;font-size:0.92rem;">سورة ${escapeHtml(ayahObj.surahName)} — آية ${ayahObj.ayah}</div>
         <button class="btn btn-outline btn-sm" onclick="closeAyahEditor()">إغلاق</button>
       </div>
@@ -3980,7 +4057,8 @@ function renderAyahEditor(ayahObj, existing) {
       </div>
     </div>
   `;
-  // The editor opens in the footer: keep the chosen ayah visible above it
+  // The editor opens in the footer: collapse audio bar to mini-pill and keep the chosen ayah visible
+  syncAudioBarUI();
   document.querySelector('#mushafSheet .active-ayah')?.scrollIntoView({ block: 'nearest' });
 }
 
@@ -4097,6 +4175,7 @@ async function showTafsir(key, surah, ayah) {
 function closeAyahEditor() {
   readerSelectedKey = null;
   document.getElementById('ayahEditorContainer').innerHTML = '';
+  syncAudioBarUI();
   renderReaderSheet();
 }
 
@@ -4206,8 +4285,8 @@ function applyCustomRange() {
 // 9. SMART REVIEW WIRD
 // ========================
 function updateSettings() {
-  state.settings.dailyTarget = Math.max(1, parseInt(document.getElementById('dailyTargetInput').value, 10) || 10);
-  state.settings.staleDays = Math.max(3, parseInt(document.getElementById('staleDaysInput').value, 10) || 30);
+  state.settings.dailyTarget = clampSettingInt(document.getElementById('dailyTargetInput').value, 1, 100, 10);
+  state.settings.staleDays = clampSettingInt(document.getElementById('staleDaysInput').value, 3, 120, 30);
   saveState();
   renderGlobalStats();
   renderReview();
@@ -5671,8 +5750,6 @@ function setMutSub(sub) {
   if (sub === 'imp') {
     const impFold = document.getElementById('mut-imp');
     if (impFold) impFold.open = true;
-    const g = document.getElementById('geminiKeyInput');
-    if (g) g.value = localStorage.getItem(API_KEY_STORAGE) || '';
   }
   if (target === 'my') renderMyMutashabihat();
   if (target === 'lib') renderMutLibrary();
@@ -5809,99 +5886,18 @@ function addLibraryCategory(cat) {
   showToast(count ? `تمت إضافة ${count} متشابهات من «${cat}»` : 'جميع متشابهات هذا التصنيف مضافة مسبقاً');
 }
 
-function saveApiKey() {
-  const k = document.getElementById('geminiKeyInput').value.trim();
-  if (!k) { localStorage.removeItem(API_KEY_STORAGE); return showToast('تم مسح المفتاح'); }
-  localStorage.setItem(API_KEY_STORAGE, k);
-  showToast('تم حفظ مفتاح Gemini محلياً على جهازك');
-}
-
-function handleSmartFileSelect(input) {
-  const file = input.files[0];
-  if (!file) return;
-  if (file.size > 10 * 1024 * 1024) return showToast('حجم الملف كبير جداً (الحد 10MB)');
-  const reader = new FileReader();
-  reader.onload = () => {
-    const base64 = reader.result.split(',')[1];
-    smartFileData = { base64, mimeType: file.type || 'application/pdf', name: file.name };
-    document.getElementById('smartFileLabel').textContent = `تم اختيار الملف: ${file.name}`;
-  };
-  reader.readAsDataURL(file);
-}
-
-async function runSmartExtract(mode) {
+function runSmartExtract() {
   const text = document.getElementById('smartTextInput').value.trim();
   const statusEl = document.getElementById('extractStatus');
 
-  if (mode === 'local') {
-    if (!text) return showToast('الصق نص المتشابهات أولاً للاستخراج المحلي');
-    const items = localParseMutashabihat(text);
-    if (!items.length) {
-      statusEl.textContent = 'لم يتم العثور على أزواج صفحات واضحة في النص. اكتب رقمي صفحتين أو اسمي سورتين في كل سطر.';
-      return;
-    }
-    showPreviewTable(items);
-    statusEl.textContent = `تم استخراج ${items.length} متشابه محلياً.`;
+  if (!text) return showToast('الصق نص المتشابهات أولاً للاستخراج المحلي');
+  const items = localParseMutashabihat(text);
+  if (!items.length) {
+    statusEl.textContent = 'لم يتم العثور على أزواج صفحات واضحة في النص. اكتب رقمي صفحتين أو اسمي سورتين في كل سطر.';
     return;
   }
-
-  const apiKey = (localStorage.getItem(API_KEY_STORAGE) || document.getElementById('geminiKeyInput').value).trim();
-  if (!apiKey) {
-    statusEl.innerHTML = 'يرجى فتح قسم <b>«إعداد مفتاح Gemini API»</b> أعلاه وإدخال مفتاحك المجاني أولاً (أو استخدم الاستخراج النصي المحلي).';
-    return;
-  }
-  if (!smartFileData && !text) return showToast('اختر ملف PDF/صورة أو الصق نصاً أولاً');
-
-  const btn = document.getElementById('btnGeminiExtract');
-  btn.disabled = true;
-  statusEl.textContent = 'جاري التحليل واستخراج المتشابهات وتحديد أرقام صفحات مصحف المدينة...';
-
-  try {
-    const prompt = `أنت خبير في متشابهات القرآن الكريم ومصحف المدينة النبوية (604 صفحات، برواية حفص).
-استخرج جميع أزواج المتشابهات القرآنية من المحتوى المرفق.
-لكل زوج متشابه، حدد رقم الصفحة الدقيق في مصحف المدينة (بين 1 و 604) لكل من الموضعين (p1 و p2)، واكتب وصفاً مختصراً وواضحاً لوجه التشابه والضابط (note).
-أرجع النتيجة بصيغة JSON Array فقط بدون أي نص إضافي، بهذا الشكل:
-[{"p1": 156, "p2": 369, "note": "الأعراف مع الشعراء: قصة موسى..."}]`;
-
-    const parts = [{ text: prompt }];
-    if (text) parts.push({ text: "النص المرفق:\n" + text });
-    if (smartFileData) {
-      parts.push({ inline_data: { mime_type: smartFileData.mimeType, data: smartFileData.base64 } });
-    }
-
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey
-      },
-      body: JSON.stringify({
-        contents: [{ parts }],
-        generationConfig: { responseMimeType: "application/json" }
-      })
-    });
-
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error?.message || `HTTP ${res.status}`);
-    }
-    const data = await res.json();
-    const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
-    const cleaned = raw.replace(/```json|```/g, '').trim();
-    const parsed = JSON.parse(cleaned);
-    const valid = (Array.isArray(parsed) ? parsed : []).filter(x => x && x.p1 >= 1 && x.p1 <= 604 && x.p2 >= 1 && x.p2 <= 604 && x.p1 !== x.p2);
-
-    if (!valid.length) {
-      statusEl.textContent = 'لم يتمكن النموذج من استخراج أزواج متشابهات صالحة من الملف/النص.';
-    } else {
-      showPreviewTable(valid);
-      statusEl.textContent = `تم استخراج ${valid.length} متشابه بدقة! راجعها وعدّل ما يلزم ثم اضغط حفظ.`;
-    }
-  } catch (err) {
-    statusEl.textContent = `تعذر الاتصال بـ Gemini API: ${err.message}`;
-  } finally {
-    btn.disabled = false;
-  }
+  showPreviewTable(items);
+  statusEl.textContent = `تم استخراج ${items.length} متشابه محلياً.`;
 }
 
 function localParseMutashabihat(text) {
@@ -6038,6 +6034,7 @@ async function copyAnalysisReport() {
 }
 
 function openFeedbackLink() {
+  if (!isFeedbackConfigured()) return;
   window.open(FEEDBACK_URL, '_blank', 'noopener,noreferrer');
 }
 
@@ -6354,16 +6351,31 @@ function drawShareCardCanvas() {
   ctx.lineWidth = 3;
   ctx.stroke();
 
+  // Subtle demo badge when in Demo Mode
+  if (isDemoMode) {
+    const bw = 220, bh = 36, bx = (W - bw) / 2, by = 58;
+    drawRoundedRect(ctx, bx, by, bw, bh, 18);
+    ctx.fillStyle = 'rgba(234, 179, 8, 0.16)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(234, 179, 8, 0.5)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#eab308';
+    ctx.font = '800 20px Cairo, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('معاينة تجريبية', W / 2, by + 25);
+  }
+
   // Title
   ctx.direction = 'rtl';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#10b981';
   ctx.font = '900 72px Cairo, sans-serif';
-  ctx.fillText('أتقن', W / 2, 165);
+  ctx.fillText('أتقن', W / 2, isDemoMode ? 176 : 165);
 
   ctx.fillStyle = '#849ca6';
   ctx.font = '700 30px Cairo, sans-serif';
-  ctx.fillText('ملخص متابعة وتثبيت حفظ القرآن الكريم', W / 2, 220);
+  ctx.fillText('ملخص متابعة وتثبيت حفظ القرآن الكريم', W / 2, isDemoMode ? 228 : 220);
 
   // Mastery Ring
   const cx = W / 2, cy = 445, radius = 152;
@@ -6396,10 +6408,10 @@ function drawShareCardCanvas() {
 
   // 4 Bento Stat Boxes (2x2)
   const cards = [
-    { val: `${st.memorized} / 604`, lbl: 'إجمالي الصفحات المحفوظة', color: '#10b981' },
+    { val: formatShareRatio(st.memorized, 604), lbl: 'إجمالي الصفحات المحفوظة', color: '#10b981' },
     { val: `${st.mastered}`, lbl: 'الصفحات المتقنة', color: '#34d399' },
-    { val: `${completedSurahs} / 114`, lbl: 'السور المكتملة', color: '#eab308' },
-    { val: `${streak} يوم`, lbl: 'سلسلة الالتزام', color: '#fb923c' }
+    { val: formatShareRatio(completedSurahs, 114), lbl: 'السور المكتملة', color: '#eab308' },
+    { val: formatArabicDays(streak), lbl: 'سلسلة الالتزام', color: '#fb923c' }
   ];
   const cardW = 450, cardH = 175, gap = 36, startX = (W - (cardW * 2 + gap)) / 2, startY = 665;
   cards.forEach((c, idx) => {
@@ -6587,17 +6599,25 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { closeTopLayer(); return; }
 
   if (typing) return;
-  if (e.key === 'Enter' && document.activeElement?.classList.contains('ayah-span')) { document.activeElement.click(); return; }
+  if ((e.key === 'Enter' || e.code === 'Space') && document.activeElement?.classList.contains('ayah-span')) {
+    e.preventDefault();
+    document.activeElement.click();
+    return;
+  }
   if (readerPage && !listenerSession.active && !document.getElementById('tafsirModal')?.classList.contains('open')) {
     if (e.key === 'ArrowLeft') { e.preventDefault(); navigateReaderPage(1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); navigateReaderPage(-1); }
-    else if (e.code === 'Space' && tag !== 'button') { e.preventDefault(); toggleReaderMask(); }
+    else if (e.code === 'Space' && tag !== 'button' && document.activeElement?.getAttribute('role') !== 'button') {
+      e.preventDefault();
+      toggleReaderMask();
+    }
   }
 });
 
 // Boot
 purgeOldCaches();
 applyTheme();
+syncFeedbackVisibility();
 initQuickFillSelects();
 initReciterSelect();
 updateStorageUsageUI();

@@ -589,3 +589,57 @@ test('MP3Quran ayat_timing normalization ignores ayah 0, preserves ms units, han
   assert.equal(run(`normalizeMp3QuranTimings(2, [{ ayah: 1, start_time: 5000, end_time: 3000 }], '${baseUrl}')`), null);
   assert.equal(run(`normalizeMp3QuranTimings(2, [{ ayah: 1, start_time: 0, end_time: 5000 }], '')`), null);
 });
+
+test('clampSettingInt clamps 0, negative, and out-of-range settings instead of resetting 0 to default', () => {
+  const { run } = loadApp();
+  // staleDays: [3, 120], fallback 30
+  assert.equal(run(`clampSettingInt('0', 3, 120, 30)`), 3);
+  assert.equal(run(`clampSettingInt(0, 3, 120, 30)`), 3);
+  assert.equal(run(`clampSettingInt('-5', 3, 120, 30)`), 3);
+  assert.equal(run(`clampSettingInt('999', 3, 120, 30)`), 120);
+  assert.equal(run(`clampSettingInt('', 3, 120, 30)`), 30);
+  assert.equal(run(`clampSettingInt('abc', 3, 120, 30)`), 30);
+  assert.equal(run(`clampSettingInt('14', 3, 120, 30)`), 14);
+
+  // dailyTarget: [1, 100], fallback 10
+  assert.equal(run(`clampSettingInt('0', 1, 100, 10)`), 1);
+  assert.equal(run(`clampSettingInt('-5', 1, 100, 10)`), 1);
+  assert.equal(run(`clampSettingInt('150', 1, 100, 10)`), 100);
+  assert.equal(run(`clampSettingInt('', 1, 100, 10)`), 10);
+});
+
+test('Brush Mode setup painting does not inflate dailyLog for unmemorized pages, but logs reviews for memorized pages', () => {
+  const { run } = loadApp();
+  assert.equal(run(`shouldLogBrushPaint('none', 'mastered')`), false);
+  assert.equal(run(`shouldLogBrushPaint('none', 'weak')`), false);
+  assert.equal(run(`shouldLogBrushPaint('mastered', 'shaky')`), true);
+  assert.equal(run(`shouldLogBrushPaint('shaky', 'mastered')`), true);
+  assert.equal(run(`shouldLogBrushPaint('mastered', 'none')`), false);
+
+  // Painting an unmemorized page (p.30) with shouldLogBrushPaint does NOT add to today's dailyLog
+  run(`applyPageStatusToggle(30, 'mastered', shouldLogBrushPaint(getPage(30).status, 'mastered'))`);
+  assert.equal(run(`getPage(30).status`), 'mastered');
+  assert.equal(run(`(state.dailyLog[todayStr()] || []).includes(30)`), false);
+
+  // Updating an already-memorized page (p.30 -> shaky) DOES log today's review
+  run(`applyPageStatusToggle(30, 'shaky', shouldLogBrushPaint(getPage(30).status, 'shaky'))`);
+  assert.equal(run(`getPage(30).status`), 'shaky');
+  assert.equal(run(`(state.dailyLog[todayStr()] || []).includes(30)`), true);
+});
+
+test('Share Card RTL ratio and Arabic days pluralization helpers format cleanly across all counts', () => {
+  const { run } = loadApp();
+  assert.equal(run(`formatShareRatio(505, 604)`), '505 من 604');
+  assert.equal(run(`formatShareRatio(110, 114)`), '110 من 114');
+
+  assert.equal(run(`formatArabicDays(0)`), '0 أيام');
+  assert.equal(run(`formatArabicDays(1)`), 'يوم واحد');
+  assert.equal(run(`formatArabicDays(2)`), 'يومان');
+  assert.equal(run(`formatArabicDays(3)`), '3 أيام');
+  assert.equal(run(`formatArabicDays(4)`), '4 أيام');
+  assert.equal(run(`formatArabicDays(10)`), '10 أيام');
+  assert.equal(run(`formatArabicDays(11)`), '11 يوماً');
+  assert.equal(run(`formatArabicDays(30)`), '30 يوماً');
+  assert.equal(run(`formatArabicDays(-2)`), '0 أيام');
+  assert.equal(run(`isFeedbackConfigured()`), false);
+});

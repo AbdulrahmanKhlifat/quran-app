@@ -520,43 +520,18 @@
 
         <div id="myMutList"></div>
 
-        <!-- Collapsed Optional Advanced Import (PDF / Image / Gemini API) -->
-        <details class="card fold advanced-fold" id="mut-imp" ontoggle="if(this.open){var g=document.getElementById('geminiKeyInput');if(g)g.value=localStorage.getItem(API_KEY_STORAGE)||'';}">
-          <summary>استخراج من ملف PDF أو صورة (خيار متقدم)</summary>
+        <!-- Collapsed Optional Offline Text Import -->
+        <details class="card fold advanced-fold" id="mut-imp">
+          <summary>استيراد نص متشابهات (أوفلاين)</summary>
           <p class="help-text" style="margin-bottom:12px;">
-            ميزة اختيارية لمن لديه ملف أو نص متشابهات جاهز. لصق النص يعمل <b>أوفلاين مجاناً</b> دون أي مفتاح. أما استخراج <b>PDF أو الصور</b> فيتطلب مفتاح Gemini API مجانياً (يُحفظ على جهازك فقط؛ والملف المُرفق يُرسل إلى Google للتحليل).
+            ميزة اختيارية لمن لديه قائمة نصية جاهزة بالمتشابهات. يعمل الاستخراج <b>أوفلاين بالكامل</b> على جهازك دون إرسال أي بيانات.
           </p>
 
-          <div style="margin-bottom:12px;">
+          <div style="margin-bottom:8px;">
             <label for="smartTextInput" style="font-size:0.8rem;font-weight:700;color:var(--muted);">الصق نص المتشابهات (يعمل أوفلاين):</label>
             <textarea id="smartTextInput" class="textarea" rows="3" style="width:100%;margin-top:5px;" placeholder="مثال:
 صفحة 156 مع صفحة 369: تشابه قصة موسى بين الأعراف والشعراء"></textarea>
             <button class="btn btn-outline btn-sm" style="margin-top:8px;" onclick="runSmartExtract('local')">استخراج من النص (أوفلاين)</button>
-          </div>
-
-          <div style="border-top:1px solid var(--border);padding-top:12px;">
-            <div class="dropzone" onclick="document.getElementById('smartFileInput').click()">
-              <div style="font-weight:800;font-size:0.88rem;margin-bottom:3px;" id="smartFileLabel">اضغط لاختيار ملف PDF أو صورة متشابهات</div>
-              <div class="help-text">يدعم PDF, PNG, JPG, WEBP (حتى 10MB)</div>
-              <input type="file" id="smartFileInput" accept=".pdf,image/*" style="display:none;"
-                onchange="handleSmartFileSelect(this)" />
-            </div>
-
-            <details
-              style="background:var(--surface-2);padding:10px 12px;border-radius:10px;margin:10px 0;border:1px solid var(--border);">
-              <summary style="font-size:0.82rem;font-weight:800;cursor:pointer;">إعداد مفتاح Gemini API (مطلوب للـ PDF والصور فقط)</summary>
-              <div style="margin-top:10px;">
-                <input type="password" id="geminiKeyInput" class="input" style="width:100%;margin-bottom:8px;"
-                  placeholder="الصق مفتاح Gemini API هنا (AIza...)" />
-                <div class="actions-row">
-                  <button class="btn btn-primary btn-sm" onclick="saveApiKey()">حفظ المفتاح محلياً</button>
-                  <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener"
-                    style="font-size:0.78rem;color:var(--primary);font-weight:700;">مفتاح مجاني من Google AI Studio ↗</a>
-                </div>
-              </div>
-            </details>
-
-            <button class="btn btn-soft btn-sm" id="btnGeminiExtract" onclick="runSmartExtract('gemini')">استخراج من PDF / صورة بالذكاء الاصطناعي</button>
           </div>
 
           <div id="extractStatus" class="help-text" style="margin-top:8px;"></div>
@@ -635,7 +610,7 @@
             <li><b>ألوان التجويد وتفسير السعدي:</b> <a href="https://quran.foundation" target="_blank" rel="noopener">مؤسسة القرآن Quran Foundation (Quran.com)</a>.</li>
             <li><b>التلاوات:</b> بث مباشر من <a href="https://everyayah.com" target="_blank" rel="noopener">EveryAyah.com</a> و<a href="https://quran.foundation" target="_blank" rel="noopener">Quran.com / QuranicAudio</a> و<a href="https://mp3quran.net" target="_blank" rel="noopener">MP3Quran.net</a>، وحقوقها محفوظة للقرّاء وناشريها.</li>
             <li><b>الخطوط:</b> Amiri و Cairo (رخصة SIL OFL). <b>الأيقونات:</b> Lucide / Feather (رخصة ISC / MIT).</li>
-            <li><b>الخصوصية:</b> لا حسابات ولا إعلانات ولا تتبّع. بياناتك على جهازك فقط. عند فتح صفحة أو تفسير أو تلاوة يتصل جهازك بالمواقع أعلاه، فيصلها رقم الصفحة أو الآية وعنوان IP. ولا يُرسل شيء إلى Google إلا إذا استخدمت الاستخراج بالذكاء الاصطناعي.</li>
+            <li><b>الخصوصية:</b> لا حسابات ولا إعلانات ولا تتبّع. بياناتك على جهازك فقط. عند فتح تفسير أو تلاوة أو ألوان التجويد يتصل جهازك بالمواقع أعلاه، فيصلها رقم الصفحة أو الآية وعنوان IP.</li>
           </ul>
         </details>
 
@@ -645,7 +620,7 @@
           <button class="btn btn-outline btn-sm" onclick="clearQuranCache()">مسح ذاكرة الصفحات المؤقتة (لا يمس حفظك)</button>
         </details>
 
-        <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div id="backupFeedbackRow" style="border-top:1px solid var(--border);padding-top:12px;margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
           <span class="help-text" style="margin:0;">عندك اقتراح أو واجهت مشكلة؟</span>
           <button class="btn btn-outline btn-sm" onclick="openFeedbackLink()">أرسل ملاحظة أو اقتراح ↗</button>
         </div>
@@ -799,6 +774,7 @@
             <button class="btn btn-outline btn-sm" id="btnTajweedToggle" onclick="toggleTajweedMode()">تجويد</button>
             <button class="btn btn-outline btn-sm" id="btnAudioToggle" onclick="toggleAudioBar()">استماع</button>
             <button class="btn btn-outline btn-sm" id="btnListenerToggle" onclick="startListenerMode()">وضع المُسمّع</button>
+            <button class="btn btn-outline btn-sm" id="btnPaperToggle" style="display:none;" onclick="toggleReaderPaper()" title="تبديل خلفية ورق المصحف">ورق مصحف</button>
             <div class="font-stepper" title="تغيير حجم خط المصحف">
               <button onclick="adjustReaderFont(1)" aria-label="تكبير الخط">أ+</button>
               <button onclick="adjustReaderFont(-1)" aria-label="تصغير الخط">أ-</button>
@@ -842,6 +818,11 @@
       <div class="reader-foot">
         <div id="tajweedExplainContainer"></div>
         <div id="ayahEditorContainer"></div>
+        <div class="reader-audio-mini" id="readerAudioMini" style="display:none;">
+          <button class="audio-btn primary" id="audioMiniPlayBtn" onclick="toggleAudioPlay()" aria-label="تشغيل أو إيقاف التلاوة" title="تشغيل / إيقاف مؤقت">▶</button>
+          <span class="audio-status" id="audioMiniStatusText">جاهز للتلاوة</span>
+          <button class="btn btn-outline btn-sm" onclick="expandAudioFromMini()">إظهار المشغّل</button>
+        </div>
         <div class="reader-audio-bar" id="readerAudioBar" style="display:none;">
           <div class="audio-row-top">
             <div class="audio-controls">
@@ -1149,7 +1130,7 @@
         <div class="actions-row" style="justify-content:center;margin-top:14px;">
           <button class="btn btn-primary btn-sm" onclick="closeGuideModal()">فهمت، لنبدأ</button>
           <button class="btn btn-outline btn-sm" onclick="closeGuideModal(); openQuickFill();">حدّد محفوظك</button>
-          <button class="btn btn-soft btn-sm" onclick="openFeedbackLink()">أرسل ملاحظة أو اقتراح ↗</button>
+          <button class="btn btn-soft btn-sm" id="guideFeedbackBtn" onclick="openFeedbackLink()">أرسل ملاحظة أو اقتراح ↗</button>
         </div>
       </div>
     </div>
