@@ -148,7 +148,7 @@ function buildRatingButtonsHtml(handlerName, argPrefix = '', activeStatus = '') 
   return items.map(it => {
     const active = activeStatus === it.key;
     return `
-      <button class="grade-btn st-${it.key} ${active ? 'is-active' : ''}" title="اضغط مرة ثانية للتراجع" onclick="${handlerName}(${pfx}'${it.key}')">
+      <button type="button" class="grade-btn st-${it.key} ${active ? 'is-active' : ''}" title="اضغط مرة ثانية للتراجع" onclick="${handlerName}(${pfx}'${it.key}')">
         <span class="grade-btn-title">${active ? '✓ ' : ''}${it.title}</span>
         <span class="grade-btn-sub">${it.sub}</span>
       </button>
@@ -278,6 +278,20 @@ function formatArabicDays(n) {
 
 function formatShareRatio(val, total) {
   return `${val} من ${total}`;
+}
+
+function toArabicIndic(n) {
+  return String(n ?? '').replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+}
+
+function getJuzForPage(p) {
+  const num = Number(p);
+  const j = JUZS.find(x => num >= x.start && num <= x.end);
+  return j ? j.id : 1;
+}
+
+function isSinglePageSurah(surahObj) {
+  return Boolean(surahObj && Number(surahObj.start) === Number(surahObj.end));
 }
 
 function clampSettingInt(rawValue, min, max, fallback) {
@@ -789,7 +803,7 @@ function showToast(msg, undoFn = null, duration = 2600) {
   const el = document.getElementById('toast');
   window._toastUndoFn = typeof undoFn === 'function' ? undoFn : null;
   if (window._toastUndoFn) {
-    el.innerHTML = `<span class="toast-msg">${escapeHtml(msg)}</span><button class="toast-undo" onclick="runToastUndo()">تراجع</button>`;
+    el.innerHTML = `<span class="toast-msg">${escapeHtml(msg)}</span><button type="button" class="toast-undo" onclick="runToastUndo()">تراجع</button>`;
     duration = Math.max(duration, 4200);
   } else {
     el.innerHTML = `<span class="toast-msg">${escapeHtml(msg)}</span>`;
@@ -991,22 +1005,22 @@ function renderGlobalStats() {
 
   const grid = document.getElementById('statsGrid');
   grid.innerHTML = `
-    <button class="stat-card clickable" onclick="switchTab('mushaf'); setMushafMode('surahs'); setFilter('all');" title="${completedSurahs} / 114 سورة كاملة">
+    <button type="button" class="stat-card clickable" onclick="switchTab('mushaf'); setMushafMode('surahs'); setFilter('all');" title="${completedSurahs} / 114 سورة كاملة">
       <div class="stat-lbl">إجمالي<br>المحفوظ</div>
       <div class="stat-val">${st.memorized}</div>
     </button>
 
-    <button class="stat-card clickable is-accent" onclick="switchTab('mushaf'); setMushafMode('surahs'); setFilter('mastered');" title="نسبة الإتقان: ${st.score}%">
+    <button type="button" class="stat-card clickable is-accent" onclick="switchTab('mushaf'); setMushafMode('surahs'); setFilter('mastered');" title="نسبة الإتقان: ${st.score}%">
       <div class="stat-lbl">الصفحات<br>المتقنة</div>
       <div class="stat-val">${st.mastered}</div>
     </button>
 
-    <button class="stat-card clickable" onclick="switchTab('review')" title="اضغط لبدء المراجعة">
+    <button type="button" class="stat-card clickable" onclick="switchTab('review')" title="اضغط لبدء المراجعة">
       <div class="stat-lbl">ورد اليوم<br>المستحق</div>
       <div class="stat-val">${dueCount}</div>
     </button>
 
-    <button class="stat-card clickable" onclick="openBookmarksView()" title="ضعيف ${st.weak} · تحتاج تثبيت ${st.shaky}">
+    <button type="button" class="stat-card clickable" onclick="openBookmarksView()" title="ضعيف ${st.weak} · تحتاج تثبيت ${st.shaky}">
       <div class="stat-lbl">الآيات<br>المعلّمة</div>
       <div class="stat-val">${bmCount}</div>
     </button>
@@ -1078,7 +1092,7 @@ function updateQuickJumpBar(rawQ) {
   const p = isPureNum ? parseInt(digits, 10) : 0;
   if (p >= 1 && p <= 604) {
     const names = getSurahsForPage(p).map(s => s.name).join(' / ');
-    bar.innerHTML = `<span>انتقال سريع: <b>صفحة ${p}</b> (${escapeHtml(names)})</span><button class="btn btn-primary btn-sm" onclick="openPageReader(${p})">فتح للقراءة</button>`;
+    bar.innerHTML = `<span>انتقال سريع: <b>صفحة ${p}</b> (${escapeHtml(names)})</span><button type="button" class="btn btn-primary btn-sm" onclick="openPageReader(${p})">فتح للقراءة</button>`;
     bar.classList.add('show');
   } else {
     bar.classList.remove('show');
@@ -1137,7 +1151,7 @@ function renderMushaf() {
     html += `
       <div class="surah-card" onclick="openUnitModal('${type}', ${item.id})">
         <div class="surah-top">
-          <button class="surah-name">${mushafMode === 'surahs' ? 'سورة ' : ''}${item.name}</button>
+          <button type="button" class="surah-name">${mushafMode === 'surahs' ? 'سورة ' : ''}${item.name}</button>
           <span class="surah-num">${item.id}</span>
         </div>
         <div class="surah-meta">
@@ -1150,7 +1164,7 @@ function renderMushaf() {
           <div class="seg-w" style="width:${wPct}%"></div>
         </div>
         <div class="badge-row">${badges}</div>
-        <button class="surah-read-btn ${isUrgent ? 'urgent' : ''}" onclick="event.stopPropagation(); openPageReader(${smart.page})">${readLabel}</button>
+        <button type="button" class="surah-read-btn ${isUrgent ? 'urgent' : ''}" onclick="event.stopPropagation(); openPageReader(${smart.page})">${readLabel}</button>
       </div>
     `;
   });
@@ -1178,7 +1192,7 @@ function renderBookmarksList() {
         <div style="font-weight:800;font-size:0.96rem;color:var(--text);margin-bottom:4px;">لا توجد آيات معلّمة بعد</div>
         <p class="help-text">افتح أي صفحة من المصحف واضغط على الآية التي تتردد فيها لتظهر هنا.</p>
         <div style="margin-top:12px;">
-          <button class="btn btn-primary btn-sm" onclick="continueLastRead()">افتح المصحف الآن</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="continueLastRead()">افتح المصحف الآن</button>
         </div>
       </div>
     `;
@@ -1192,7 +1206,7 @@ function renderBookmarksList() {
         <div style="font-weight:900;font-size:0.94rem;color:var(--text);">جلسة تنظيف الأخطاء</div>
         <div class="help-text" style="margin-top:2px;">لديك ${countWord} معلّمة جاهزة للتثبيت والتصفية.</div>
       </div>
-      <button class="btn btn-primary btn-sm" onclick="startErrorCleaningSession()">ابدأ جلسة تنظيف الأخطاء</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="startErrorCleaningSession()">ابدأ جلسة تنظيف الأخطاء</button>
     </div>
   `;
 
@@ -1210,13 +1224,13 @@ function renderBookmarksList() {
             <span class="surah-num">ص ${b.page}</span>
             ${streak > 0 ? `<span class="cleanup-streak-pill">تثبيت: ${streak} / 2</span>` : ''}
           </div>
-          <button class="btn btn-danger btn-sm" onclick="removeBookmark('${escapeAttr(b.key)}')">إزالة</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="removeBookmark('${escapeAttr(b.key)}')">إزالة</button>
         </div>
         ${b.text ? `<div class="ayah-quote">${escapeHtml(b.text)} <span class="ayah-end">﴿${b.ayah}﴾</span></div>` : ''}
         ${b.note ? `<div style="font-size:0.84rem;color:var(--muted);">ملاحظة: ${escapeHtml(b.note)}</div>` : ''}
         <div class="actions-row">
-          <button class="btn btn-primary btn-sm" onclick="openPageReader(${b.page}, '${escapeAttr(b.key)}')">فتح الصفحة</button>
-          <button class="btn btn-soft btn-sm" onclick="markBookmarkFixed('${escapeAttr(b.key)}')">أتقنتها</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openPageReader(${b.page}, '${escapeAttr(b.key)}')">فتح الصفحة</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="markBookmarkFixed('${escapeAttr(b.key)}')">أتقنتها</button>
         </div>
       </div>
     `;
@@ -1303,7 +1317,7 @@ function renderUnitModal() {
     const hasBm = (bmMap[p] || 0) > 0;
     const sel = (unitTool === 'detail' && selectedDetailPage === p) ? 'selected-detail' : '';
     html += `
-      <button class="page-tile st-${pd.status} ${sel}" aria-label="صفحة ${p}: ${statusArabic(pd.status)}" onclick="handlePageTileClick(${p}, this)">
+      <button type="button" class="page-tile st-${pd.status} ${sel}" aria-label="صفحة ${p}: ${statusArabic(pd.status)}" onclick="handlePageTileClick(${p}, this)">
         ${overdue ? '<span class="overdue-dot" title="متأخرة المراجعة"></span>' : ''}
         <div class="page-num">${p}</div>
         <div class="page-icons">
@@ -1381,7 +1395,7 @@ function renderPageDetail(p) {
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:0.8rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
           <span><b>${escapeHtml(b.surahName)} (${b.ayah})</b> <span class="tag ${r.tagClass}">${r.label}${tjLbl}</span></span>
-          <button class="btn btn-soft btn-sm" onclick="openPageReader(${p}, '${escapeAttr(b.key)}')">عرض الآية</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="openPageReader(${p}, '${escapeAttr(b.key)}')">عرض الآية</button>
         </div>
         ${b.note ? `<div style="color:var(--muted);margin-top:4px;">${escapeHtml(b.note)}</div>` : ''}
       </div>
@@ -1394,7 +1408,7 @@ function renderPageDetail(p) {
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:0.8rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
           <b>مع ${pageLabel(other)}</b>
-          <button class="btn btn-soft btn-sm" onclick="jumpToPage(${other})">انتقال ↗</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="jumpToPage(${other})">انتقال ↗</button>
         </div>
         <div style="color:var(--muted);margin-top:3px;">${escapeHtml(m.note || 'بدون وصف')}</div>
       </div>
@@ -1408,29 +1422,29 @@ function renderPageDetail(p) {
         <div style="font-size:0.75rem;color:var(--muted);">${revText}</div>
       </div>
       <div class="actions-row">
-        <button class="btn btn-primary btn-sm" onclick="openPageReader(${p})">عرض نص الصفحة</button>
-        <button class="btn btn-soft btn-sm" onclick="markSinglePageReviewed(${p})">راجعتها اليوم</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openPageReader(${p})">عرض نص الصفحة</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="markSinglePageReviewed(${p})">راجعتها اليوم</button>
       </div>
     </div>
 
     <div class="help-text" style="margin-bottom:4px;">اضغط مرة ثانية على التقييم نفسه للتراجع:</div>
     <div class="brush-row" style="margin-bottom:12px;margin-top:4px;">
-      <button class="brush-btn st-mastered ${pd.status==='mastered'?'selected':''}" onclick="setSinglePageStatus(${p},'mastered')">متقن</button>
-      <button class="brush-btn st-shaky ${pd.status==='shaky'?'selected':''}" onclick="setSinglePageStatus(${p},'shaky')">تحتاج تثبيت</button>
-      <button class="brush-btn st-weak ${pd.status==='weak'?'selected':''}" onclick="setSinglePageStatus(${p},'weak')">ضعيف</button>
-      <button class="brush-btn st-none ${pd.status==='none'?'selected':''}" onclick="setSinglePageStatus(${p},'none')">غير محفوظ</button>
+      <button type="button" class="brush-btn st-mastered ${pd.status==='mastered'?'selected':''}" onclick="setSinglePageStatus(${p},'mastered')">متقن</button>
+      <button type="button" class="brush-btn st-shaky ${pd.status==='shaky'?'selected':''}" onclick="setSinglePageStatus(${p},'shaky')">تحتاج تثبيت</button>
+      <button type="button" class="brush-btn st-weak ${pd.status==='weak'?'selected':''}" onclick="setSinglePageStatus(${p},'weak')">ضعيف</button>
+      <button type="button" class="brush-btn st-none ${pd.status==='none'?'selected':''}" onclick="setSinglePageStatus(${p},'none')">غير محفوظ</button>
     </div>
 
     <label for="detailNoteInput" style="font-size:0.78rem;font-weight:700;color:var(--muted);">ملاحظة عامة للصفحة:</label>
     <div style="display:flex;gap:6px;margin-top:4px;margin-bottom:12px;">
       <input type="text" id="detailNoteInput" class="input" style="flex:1;" value="${escapeAttr(pd.note || '')}" placeholder="مثلاً: بداية السطر الخامس - متشابه..." />
-      <button class="btn btn-primary btn-sm" onclick="savePageNote(${p})">حفظ</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="savePageNote(${p})">حفظ</button>
     </div>
 
     <div style="border-top:1px solid var(--border);padding-top:10px;margin-bottom:12px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
         <span style="font-size:0.82rem;font-weight:800;">الآيات المعلّمة في هذه الصفحة (${pageBms.length})</span>
-        <button class="btn btn-outline btn-sm" onclick="openPageReader(${p})">+ تحديد آية</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${p})">+ تحديد آية</button>
       </div>
       ${bmHtml || '<div class="help-text">لم تُعلّم أي آية بعد. افتح نص الصفحة واضغط على أي آية لتمييزها.</div>'}
     </div>
@@ -1441,7 +1455,7 @@ function renderPageDetail(p) {
       <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
         <input type="number" id="quickLinkPage" class="input" aria-label="رقم الصفحة المشابهة" style="width:110px;" min="1" max="604" placeholder="صفحة مشابهة" />
         <input type="text" id="quickLinkNote" class="input" aria-label="الضابط أو وجه التشابه" style="flex:1;min-width:140px;" placeholder="الضابط أو وجه التشابه..." />
-        <button class="btn btn-outline btn-sm" onclick="quickLinkMutashabih(${p})">+ ربط</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="quickLinkMutashabih(${p})">+ ربط</button>
       </div>
     </div>
   `;
@@ -3151,8 +3165,8 @@ function renderReaderMutBar() {
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
               <b style="font-size:0.82rem;color:var(--primary);">مع ${pageLabel(other)}</b>
               <div class="actions-row">
-                <button class="btn btn-soft btn-sm" onclick="loadMutComparePage(${other}, 'cmp-${m.id}')">عرض نص ص ${other}</button>
-                <button class="btn btn-outline btn-sm" onclick="openPageReader(${other})">الانتقال ↗</button>
+                <button type="button" class="btn btn-soft btn-sm" onclick="loadMutComparePage(${other}, 'cmp-${m.id}')">عرض نص ص ${other}</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${other})">الانتقال ↗</button>
               </div>
             </div>
             ${m.note ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">${escapeHtml(m.note)}</div>` : ''}
@@ -3167,7 +3181,7 @@ function renderReaderMutBar() {
     <div class="reader-mut-bar">
       <div class="reader-mut-head">
         <span>⇄ هذه الصفحة مرتبطة بـ ${linked.length} متشابه في دليلك</span>
-        <button class="btn btn-gold btn-sm" onclick="toggleReaderMutPanel()">${readerMutExpanded ? 'إخفاء المقارنة' : 'مقارنة فورية'}</button>
+        <button type="button" class="btn btn-gold btn-sm" onclick="toggleReaderMutPanel()">${readerMutExpanded ? 'إخفاء المقارنة' : 'مقارنة فورية'}</button>
       </div>
       ${itemsHtml}
     </div>
@@ -3250,7 +3264,7 @@ async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
     sheet.innerHTML = `
       <div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.88rem;">
         <div>تعذر تحميل نص الصفحة (تأكد من الاتصال بالإنترنت في المرة الأولى لفتح الصفحة).</div>
-        <button class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="openPageReader(${readerPage})">إعادة المحاولة</button>
+        <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="openPageReader(${readerPage})">إعادة المحاولة</button>
       </div>
     `;
   }
@@ -3283,8 +3297,9 @@ function navigateReaderPage(delta) {
 function syncReaderHeader() {
   const ss = getSurahsForPage(readerPage).map(s => 'سورة ' + s.name).join(' / ');
   const pd = getPage(readerPage);
+  const juzNum = (readerAyahs[0]?.juz) || getJuzForPage(readerPage);
   document.getElementById('readerTitle').textContent = `صفحة ${readerPage}`;
-  document.getElementById('readerSub').textContent = `${ss} · ${statusArabic(pd.status)}`;
+  document.getElementById('readerSub').textContent = `${ss} · الجزء ${juzNum} · ${statusArabic(pd.status)}`;
 
   const maskBtn = document.getElementById('btnMaskToggle');
   if (maskBtn) {
@@ -3474,16 +3489,16 @@ function renderTajweedExplain(ayahObj, ruleKey, sampleText) {
           <span>${escapeHtml(info.name)}</span>
           ${sampleText ? `<span class="tj-sample" style="color:var(${info.colorVar});">${escapeHtml(sampleText)}</span>` : ''}
         </div>
-        <button class="btn btn-outline btn-sm" onclick="closeTajweedExplain()">إغلاق</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeTajweedExplain()">إغلاق</button>
       </div>
       <div style="font-size:0.84rem;color:var(--text);margin-bottom:10px;line-height:1.6;">${escapeHtml(info.desc)}</div>
       <div style="font-size:0.74rem;color:var(--muted);margin-bottom:8px;">سورة ${escapeHtml(ayahObj.surahName)} — آية ${ayahObj.ayah}</div>
       <div class="ayah-audio-row">
-        <button class="btn btn-primary btn-sm" onclick="playSingleAyah(${ayahObj.surah}, ${ayahObj.ayah}, '${escapeAttr(ayahObj.key)}', true)">▶ سماع الآية</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="playSingleAyah(${ayahObj.surah}, ${ayahObj.ayah}, '${escapeAttr(ayahObj.key)}', true)">▶ سماع الآية</button>
         <select class="audio-select ayah-reciter-select" aria-label="اختيار القارئ" onchange="changeReciter(this.value)">${buildReciterOptionsHtml()}</select>
       </div>
       <div class="actions-row" style="margin-top:6px;">
-        <button class="btn btn-soft btn-sm" onclick="closeTajweedExplain(); selectReaderAyah('${escapeAttr(ayahObj.key)}', 'tajweed', '${escapeAttr(TAJWEED_SUBTYPES[info.group] ? info.group : '')}');">تعليم الآية (ملاحظة تجويد)</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="closeTajweedExplain(); selectReaderAyah('${escapeAttr(ayahObj.key)}', 'tajweed', '${escapeAttr(TAJWEED_SUBTYPES[info.group] ? info.group : '')}');">تعليم الآية (ملاحظة تجويد)</button>
       </div>
     </div>
   `;
@@ -3601,13 +3616,14 @@ function syncListenerUI() {
   }
   const badge = document.getElementById('listenerScopeBadge');
   if (badge) {
+    const surahLbl = getSurahsForPage(readerPage || 1).map(s => s.name).join(' / ');
     if (summary.pages.length > 1) {
       const pWord = summary.pages.length === 2 ? 'صفحتان' : `${summary.pages.length} صفحات`;
-      badge.textContent = `ص ${readerPage} · ${pWord}`;
-      badge.style.display = 'inline';
+      badge.textContent = `سورة ${surahLbl} · ص ${readerPage} (${pWord})`;
     } else {
-      badge.style.display = 'none';
+      badge.textContent = `سورة ${surahLbl} · ص ${readerPage || 1}`;
     }
+    badge.style.display = 'inline';
   }
   const ind = document.getElementById('listenerPageIndicator');
   if (ind) ind.textContent = `ص ${readerPage || 1}`;
@@ -3766,7 +3782,7 @@ function renderListenerSummaryContent() {
     const ratingBtnsHtml = ratingItems.map(it => {
       const isRec = it.key === rec;
       return `
-        <button class="grade-btn st-${it.key} ${isRec ? 'is-recommended' : ''}" onclick="finishListenerSession('${it.key}')">
+        <button type="button" class="grade-btn st-${it.key} ${isRec ? 'is-recommended' : ''}" onclick="finishListenerSession('${it.key}')">
           ${isRec ? `<span class="rec-pill"><span>الموصى به</span></span>` : ''}
           <span class="grade-btn-title">${it.title}</span>
           <span class="grade-btn-sub">${it.sub}</span>
@@ -3788,7 +3804,7 @@ function renderListenerSummaryContent() {
       ${markedListHtml}
       <div style="font-size:0.84rem;font-weight:800;text-align:center;margin-bottom:8px;">اختر تقييم صفحة ${p} للحفظ والإنهاء:</div>
       <div class="reader-rating-row">${ratingBtnsHtml}</div>
-      <button class="btn btn-outline quiz-next-btn" onclick="cancelListenerMode(true)">إغلاق دون حفظ</button>
+      <button type="button" class="btn btn-outline quiz-next-btn" onclick="cancelListenerMode(true)">إغلاق دون حفظ</button>
     `;
     return;
   }
@@ -3813,13 +3829,13 @@ function renderListenerSummaryContent() {
             <span style="font-size:0.78rem;color:var(--muted);">${escapeHtml(surahLbl)}</span>
             ${issueTxt}
           </div>
-          <button class="lpp-skip-btn ${isSkipped ? 'active' : ''}" onclick="setListenerPageRating(${pg.page}, '${isSkipped ? pg.recommended : 'skip'}')">${isSkipped ? 'مُتخطاة' : 'تخطي'}</button>
+          <button type="button" class="lpp-skip-btn ${isSkipped ? 'active' : ''}" onclick="setListenerPageRating(${pg.page}, '${isSkipped ? pg.recommended : 'skip'}')">${isSkipped ? 'مُتخطاة' : 'تخطي'}</button>
         </div>
         ${!isSkipped ? `
           <div class="listener-page-pills">
-            <button class="lpp-btn st-mastered ${chosen === 'mastered' ? 'selected' : ''}" onclick="setListenerPageRating(${pg.page}, 'mastered')">متقن</button>
-            <button class="lpp-btn st-shaky ${chosen === 'shaky' ? 'selected' : ''}" onclick="setListenerPageRating(${pg.page}, 'shaky')">تحتاج تثبيت</button>
-            <button class="lpp-btn st-weak ${chosen === 'weak' ? 'selected' : ''}" onclick="setListenerPageRating(${pg.page}, 'weak')">ضعيف</button>
+            <button type="button" class="lpp-btn st-mastered ${chosen === 'mastered' ? 'selected' : ''}" onclick="setListenerPageRating(${pg.page}, 'mastered')">متقن</button>
+            <button type="button" class="lpp-btn st-shaky ${chosen === 'shaky' ? 'selected' : ''}" onclick="setListenerPageRating(${pg.page}, 'shaky')">تحتاج تثبيت</button>
+            <button type="button" class="lpp-btn st-weak ${chosen === 'weak' ? 'selected' : ''}" onclick="setListenerPageRating(${pg.page}, 'weak')">ضعيف</button>
           </div>
         ` : ''}
       </div>
@@ -3847,8 +3863,8 @@ function renderListenerSummaryContent() {
     </div>
     <div class="listener-pages-summary">${pagesHtml}</div>
     ${cleanupToggleHtml}
-    <button class="btn btn-primary" style="width:100%;min-height:48px;" onclick="finishMultiPageListenerSession()">اعتماد التقييمات وحفظ الأخطاء</button>
-    <button class="btn btn-outline quiz-next-btn" onclick="cancelListenerMode(true)">إغلاق دون حفظ</button>
+    <button type="button" class="btn btn-primary" style="width:100%;min-height:48px;" onclick="finishMultiPageListenerSession()">اعتماد التقييمات وحفظ الأخطاء</button>
+    <button type="button" class="btn btn-outline quiz-next-btn" onclick="cancelListenerMode(true)">إغلاق دون حفظ</button>
   `;
 }
 
@@ -3943,7 +3959,7 @@ function renderReaderSheet() {
     if (a.ayah === 1 && a.surah !== lastSurah) {
       html += `<div class="surah-banner">سورة ${escapeHtml(a.surahName)}</div>`;
       if (a.surah !== 1 && a.surah !== 9) {
-        html += `<div class="basmala-line">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>`;
+        html += `<div class="basmala-line">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>`;
       }
     }
     lastSurah = a.surah;
@@ -3955,17 +3971,18 @@ function renderReaderSheet() {
     const activeClass = (!listenerSession.active && readerSelectedKey === a.key) ? 'active-ayah' : '';
     const playClass = (!listenerSession.active && audioState.ayahKey === a.key && audioState.page === readerPage) ? 'playing-ayah' : '';
     const stage = (readerMaskMode && !listenerSession.active) ? (readerRevealStage[a.key] || 0) : 2;
+    const ayahNumAr = toArabicIndic(a.ayah);
 
     if (stage === 0) {
-      html += `<span class="ayah-span ${bmClass} ${activeClass} ${playClass} masked-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
+      html += `<span class="ayah-span ${bmClass} ${activeClass} ${playClass} masked-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${escapeHtml(a.text)}<span class="ayah-end">﴿${ayahNumAr}﴾</span></span> `;
     } else if (stage === 1) {
       const parts = splitFirstTwoWords(a.text);
-      html += `<span class="ayah-span ${bmClass} ${activeClass} ${playClass} hinted-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${escapeHtml(parts.head)}${parts.rest ? ` <span class="ayah-hint-rest">${escapeHtml(parts.rest)}</span>` : ''}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
+      html += `<span class="ayah-span ${bmClass} ${activeClass} ${playClass} hinted-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${escapeHtml(parts.head)}${parts.rest ? ` <span class="ayah-hint-rest">${escapeHtml(parts.rest)}</span>` : ''}<span class="ayah-end">﴿${ayahNumAr}﴾</span></span> `;
     } else {
       const innerHtml = (!listenerSession.active && readerTajweedMode && !readerMaskMode && readerTajweedMap && readerTajweedMap[a.key])
         ? readerTajweedMap[a.key]
         : escapeHtml(a.text);
-      html += `<span class="ayah-span ${bmClass} ${listenerClass} ${activeClass} ${playClass}" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${innerHtml}<span class="ayah-end">﴿${a.ayah}﴾</span></span> `;
+      html += `<span class="ayah-span ${bmClass} ${listenerClass} ${activeClass} ${playClass}" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${innerHtml}<span class="ayah-end">﴿${ayahNumAr}﴾</span></span> `;
     }
   });
 
@@ -4037,7 +4054,7 @@ function selectReaderAyah(key, forcedReason = null, forcedTjType = '') {
 function renderAyahEditor(ayahObj, existing) {
   const box = document.getElementById('ayahEditorContainer');
   const chipsHtml = Object.entries(BOOKMARK_REASONS).map(([k, info]) => `
-    <button class="reason-chip ${readerSelectedReason === k ? 'selected' : ''}" onclick="pickBookmarkReason('${k}')">${info.label}</button>
+    <button type="button" class="reason-chip ${readerSelectedReason === k ? 'selected' : ''}" onclick="pickBookmarkReason('${k}')">${info.label}</button>
   `).join('');
 
   const tjChipsHtml = readerSelectedReason === 'tajweed' ? `
@@ -4045,7 +4062,7 @@ function renderAyahEditor(ayahObj, existing) {
       <div style="font-size:0.74rem;font-weight:700;color:var(--muted);margin-bottom:6px;">نوع الخطأ التجويدي (اختياري — يُحسب في تقريرك):</div>
       <div class="reason-chips" style="margin:0;">
         ${Object.entries(TAJWEED_SUBTYPES).map(([k, lbl]) => `
-          <button class="reason-chip ${readerSelectedTajweedType === k ? 'selected' : ''}" onclick="pickTajweedSubtype('${k}')">${lbl}</button>
+          <button type="button" class="reason-chip ${readerSelectedTajweedType === k ? 'selected' : ''}" onclick="pickTajweedSubtype('${k}')">${lbl}</button>
         `).join('')}
       </div>
     </div>
@@ -4055,21 +4072,22 @@ function renderAyahEditor(ayahObj, existing) {
     <div class="ayah-editor-card">
       <div class="ayah-editor-head">
         <div style="font-weight:800;font-size:0.92rem;">سورة ${escapeHtml(ayahObj.surahName)} — آية ${ayahObj.ayah}</div>
-        <button class="btn btn-outline btn-sm" onclick="closeAyahEditor()">إغلاق</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeAyahEditor()">إغلاق</button>
       </div>
       <div class="ayah-audio-row">
-        <button class="btn btn-soft btn-sm" onclick="playSingleAyah(${ayahObj.surah}, ${ayahObj.ayah}, '${escapeAttr(ayahObj.key)}', true)">▶ سماع</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="playSingleAyah(${ayahObj.surah}, ${ayahObj.ayah}, '${escapeAttr(ayahObj.key)}', true)">▶ سماع</button>
         <select id="ayahReciterSelect" class="audio-select ayah-reciter-select" aria-label="اختيار القارئ" onchange="changeReciter(this.value)">${buildReciterOptionsHtml()}</select>
       </div>
       <div class="ayah-quote">${escapeHtml(ayahObj.text)} <span class="ayah-end">﴿${ayahObj.ayah}﴾</span></div>
-      <button class="btn btn-gold btn-sm" style="margin-top:8px;" onclick="showTafsir('${escapeAttr(ayahObj.key)}', ${Number(ayahObj.surah)}, ${Number(ayahObj.ayah)})">تفسير السعدي</button>
+      <button type="button" class="btn btn-gold btn-sm" style="margin-top:8px;" onclick="showTafsir('${escapeAttr(ayahObj.key)}', ${Number(ayahObj.surah)}, ${Number(ayahObj.ayah)})">تفسير السعدي</button>
       <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-top:8px;">سبب التحديد:</div>
       <div class="reason-chips">${chipsHtml}</div>
       ${tjChipsHtml}
       <input type="text" id="bmNoteInput" class="input" aria-label="ملاحظة سريعة للآية" style="width:100%;margin-bottom:10px;" value="${escapeAttr(existing?.note || '')}" placeholder="ملاحظة سريعة (مثلاً: نهاية الآية عليماً حكيماً، أو أخلطها مع...)" />
       <div class="actions-row">
-        <button class="btn btn-primary btn-sm" onclick="saveCurrentAyahBookmark()">${existing ? 'تحديث العلامة' : 'حفظ العلامة'}</button>
-        ${existing ? `<button class="btn btn-danger btn-sm" onclick="removeCurrentAyahBookmark()">إزالة العلامة</button>` : ''}
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveCurrentAyahBookmark()">${existing ? 'تحديث العلامة' : 'حفظ العلامة'}</button>
+        ${readerMaskMode ? `<button type="button" class="btn btn-soft btn-sm" onclick="rehideReaderAyah('${escapeAttr(ayahObj.key)}')">إخفاء هذه الآية مجدداً</button>` : ''}
+        ${existing ? `<button type="button" class="btn btn-danger btn-sm" onclick="removeCurrentAyahBookmark()">إزالة العلامة</button>` : ''}
       </div>
     </div>
   `;
@@ -4186,6 +4204,13 @@ async function showTafsir(key, surah, ayah) {
       contentEl.textContent = 'تعذر تحميل التفسير. تأكد من الاتصال بالإنترنت ثم حاول مرة أخرى.';
     }
   }
+}
+
+function rehideReaderAyah(key) {
+  if (!key || !readerMaskMode) return;
+  readerRevealStage[key] = 0;
+  haptic(8);
+  closeAyahEditor();
 }
 
 function closeAyahEditor() {
@@ -4326,7 +4351,7 @@ function renderReview() {
           <h3>ما شاء الله! أتممت وردك اليومي (${doneToday} / ${target} صفحة)</h3>
           <p>بارك الله في حفظك ووقتك. يمكنك الاستمرار في التثبيت أو الانتقال إلى «اختبرني».</p>
         </div>
-        <button class="btn btn-soft btn-sm" onclick="switchTab('quiz')">اختبر حفظك الآن</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="switchTab('quiz')">اختبر حفظك الآن</button>
       </div>
     ` : '';
   }
@@ -4337,11 +4362,11 @@ function renderReview() {
   const container = document.getElementById('reviewQueueList');
 
   if (getUnitStats(1, 604).memorized === 0) {
-    container.innerHTML = `<div class="card empty-state">حدّد ما تحفظه أولاً، وسيظهر وردك هنا كل يوم.<div style="margin-top:12px;"><button class="btn btn-primary" onclick="openQuickFill()">حدّد محفوظك</button></div></div>`;
+    container.innerHTML = `<div class="card empty-state">حدّد ما تحفظه أولاً، وسيظهر وردك هنا كل يوم.<div style="margin-top:12px;"><button type="button" class="btn btn-primary" onclick="openQuickFill()">حدّد محفوظك</button></div></div>`;
     return;
   }
   if (!top.length) {
-    container.innerHTML = `<div class="card empty-state"><div style="font-weight:800;font-size:0.95rem;color:var(--text);margin-bottom:4px;">أنهيت مراجعتك لليوم</div><p class="help-text">كل صفحاتك مثبّتة ولا توجد صفحات متأخرة اليوم.</p><div style="margin-top:12px;"><button class="btn btn-primary btn-sm" onclick="switchTab('quiz')">اختبر حفظك الآن</button></div></div>`;
+    container.innerHTML = `<div class="card empty-state"><div style="font-weight:800;font-size:0.95rem;color:var(--text);margin-bottom:4px;">أنهيت مراجعتك لليوم</div><p class="help-text">كل صفحاتك مثبّتة ولا توجد صفحات متأخرة اليوم.</p><div style="margin-top:12px;"><button type="button" class="btn btn-primary btn-sm" onclick="switchTab('quiz')">اختبر حفظك الآن</button></div></div>`;
     return;
   }
 
@@ -4354,7 +4379,7 @@ function renderReview() {
             <b>${pageLabel(p)}</b>
             <span class="tag ${pd.status==='weak'?'tag-w':pd.status==='shaky'?'tag-s':bms?'tag-b':'tag-o'}">${reason}</span>
           </div>
-          <button class="btn btn-primary btn-sm" onclick="openPageReader(${p})">اقرأ الصفحة</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openPageReader(${p})">اقرأ الصفحة</button>
         </div>
         ${pd.note ? `<div style="font-size:0.8rem;color:var(--muted);">ملاحظة: ${escapeHtml(pd.note)}</div>` : ''}
         ${mutCount ? `<div style="font-size:0.78rem;color:var(--primary);font-weight:700;">مرتبطة بـ ${mutCount} متشابه</div>` : ''}
@@ -4433,11 +4458,32 @@ function setQuizMode(mode) {
   Object.entries(map).forEach(([k, id]) => {
     const el = document.getElementById(id);
     if (el) {
-      el.classList.toggle('active', k === normalized);
-      el.setAttribute('aria-pressed', k === normalized ? 'true' : 'false');
+      const isAct = k === normalized;
+      el.classList.toggle('active', isAct);
+      el.setAttribute('aria-checked', isAct ? 'true' : 'false');
+      el.setAttribute('tabindex', isAct ? '0' : '-1');
     }
   });
   syncQuizSetupUI();
+}
+
+function syncQuizSurahOptionsForMode() {
+  const qs = document.getElementById('quizSurahSelect');
+  if (!qs) return;
+  const isBridges = quizMode === 'bridges';
+  for (let i = 0; i < qs.options.length; i++) {
+    const opt = qs.options[i];
+    const s = SURAHS.find(x => x.id === Number(opt.value));
+    if (!s) continue;
+    const baseLabel = `${s.id}. سورة ${s.name} (ص ${s.start}${s.end > s.start ? '–' + s.end : ''})`;
+    const single = isSinglePageSurah(s);
+    opt.disabled = isBridges && single;
+    opt.textContent = (isBridges && single) ? `${baseLabel} — صفحة واحدة` : baseLabel;
+  }
+  if (isBridges) {
+    const curS = SURAHS.find(x => x.id === Number(qs.value));
+    if (isSinglePageSurah(curS)) qs.value = '2';
+  }
 }
 
 function syncQuizSetupUI() {
@@ -4452,6 +4498,7 @@ function syncQuizSetupUI() {
   const isCleanup = quizMode === 'cleanup';
   const isBridges = quizMode === 'bridges';
   const isPassage = quizMode === 'passage';
+  syncQuizSurahOptionsForMode();
 
   if (optWrap) optWrap.style.display = isCleanup ? 'none' : 'block';
   if (surahRow) surahRow.style.display = (isPassage || isBridges) ? 'flex' : 'none';
@@ -4718,6 +4765,8 @@ function startErrorCleaningSession() {
   };
   document.getElementById('quizSetupCard').style.display = 'none';
   document.getElementById('quizStage').style.display = 'block';
+  const qHint = document.getElementById('hint-quiz');
+  if (qHint) qHint.style.display = 'none';
   syncWakeLock();
   loadCleanupQuestion();
 }
@@ -4841,6 +4890,9 @@ function startQuiz() {
       const unitId = parseInt(document.getElementById(scope === 'surah' ? 'quizSurahSelect' : 'quizJuzSelect').value, 10);
       const unit = scope === 'surah' ? SURAHS.find(s => s.id === unitId) : JUZS.find(j => j.id === unitId);
       if (!unit) return showToast('اختر نطاقاً صالحاً');
+      if (scope === 'surah' && isSinglePageSurah(unit)) {
+        return showToast('هذه السورة في صفحة واحدة فقط — اختر سورة من صفحتين فأكثر أو جزءاً');
+      }
       scopeSet = new Set();
       for (let p = unit.start; p <= unit.end; p++) scopeSet.add(p);
     }
@@ -4886,6 +4938,8 @@ function startQuiz() {
     };
     document.getElementById('quizSetupCard').style.display = 'none';
     document.getElementById('quizStage').style.display = 'block';
+    const qHint = document.getElementById('hint-quiz');
+    if (qHint) qHint.style.display = 'none';
     syncWakeLock();
     loadBridgeQuestion();
     return;
@@ -4965,6 +5019,8 @@ function startQuiz() {
   };
   document.getElementById('quizSetupCard').style.display = 'none';
   document.getElementById('quizStage').style.display = 'block';
+  const qHint = document.getElementById('hint-quiz');
+  if (qHint) qHint.style.display = 'none';
   syncWakeLock();
   if (quizMode === 'passage') loadPassageQuizQuestion();
   else renderQuizCard();
@@ -5248,8 +5304,8 @@ function renderQuizCard() {
             <span class="tag tag-b" style="font-size:0.84rem;padding:6px 12px;">المتبقي المعلّم: ${remaining}</span>
           </div>
           <div class="actions-row" style="justify-content:center;">
-            ${remaining > 0 ? `<button class="btn btn-primary" onclick="startErrorCleaningSession()">جولة جديدة (${remaining})</button>` : ''}
-            <button class="btn btn-outline" onclick="resetQuiz()">العودة للاختبارات</button>
+            ${remaining > 0 ? `<button type="button" class="btn btn-primary" onclick="startErrorCleaningSession()">جولة جديدة (${remaining})</button>` : ''}
+            <button type="button" class="btn btn-outline" onclick="resetQuiz()">العودة للاختبارات</button>
           </div>
         </div>
       `;
@@ -5305,7 +5361,7 @@ function renderQuizCard() {
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;color:var(--muted);font-weight:700;">
           <span>تنظيف الأخطاء · ${quizState.index + 1} من ${total}</span>
-          <button class="btn btn-outline btn-sm" onclick="resetQuiz()">إنهاء</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="resetQuiz()">إنهاء</button>
         </div>
 
         <div class="quiz-card" style="padding:16px 13px;">
@@ -5322,23 +5378,23 @@ function renderQuizCard() {
           ${cueHtml}
 
           ${!revealed ? `
-            <button class="btn btn-primary" style="width:100%;min-height:46px;" onclick="revealCleanupAyah()">إظهار الآية</button>
+            <button type="button" class="btn btn-primary" style="width:100%;min-height:46px;" onclick="revealCleanupAyah()">إظهار الآية</button>
           ` : graduating ? `
             <div class="cleanup-graduation-box">
               <div class="cleanup-graduation-title">تثبّتت الآية! هل نزيل العلامة عنها؟</div>
               <div class="cleanup-action-row" style="margin-top:8px;">
-                <button class="btn btn-primary" onclick="graduateCleanupAyah(true)">إزالة العلامة ✓</button>
-                <button class="btn btn-outline" onclick="graduateCleanupAyah(false)">إبقاؤها للمراجعة</button>
+                <button type="button" class="btn btn-primary" onclick="graduateCleanupAyah(true)">إزالة العلامة ✓</button>
+                <button type="button" class="btn btn-outline" onclick="graduateCleanupAyah(false)">إبقاؤها للمراجعة</button>
               </div>
             </div>
           ` : `
             <div class="actions-row" style="justify-content:center;margin-bottom:8px;">
-              <button class="btn btn-soft btn-sm" onclick="playSingleAyah(${bm.surah}, ${bm.ayah}, '${escapeAttr(bm.key)}', false)">▶ سماع الآية</button>
-              <button class="btn btn-outline btn-sm" onclick="openPageReader(${bm.page}, '${escapeAttr(bm.key)}')">فتح ص ${bm.page}</button>
+              <button type="button" class="btn btn-soft btn-sm" onclick="playSingleAyah(${bm.surah}, ${bm.ayah}, '${escapeAttr(bm.key)}', false)">▶ سماع الآية</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${bm.page}, '${escapeAttr(bm.key)}')">فتح ص ${bm.page}</button>
             </div>
             <div class="cleanup-action-row">
-              <button class="btn btn-primary" onclick="gradeCleanupAyah(true)">أتممتها صح ✓</button>
-              <button class="btn btn-danger" onclick="gradeCleanupAyah(false)">أخطأت / ترددت</button>
+              <button type="button" class="btn btn-primary" onclick="gradeCleanupAyah(true)">أتممتها صح ✓</button>
+              <button type="button" class="btn btn-danger" onclick="gradeCleanupAyah(false)">أخطأت / ترددت</button>
             </div>
           `}
         </div>
@@ -5362,8 +5418,8 @@ function renderQuizCard() {
           <span class="tag tag-w" style="font-size:0.86rem;padding:6px 13px;">ضعيف: ${w}</span>
         </div>
         <div class="actions-row" style="justify-content:center;">
-          <button class="btn btn-primary" onclick="resetQuiz()">اختبار جديد</button>
-          <button class="btn btn-outline" onclick="switchTab('review')">الذهاب لورد المراجعة</button>
+          <button type="button" class="btn btn-primary" onclick="resetQuiz()">اختبار جديد</button>
+          <button type="button" class="btn btn-outline" onclick="switchTab('review')">الذهاب لورد المراجعة</button>
         </div>
       </div>
     `;
@@ -5388,8 +5444,8 @@ function renderQuizCard() {
         <div class="empty-state">
           <div>${escapeHtml(quizState.ayahError || 'تعذر تجهيز الجسر')}</div>
           <div class="actions-row" style="justify-content:center;margin-top:12px;">
-            <button class="btn btn-primary btn-sm" onclick="loadBridgeQuestion()">إعادة المحاولة</button>
-            <button class="btn btn-outline btn-sm" onclick="quizState.mode='pages';renderQuizCard();">إكمال برقم الصفحة (أوفلاين)</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="loadBridgeQuestion()">إعادة المحاولة</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="quizState.mode='pages';renderQuizCard();">إكمال برقم الصفحة (أوفلاين)</button>
           </div>
         </div>
       `;
@@ -5429,7 +5485,7 @@ function renderQuizCard() {
       bodyHtml = `
         <div class="passage-surah-row">
           <span class="bridge-header-pill">نهاية ص ${p} ← بداية ص ${nextP}</span>
-          <button class="btn btn-outline btn-sm" onclick="setQuizShowSurah(!quizShowSurah)">${quizShowSurah ? 'إخفاء السورة' : 'إظهار السورة'}</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="setQuizShowSurah(!quizShowSurah)">${quizShowSurah ? 'إخفاء السورة' : 'إظهار السورة'}</button>
         </div>
         ${quizShowSurah && promptSurah ? `<div style="margin-bottom:6px;"><span class="passage-surah-pill">سورة ${escapeHtml(promptSurah)}</span></div>` : ''}
 
@@ -5443,16 +5499,16 @@ function renderQuizCard() {
 
         ${bStage < 2 ? `
           <div class="passage-controls">
-            ${bStage === 0 ? `<button class="btn btn-gold" onclick="revealBridgeStep()">أظهر أول آية من ص ${nextP}</button>` : ''}
-            <button class="btn btn-soft" onclick="revealBridgeFull()">إظهار البداية كاملة</button>
+            ${bStage === 0 ? `<button type="button" class="btn btn-gold" onclick="revealBridgeStep()">أظهر أول آية من ص ${nextP}</button>` : ''}
+            <button type="button" class="btn btn-soft" onclick="revealBridgeFull()">إظهار البداية كاملة</button>
           </div>
         ` : ''}
 
         ${bStage >= 1 ? `
           <div class="actions-row" style="justify-content:center;margin-top:10px;">
-            <button class="btn btn-soft btn-sm" onclick="playSingleAyah(${opening.surah}, ${opening.ayah}, '${escapeAttr(opening.key)}', false)">▶ سماع بداية ص ${nextP}</button>
-            <button class="btn ${isFlagged ? 'btn-outline' : 'btn-gold'} btn-sm" onclick="flagBridgeOpeningAyah()">${isFlagged ? 'معلّمة كبداية آية ✓' : 'علّم كبداية آية / ربط'}</button>
-            <button class="btn btn-outline btn-sm" onclick="openPageReader(${nextP}, '${escapeAttr(opening.key)}')">فتح ص ${nextP}</button>
+            <button type="button" class="btn btn-soft btn-sm" onclick="playSingleAyah(${opening.surah}, ${opening.ayah}, '${escapeAttr(opening.key)}', false)">▶ سماع بداية ص ${nextP}</button>
+            <button type="button" class="btn ${isFlagged ? 'btn-outline' : 'btn-gold'} btn-sm" onclick="flagBridgeOpeningAyah()">${isFlagged ? 'معلّمة كبداية آية ✓' : 'علّم كبداية آية / ربط'}</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${nextP}, '${escapeAttr(opening.key)}')">فتح ص ${nextP}</button>
           </div>
         ` : ''}
       `;
@@ -5462,15 +5518,15 @@ function renderQuizCard() {
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;color:var(--muted);font-weight:700;">
           <span>جسور الصفحات · ${quizState.index + 1} من ${quizState.pages.length}</span>
-          <button class="btn btn-outline btn-sm" onclick="resetQuiz()">إنهاء</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="resetQuiz()">إنهاء</button>
         </div>
         <div class="quiz-card" style="padding:16px 13px;">
           ${bodyHtml}
-          <button class="btn btn-primary quiz-next-btn" onclick="skipQuizQuestion()">الجسر التالي ←</button>
-          <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-top:14px;">تقييم اختياري لبداية ص ${nextP}:</div>
+          <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-top:16px;">قيّم تسميعك لبداية ص ${nextP}:</div>
           <div class="quiz-grade-row">
             ${buildRatingButtonsHtml('gradeQuiz', '', '')}
           </div>
+          <button type="button" class="btn btn-outline quiz-next-btn" onclick="skipQuizQuestion()">جسر جديد دون تغيير التقييم ←</button>
         </div>
       </div>
     `;
@@ -5486,8 +5542,8 @@ function renderQuizCard() {
         <div class="empty-state">
           <div>${escapeHtml(quizState.ayahError || 'تعذر تجهيز السؤال')}</div>
           <div class="actions-row" style="justify-content:center;margin-top:12px;">
-            <button class="btn btn-primary btn-sm" onclick="loadPassageQuizQuestion()">إعادة المحاولة</button>
-            <button class="btn btn-outline btn-sm" onclick="quizState.mode='pages';renderQuizCard();">إكمال برقم الصفحة (أوفلاين)</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="loadPassageQuizQuestion()">إعادة المحاولة</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="quizState.mode='pages';renderQuizCard();">إكمال برقم الصفحة (أوفلاين)</button>
           </div>
         </div>
       `;
@@ -5520,12 +5576,18 @@ function renderQuizCard() {
       const ayahWord = pq.ayahCount === 1 ? 'آية واحدة' : pq.ayahCount === 2 ? 'آيتان' : `${pq.ayahCount} آيات`;
       const pageMeta = pq.crossesPage ? `ص ${pq.startPage} ← ص ${pq.endPage}` : `ص ${pq.startPage}`;
 
+      const hideLocation = !quizShowSurah && revealed === 0;
+      const openBtnText = hideLocation ? 'فتح الصفحة' : `فتح ص ${pq.startPage}`;
+      const gradePromptText = hideLocation
+        ? 'قيّم تسميعك:'
+        : (pq.crossesPage ? `قيّم تسميعك (ص ${p} — بداية المقطع ${pageMeta}):` : `قيّم تسميعك (ص ${p}):`);
+
       bodyHtml = `
         <div class="passage-surah-row">
           ${quizShowSurah
             ? `<span class="passage-surah-pill">سورة ${escapeHtml(firstAyah.surahName)}</span>`
             : `<span class="passage-surah-pill" style="opacity:0.75;">اسم السورة مخفي</span>`}
-          <button class="btn btn-outline btn-sm" onclick="setQuizShowSurah(!quizShowSurah)">${quizShowSurah ? 'إخفاء اسم السورة' : 'إظهار اسم السورة'}</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="setQuizShowSurah(!quizShowSurah)">${quizShowSurah ? 'إخفاء اسم السورة' : 'إظهار اسم السورة'}</button>
         </div>
 
         <div class="passage-prompt-box">
@@ -5540,34 +5602,40 @@ function renderQuizCard() {
 
         ${!isFullyRevealed ? `
           <div class="passage-controls">
-            <button class="btn btn-gold" onclick="revealNextPassageAyah()">
+            <button type="button" class="btn btn-gold" onclick="revealNextPassageAyah()">
               ${revealed === 0 ? 'أظهر الآية الأولى' : `أظهر الآية التالية (${revealed}/${pq.ayahCount})`}
             </button>
-            <button class="btn btn-soft" onclick="revealFullPassage()">إظهار المقطع كاملاً</button>
+            <button type="button" class="btn btn-soft" onclick="revealFullPassage()">إظهار المقطع كاملاً</button>
           </div>
         ` : ''}
 
         <div class="actions-row" style="justify-content:center;margin-top:10px;">
-          ${revealed >= 1 ? `<button class="btn btn-outline btn-sm" onclick="playSingleAyah(${firstAyah.surah}, ${firstAyah.ayah}, '${escapeAttr(firstAyah.key)}', false)">▶ سماع الآية الأولى</button>` : ''}
-          <button class="btn btn-outline btn-sm" onclick="openPageReader(${pq.startPage}, '${escapeAttr(firstAyah.key)}')">فتح ص ${pq.startPage}</button>
-          <button class="btn btn-outline btn-sm" onclick="loadPassageQuizQuestion(true)">بداية أخرى</button>
+          ${revealed >= 1 ? `<button type="button" class="btn btn-outline btn-sm" onclick="playSingleAyah(${firstAyah.surah}, ${firstAyah.ayah}, '${escapeAttr(firstAyah.key)}', false)">▶ سماع الآية الأولى</button>` : ''}
+          <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${pq.startPage}, '${escapeAttr(firstAyah.key)}')">${openBtnText}</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="loadPassageQuizQuestion(true)">بداية أخرى</button>
         </div>
       `;
     }
+
+    const passageGradeLabel = (!quizShowSurah && (quizState.revealedCount || 0) === 0)
+      ? 'قيّم تسميعك:'
+      : (quizState.passageQ?.crossesPage
+        ? `قيّم تسميعك (ص ${p} — بداية المقطع ص ${quizState.passageQ.startPage} ← ص ${quizState.passageQ.endPage}):`
+        : `قيّم تسميعك (ص ${p}):`);
 
     stage.innerHTML = `
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;color:var(--muted);font-weight:700;">
           <span>أكمل من بداية الآية · ${quizState.index + 1} من ${quizState.pages.length}</span>
-          <button class="btn btn-outline btn-sm" onclick="resetQuiz()">إنهاء</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="resetQuiz()">إنهاء</button>
         </div>
         <div class="quiz-card" style="padding:16px 13px;">
           ${bodyHtml}
-          <div style="font-size:0.82rem;font-weight:700;margin-top:16px;">قيّم تسميعك (ص ${p}):</div>
+          <div style="font-size:0.82rem;font-weight:700;margin-top:16px;">${passageGradeLabel}</div>
           <div class="quiz-grade-row">
             ${buildRatingButtonsHtml('gradeQuiz', '', '')}
           </div>
-          <button class="btn btn-outline quiz-next-btn" onclick="skipQuizQuestion()">سؤال جديد دون تغيير التقييم ←</button>
+          <button type="button" class="btn btn-outline quiz-next-btn" onclick="skipQuizQuestion()">سؤال جديد دون تغيير التقييم ←</button>
         </div>
       </div>
     `;
@@ -5584,8 +5652,8 @@ function renderQuizCard() {
         <div class="empty-state">
           <div>${escapeHtml(quizState.ayahError || 'تعذر تجهيز السؤال')}</div>
           <div class="actions-row" style="justify-content:center;margin-top:12px;">
-            <button class="btn btn-primary btn-sm" onclick="${isTurn ? 'loadPageTurnQuestion()' : 'loadAyahQuizQuestion()'}">إعادة المحاولة</button>
-            <button class="btn btn-outline btn-sm" onclick="quizState.mode='pages';renderQuizCard();">إكمال كاختبار صفحات</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="${isTurn ? 'loadPageTurnQuestion()' : 'loadAyahQuizQuestion()'}">إعادة المحاولة</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="quizState.mode='pages';renderQuizCard();">إكمال كاختبار صفحات</button>
           </div>
         </div>
       `;
@@ -5632,10 +5700,10 @@ function renderQuizCard() {
         <div class="quiz-ayah-box">${escapeHtml(promptAyah.text)}<span class="ayah-end">﴿${promptAyah.ayah}﴾</span></div>
         ${ansHtml}
         <div class="actions-row" style="justify-content:center;margin-top:10px;">
-          ${revealBtnLabel && followAyahs.length ? `<button class="btn btn-gold btn-sm" onclick="advanceAyahQuizReveal()">${revealBtnLabel}</button>` : ''}
-          <button class="btn btn-soft btn-sm" onclick="playSingleAyah(${promptAyah.surah}, ${promptAyah.ayah}, '${escapeAttr(promptAyah.key)}', false)">▶ سماع الآية</button>
-          <button class="btn btn-soft btn-sm" onclick="openPageReader(${isTurn ? nextP : p}, '${escapeAttr(isTurn ? (followAyahs[0]?.key || '') : promptAyah.key)}')">${isTurn ? `فتح ص ${nextP}` : 'فتح الصفحة كاملة'}</button>
-          ${!isTurn ? `<button class="btn btn-outline btn-sm" onclick="loadAyahQuizQuestion(true)">آية أخرى من الصفحة</button>` : ''}
+          ${revealBtnLabel && followAyahs.length ? `<button type="button" class="btn btn-gold btn-sm" onclick="advanceAyahQuizReveal()">${revealBtnLabel}</button>` : ''}
+          <button type="button" class="btn btn-soft btn-sm" onclick="playSingleAyah(${promptAyah.surah}, ${promptAyah.ayah}, '${escapeAttr(promptAyah.key)}', false)">▶ سماع الآية</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="openPageReader(${isTurn ? nextP : p}, '${escapeAttr(isTurn ? (followAyahs[0]?.key || '') : promptAyah.key)}')">${isTurn ? `فتح ص ${nextP}` : 'فتح الصفحة كاملة'}</button>
+          ${!isTurn ? `<button type="button" class="btn btn-outline btn-sm" onclick="loadAyahQuizQuestion(true)">آية أخرى من الصفحة</button>` : ''}
         </div>
       `;
     }
@@ -5644,7 +5712,7 @@ function renderQuizCard() {
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;color:var(--muted);font-weight:700;">
           <span>${isTurn ? 'تحدّي قلب الصفحة' : 'تحدّي أكمل الآية'} · ${quizState.index + 1} من ${quizState.pages.length}</span>
-          <button class="btn btn-outline btn-sm" onclick="resetQuiz()">إنهاء</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="resetQuiz()">إنهاء</button>
         </div>
         <div class="quiz-card" style="padding:18px 14px;">
           ${bodyHtml}
@@ -5662,7 +5730,7 @@ function renderQuizCard() {
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;color:var(--muted);font-weight:700;">
         <span>السؤال ${quizState.index + 1} من ${quizState.pages.length}</span>
-        <button class="btn btn-outline btn-sm" onclick="resetQuiz()">إنهاء</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="resetQuiz()">إنهاء</button>
       </div>
 
       <div class="quiz-card">
@@ -5672,8 +5740,8 @@ function renderQuizCard() {
         <div style="font-size:0.78rem;color:var(--muted);">الحالة السابقة: ${statusArabic(pd.status)}</div>
 
         <div class="actions-row" style="justify-content:center;margin-top:14px;">
-          <button class="btn btn-soft btn-sm" onclick="openPageReader(${p})">فتح نص الصفحة للتحقق وتحديد الأخطاء</button>
-          ${(pd.note || muts.length || bms.length) && !quizState.showHint ? `<button class="btn btn-outline btn-sm" onclick="quizState.showHint=true;renderQuizCard();">إظهار ملاحظاتي</button>` : ''}
+          <button type="button" class="btn btn-soft btn-sm" onclick="openPageReader(${p})">فتح نص الصفحة للتحقق وتحديد الأخطاء</button>
+          ${(pd.note || muts.length || bms.length) && !quizState.showHint ? `<button type="button" class="btn btn-outline btn-sm" onclick="quizState.showHint=true;renderQuizCard();">إظهار ملاحظاتي</button>` : ''}
         </div>
 
         ${quizState.showHint ? `
@@ -5688,6 +5756,7 @@ function renderQuizCard() {
         <div class="quiz-grade-row">
           ${buildRatingButtonsHtml('gradeQuiz', '', '')}
         </div>
+        <button type="button" class="btn btn-outline quiz-next-btn" onclick="skipQuizQuestion()">سؤال جديد دون تغيير التقييم ←</button>
       </div>
     </div>
   `;
@@ -5751,8 +5820,28 @@ function resetQuiz() {
   syncWakeLock();
   document.getElementById('quizSetupCard').style.display = 'block';
   document.getElementById('quizStage').style.display = 'none';
+  syncHintVisibility('quiz');
   syncQuizSetupUI();
 }
+
+// Radiogroup arrow-key navigation for Quiz Mode selector
+document.getElementById('quizModeGrid')?.addEventListener('keydown', (e) => {
+  const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+  if (!keys.includes(e.key)) return;
+  const order = ['passage', 'bridges', 'cleanup', 'pages'];
+  const idMap = { passage: 'qModePassage', bridges: 'qModeBridges', cleanup: 'qModeCleanup', pages: 'qModePages' };
+  const idx = order.indexOf(quizMode);
+  if (idx < 0) return;
+  e.preventDefault();
+  let nextIdx = idx;
+  if (e.key === 'ArrowLeft') nextIdx = (idx + 1) % order.length;
+  else if (e.key === 'ArrowRight') nextIdx = (idx - 1 + order.length) % order.length;
+  else if (e.key === 'ArrowDown') nextIdx = (idx + 2) % order.length;
+  else if (e.key === 'ArrowUp') nextIdx = (idx - 2 + order.length) % order.length;
+  const nextMode = order[nextIdx];
+  setQuizMode(nextMode);
+  document.getElementById(idMap[nextMode])?.focus();
+});
 
 // ========================
 // 11. MUTASHABIHAT
@@ -5821,7 +5910,7 @@ function renderMyMutashabihat() {
   });
 
   if (!items.length) {
-    container.innerHTML = `<div class="card empty-state"><div style="font-weight:800;font-size:0.95rem;color:var(--text);margin-bottom:4px;">لم تُضف متشابهات بعد</div><p class="help-text">أضف من المكتبة الجاهزة أو اربط صفحتين من الأعلى.</p><div style="margin-top:12px;"><button class="btn btn-primary btn-sm" onclick="setMutSub('lib')">تصفّح المكتبة الجاهزة</button></div></div>`;
+    container.innerHTML = `<div class="card empty-state"><div style="font-weight:800;font-size:0.95rem;color:var(--text);margin-bottom:4px;">لم تُضف متشابهات بعد</div><p class="help-text">أضف من المكتبة الجاهزة أو اربط صفحتين من الأعلى.</p><div style="margin-top:12px;"><button type="button" class="btn btn-primary btn-sm" onclick="setMutSub('lib')">تصفّح المكتبة الجاهزة</button></div></div>`;
     return;
   }
 
@@ -5833,13 +5922,13 @@ function renderMyMutashabihat() {
           <span style="margin:0 6px;color:var(--gold);" aria-hidden="true">⇄</span>
           <button type="button" class="mut-page-link" onclick="openPageReader(${m.p2})">${pageLabel(m.p2)}</button>
         </div>
-        <button class="btn btn-danger btn-sm" onclick="deleteMut('${m.id}')">حذف</button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="deleteMut('${m.id}')">حذف</button>
       </div>
       <div style="font-size:0.84rem;color:var(--text);">${escapeHtml(m.note || 'بدون وصف')}</div>
       <div class="actions-row">
-        <button class="btn btn-soft btn-sm" onclick="reviewMutPair(${m.p1}, ${m.p2})">تمت مراجعتهما معاً اليوم</button>
-        <button class="btn btn-outline btn-sm" onclick="openPageReader(${m.p1})">قراءة ص ${m.p1}</button>
-        <button class="btn btn-outline btn-sm" onclick="openPageReader(${m.p2})">قراءة ص ${m.p2}</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="reviewMutPair(${m.p1}, ${m.p2})">تمت مراجعتهما معاً اليوم</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${m.p1})">قراءة ص ${m.p1}</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${m.p2})">قراءة ص ${m.p2}</button>
       </div>
     </div>
   `).join('');
@@ -5870,7 +5959,7 @@ function renderMutLibrary() {
       <div class="card">
         <div class="card-title">
           <span>${cat} (${list.length})</span>
-          <button class="btn btn-soft btn-sm" onclick="addLibraryCategory('${escapeAttr(cat)}')">+ إضافة التصنيف كاملاً</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="addLibraryCategory('${escapeAttr(cat)}')">+ إضافة التصنيف كاملاً</button>
         </div>
         ${list.map(item => {
           const added = state.mutashabihat.some(m => m.p1 === Math.min(item.p1,item.p2) && m.p2 === Math.max(item.p1,item.p2));
@@ -5880,7 +5969,7 @@ function renderMutLibrary() {
                 <div style="font-size:0.84rem;font-weight:800;color:var(--primary);">${pageLabel(item.p1)} ⇄ ${pageLabel(item.p2)}</div>
                 <div style="font-size:0.8rem;color:var(--muted);">${item.note}</div>
               </div>
-              <button class="btn ${added?'btn-outline':'btn-primary'} btn-sm" onclick="addLibraryItem(${item.p1},${item.p2},'${escapeAttr(item.note)}')">${added?'مضاف ✓':'+ إضافة'}</button>
+              <button type="button" class="btn ${added?'btn-outline':'btn-primary'} btn-sm" onclick="addLibraryItem(${item.p1},${item.p2},'${escapeAttr(item.note)}')">${added?'مضاف ✓':'+ إضافة'}</button>
             </div>
           `;
         }).join('')}
@@ -5993,7 +6082,8 @@ function generateAnalysisReport() {
     if (pd.status === 'shaky') shakyPages.push(pd.note ? `${p} (${pd.note})` : String(p));
   }
 
-  let r = `تقرير مقياس الحفظ — ${todayStr()}\n`;
+  let r = isDemoMode ? `⚠️ وضع المعاينة التجريبية (بيانات غير حقيقية)\n` : '';
+  r += `تقرير مقياس الحفظ — ${todayStr()}\n`;
   r += `━━━━━━━━━━━━━━━━━━━━\n`;
   r += `• السور المحفوظة بالكامل: ${completedSurahs} / 114 سورة\n`;
   r += `• الصفحات المحفوظة: ${g.memorized} / 604 (قوة الإتقان: ${g.score}%)\n`;
@@ -6150,7 +6240,10 @@ function installHelpText() {
 
 function setInstallButton(visible) {
   const btn = document.getElementById('pwaInstallBtn');
-  if (btn) btn.style.display = visible ? 'inline-flex' : 'none';
+  if (!btn) return;
+  btn.style.display = visible ? 'inline-flex' : 'none';
+  btn.classList.remove('btn-primary');
+  btn.classList.add('btn-outline');
 }
 
 let installHelpOpener = null;
@@ -6309,8 +6402,8 @@ function renderMapFooter() {
       <span style="font-size:0.75rem;color:var(--muted);margin-right:6px;">· ${stTxt}</span>
     </div>
     <div class="actions-row">
-      <button class="btn btn-primary btn-sm" onclick="openPageReader(${p})">فتح للقراءة</button>
-      <button class="btn btn-outline btn-sm" onclick="closeFullMapModal(); jumpToPage(${p});">تفاصيل</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="openPageReader(${p})">فتح للقراءة</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeFullMapModal(); jumpToPage(${p});">تفاصيل</button>
     </div>
   `;
 }

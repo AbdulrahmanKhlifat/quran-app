@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الصفحة غير موجودة — أتقن</title>
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Cairo', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #f9f9f6;
+      color: #151e1a;
+      line-height: 1.6;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0e1412; color: #eef1ee; }
+      .card { background: #141c19; border-color: rgba(236,240,237,0.12); }
+      p { color: #8c9992; }
+      .btn { background: #2ba074; color: #071510; }
+    }
+    .card {
+      max-width: 420px;
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid rgba(20,35,28,0.12);
+      border-radius: 16px;
+      padding: 28px 22px;
+      text-align: center;
+    }
+    .code { font-size: 2.6rem; font-weight: 900; color: #15543d; line-height: 1.1; margin-bottom: 8px; }
+    @media (prefers-color-scheme: dark) { .code { color: #3cc490; } }
+    h1 { font-size: 1.2rem; font-weight: 800; margin-bottom: 8px; }
+    p { font-size: 0.88rem; color: #5f6a64; margin-bottom: 18px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 10px 20px;
+      border-radius: 10px;
+      background: #15543d;
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="code" aria-hidden="true">404</div>
+    <h1>هذه الصفحة غير موجودة</h1>
+    <p>يبدو أن الرابط غير صحيح أو تم نقله. يمكنك العودة مباشرة إلى تطبيق «أتقن» لمتابعة حفظك ومراجعتك.</p>
+    <a class="btn" href="./">العودة إلى أتقن</a>
+  </main>
+</body>
+</html>

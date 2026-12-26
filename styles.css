@@ -1068,6 +1068,9 @@ svg { display: block; flex-shrink: 0; }
   color: var(--primary);
   border: 1px solid var(--primary-border);
 }
+[data-theme="dark"] .btn-soft {
+  color: var(--mastered);
+}
 .btn-gold {
   background: var(--gold-soft);
   color: var(--gold);
@@ -1504,8 +1507,11 @@ svg { display: block; flex-shrink: 0; }
 [data-theme="dark"] .mushaf-sheet:not(.paper-cream) .basmala-line {
   color: #c2bba8;
 }
-[data-theme="dark"] .mushaf-sheet:not(.paper-cream) .ayah-end {
+[data-theme="dark"] .ayah-end {
   color: #d6b267;
+}
+[data-theme="dark"] .mushaf-sheet.paper-cream .ayah-end {
+  color: #735412;
 }
 [data-theme="dark"] .mushaf-sheet:not(.paper-cream) .ayah-span.masked-ayah,
 [data-theme="dark"] .mushaf-sheet:not(.paper-cream) .ayah-hint-rest {
@@ -1589,9 +1595,9 @@ svg { display: block; flex-shrink: 0; }
 .ayah-hint-rest { color: transparent; text-shadow: 0 0 11px rgba(60, 52, 38, 0.55); user-select: none; }
 .ayah-end {
   display: inline-block;
-  font-family: 'Cairo', sans-serif;
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-size: 0.85em;
+  font-weight: 700;
   color: #735412;
   margin-inline: 3px 5px;
   vertical-align: middle;
@@ -2169,9 +2175,17 @@ svg { display: block; flex-shrink: 0; }
 .listener-top-actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
-.listener-top-actions .btn-sm { min-height: 44px; padding: 8px 12px; }
+.listener-top-actions .btn-sm { min-height: 40px; padding: 6px 10px; font-size: 0.75rem; }
+.listener-font-stepper button { min-height: 38px; padding: 4px 7px; font-size: 0.74rem; }
+@media (max-width: 400px) {
+  .listener-topbar { padding: 8px 10px; gap: 6px; }
+  .listener-top-actions .btn-sm { padding: 6px 8px; font-size: 0.72rem; }
+  .listener-font-stepper button { padding: 4px 6px; font-size: 0.72rem; }
+}
 .listener-helper {
   font-size: 0.76rem;
   font-weight: 700;
@@ -2503,9 +2517,32 @@ body:has(#readerModal.open) .toast.show {
   font-weight: 800;
 }
 .grade-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.fold > summary { cursor: pointer; font-size: 0.86rem; font-weight: 800; color: var(--primary); }
-.card .fold { margin-top: 12px; }
-.fold[open] > summary { margin-bottom: 10px; }
+.fold > summary {
+  list-style: none;
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after {
+  content: "";
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: transform 180ms var(--ease-out);
+}
+.fold[open] > summary::after { transform: rotate(180deg); }
+.card .fold { margin-top: 8px; }
+.fold[open] > summary { margin-bottom: 8px; }
 .sources { margin: 0; padding-inline-start: 18px; font-size: 0.82rem; line-height: 1.9; }
 .sources a { color: var(--primary); font-weight: 700; }
 .legend { margin: 0 0 12px; }
@@ -3082,6 +3119,14 @@ tajweed { color: inherit; border-radius: 3px; cursor: pointer; }
   .hero-card { padding: 20px 18px; }
   .hero-title { font-size: 1.48rem; }
   .seg-toggle button { padding: 7px 6px; font-size: 0.75rem; }
+  #tab-quiz .section-hero { margin-bottom: 8px; }
+  #tab-quiz .first-hint { margin-bottom: 8px; padding: 4px 10px 4px 4px; font-size: 0.74rem; }
+  #quizSetupCard { padding: 12px; }
+  .quiz-mode-grid { gap: 6px; margin-bottom: 8px; }
+  .quiz-mode-card { min-height: 54px; padding: 7px 9px; }
+  #quizModeDesc { font-size: 0.73rem; margin-bottom: 8px !important; }
+  #quizOptionsWrap .grid-2 { gap: 6px; margin-bottom: 8px !important; }
+  .quiz-opt-row { min-height: 44px; margin-bottom: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

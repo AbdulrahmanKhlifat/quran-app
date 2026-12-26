@@ -661,3 +661,25 @@ test('computeMapGridNavPage navigates 604-page RTL map grid cleanly and clamps b
   assert.equal(run(`computeMapGridNavPage(150, 'Home', 21)`), 1);
   assert.equal(run(`computeMapGridNavPage(150, 'End', 21)`), 604);
 });
+
+test('Wave 3 helpers: toArabicIndic, getJuzForPage, isSinglePageSurah, and Demo Mode report tag', () => {
+  const { run } = loadApp();
+  assert.equal(run(`toArabicIndic(1)`), '١');
+  assert.equal(run(`toArabicIndic(286)`), '٢٨٦');
+  assert.equal(run(`toArabicIndic(604)`), '٦٠٤');
+  assert.equal(run(`toArabicIndic(0)`), '٠');
+
+  assert.equal(run(`getJuzForPage(1)`), 1);
+  assert.equal(run(`getJuzForPage(21)`), 1);
+  assert.equal(run(`getJuzForPage(121)`), 7);
+  assert.equal(run(`getJuzForPage(201)`), 11);
+  assert.equal(run(`getJuzForPage(604)`), 30);
+
+  assert.equal(run(`isSinglePageSurah(SURAHS[0])`), true);   // Al-Fatihah (1..1)
+  assert.equal(run(`isSinglePageSurah(SURAHS[1])`), false);  // Al-Baqarah (2..49)
+  assert.equal(run(`isSinglePageSurah(SURAHS[111])`), true); // Al-Ikhlas (604..604)
+
+  // Normal report has no demo warning; Demo Mode report includes demo warning banner
+  assert.equal(run(`generateAnalysisReport().includes('وضع المعاينة التجريبية')`), false);
+  assert.equal(run(`(isDemoMode = true, generateAnalysisReport().includes('وضع المعاينة التجريبية'))`), true);
+});
