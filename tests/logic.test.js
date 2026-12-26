@@ -470,3 +470,73 @@ test('Multi-page Listener Mode preserves marks across pages and recommends per-p
     ]
   );
 });
+
+test('Hybrid Chapter Audio chunks multi-Surah ranges, keeps Basmalah at 0s, and resolves timestamps cleanly', () => {
+  const { run } = loadApp();
+
+  // 1. Multi-Surah chunking (Page 604: Surahs 112 + 113 + 114) vs single cross-page Surah
+  const p604Queue = [
+    { key: '112:1', surah: 112, surahName: 'الإخلاص', ayah: 1, page: 604 },
+    { key: '112:4', surah: 112, surahName: 'الإخلاص', ayah: 4, page: 604 },
+    { key: '113:1', surah: 113, surahName: 'الفلق', ayah: 1, page: 604 },
+    { key: '114:1', surah: 114, surahName: 'الناس', ayah: 1, page: 604 }
+  ];
+  const chunks = run(`chunkRangeBySurah(${JSON.stringify(p604Queue)})`);
+  assert.equal(chunks.length, 3);
+  assert.deepEqual(chunks.map(c => [c.surah, c.fromAyah, c.toAyah]), [[112, 1, 4], [113, 1, 1], [114, 1, 1]]);
+
+  const crossPageQueue = [
+    { key: '2:268', surah: 2, surahName: 'البقرة', ayah: 268, page: 45 },
+    { key: '2:269', surah: 2, surahName: 'البقرة', ayah: 269, page: 45 },
+    { key: '2:270', surah: 2, surahName: 'البقرة', ayah: 270, page: 46 }
+  ];
+  const crossChunks = run(`chunkRangeBySurah(${JSON.stringify(crossPageQueue)})`);
+  assert.equal(crossChunks.length, 1);
+  assert.equal(crossChunks[0].items.length, 3);
+
+  // 2. Basmalah start rule: Ayah 1 of Surahs other than 1 and 9 starts at 0ms
+  const tsMap = {
+    '1:1': [120, 4000],
+    '2:1': [3080, 12770],
+    '2:2': [12770, 24000],
+    '2:3': [24200, 35000],
+    '9:1': [250, 9000],
+    '112:1': [40, 2190],
+    '112:4': [8100, 11500]
+  };
+  assert.equal(run(`computeChunkStartMs(2, 1, ${JSON.stringify(tsMap)})`), 0);
+  assert.equal(run(`computeChunkStartMs(112, 1, ${JSON.stringify(tsMap)})`), 0);
+  assert.equal(run(`computeChunkStartMs(1, 1, ${JSON.stringify(tsMap)})`), 120);
+  assert.equal(run(`computeChunkStartMs(9, 1, ${JSON.stringify(tsMap)})`), 250);
+  assert.equal(run(`computeChunkStartMs(2, 2, ${JSON.stringify(tsMap)})`), 12770);
+
+  // 3. Timestamp resolution keeps Ayah 1 highlighted during Basmalah (e.g. 500ms < 3080ms)
+  const items = [
+    { key: '2:1', surah: 2, ayah: 1, page: 2 },
+    { key: '2:2', surah: 2, ayah: 2, page: 2 }
+  ];
+  assert.equal(run(`resolveAyahFromTimestamp(${JSON.stringify(items)}, ${JSON.stringify(tsMap)}, 500)`).item.key, '2:1');
+  assert.equal(run(`resolveAyahFromTimestamp(${JSON.stringify(items)}, ${JSON.stringify(tsMap)}, 13500)`).item.key, '2:2');
+
+  // 4. Range end precision: last ayah of Surah waits for native `ended`; mid-Surah uses safe stopAtMs
+  const endSurahSpec = run(`computeChunkEndSpec({ surah: 112, fromAyah: 1, toAyah: 4 }, ${JSON.stringify(tsMap)}, 4)`);
+  assert.equal(endSurahSpec.waitForNativeEnded, true);
+  assert.equal(endSurahSpec.stopAtMs, null);
+
+  const midSurahSpec = run(`computeChunkEndSpec({ surah: 2, fromAyah: 1, toAyah: 2 }, ${JSON.stringify(tsMap)}, 286)`);
+  assert.equal(midSurahSpec.waitForNativeEnded, false);
+  assert.equal(midSurahSpec.stopAtMs, 24100); // 24000 + 100ms safe pad inside 200ms gap before 24200
+});
+
+test('Hybrid Audio selects chapter engine for 5 mapped reciters and falls back to EveryAyah for Maher or missing timestamps', () => {
+  const { run } = loadApp();
+  for (const id of ['Husary_Muallim_128kbps', 'Husary_128kbps', 'Minshawy_Murattal_128kbps', 'Yasser_Ad-Dussary_128kbps', 'Abdul_Basit_Murattal_64kbps']) {
+    assert.equal(run(`shouldUseChapterAudio('${id}', 1)`), true, `${id} should use Chapter Audio`);
+  }
+  // Maher Al-Muaiqly (null) automatically falls back to EveryAyah
+  assert.equal(run(`shouldUseChapterAudio('MaherAlMuaiqly128kbps', 1)`), false);
+  // Missing / empty timestamps trigger fallback validation failure
+  assert.equal(run(`validateChapterTimestamps([{ key: '2:1' }, { key: '2:2' }], { '2:1': [0, 5000] })`), false);
+  assert.equal(run(`validateChapterTimestamps([{ key: '2:1' }], {})`), false);
+  assert.equal(run(`validateChapterTimestamps([{ key: '2:1' }], { '2:1': [0, 5000] })`), true);
+});

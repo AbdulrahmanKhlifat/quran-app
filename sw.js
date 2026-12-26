@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atqin-cache-v22';
+const CACHE_NAME = 'atqin-cache-v23';
 const ASSETS = [
   './',
   './index.html',
@@ -39,8 +39,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Only cache-first for same-origin app shell & bundled Mushaf assets; let external APIs/audio stream normally
+  // Never intercept cross-origin requests, Range (206) audio seeks, or streaming audio files
   if (url.origin !== self.location.origin) return;
+  if (req.headers.has('range') || /\.(mp3|m4a|ogg|wav|aac)$/i.test(url.pathname)) return;
 
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {

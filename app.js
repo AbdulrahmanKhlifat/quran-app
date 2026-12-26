@@ -73,6 +73,7 @@ let audioState = {
   playing: false,
   loading: false,
   mode: 'range', // 'range' | 'ayah'
+  engine: 'everyayah', // 'chapter' | 'everyayah'
   page: null,
   ayahKey: null,
   ayahIndex: -1,
@@ -84,7 +85,13 @@ let audioState = {
   fromKey: '',
   toKey: '',
   rangeRepeat: 1,
-  rangeLoop: 1
+  rangeLoop: 1,
+  chapterChunks: [],
+  chapterChunkIndex: -1,
+  chapterData: null,
+  chapterEndSpec: null,
+  chapterEndTimer: null,
+  chapterStartMs: 0
 };
 let quizMode = 'passage'; // 'passage' | 'bridges' | 'cleanup' | 'pages'
 let quizShowSurah = true;
@@ -2218,6 +2225,387 @@ function _playAyahInternal(surah, ayah, key, mode, pageNum, resetRepeat = true) 
   });
 }
 
+// === HYBRID CHAPTER AUDIO ENGINE (FULL-SURAH MP3 + TIMESTAMPS FOR TRUE WASL, WITH EVERYAYAH FALLBACK) ===
+const CHAPTER_META_CACHE_MAX = 20;
+const chapterAudioMetaCache = new Map(); // `${chapterReciterId}:${surah}` -> { audioUrl, timestamps, totalAyahs }
+
+function getChapterReciterId(reciterId = null) {
+  const id = reciterId || getActiveReciter();
+  const rec = RECITERS.find(r => r.id === id);
+  return (rec && Number.isInteger(rec.chapterReciterId)) ? rec.chapterReciterId : null;
+}
+
+function chunkRangeBySurah(queue) {
+  if (!Array.isArray(queue) || !queue.length) return [];
+  const chunks = [];
+  let cur = null;
+  queue.forEach((item, idx) => {
+    if (!cur || cur.surah !== item.surah) {
+      cur = {
+        surah: item.surah,
+        surahName: item.surahName,
+        fromAyah: item.ayah,
+        toAyah: item.ayah,
+        startIndex: idx,
+        endIndex: idx,
+        items: [item]
+      };
+      chunks.push(cur);
+    } else {
+      cur.toAyah = item.ayah;
+      cur.endIndex = idx;
+      cur.items.push(item);
+    }
+  });
+  return chunks;
+}
+
+function validateChapterTimestamps(chunkItems, timestampsMap) {
+  if (!Array.isArray(chunkItems) || !chunkItems.length || !timestampsMap) return false;
+  for (let i = 0; i < chunkItems.length; i++) {
+    const entry = timestampsMap[chunkItems[i].key];
+    if (!Array.isArray(entry) || entry.length < 2) return false;
+    const [fromMs, toMs] = entry;
+    if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) return false;
+  }
+  return true;
+}
+
+// When starting from Ayah 1 of any Surah other than Al-Fatihah (1) and At-Tawbah (9),
+// start at 0ms so the Basmalah plays naturally while Ayah 1 stays highlighted cleanly.
+function computeChunkStartMs(surahNum, firstAyahNum, timestampsMap) {
+  const s = Number(surahNum);
+  const a = Number(firstAyahNum);
+  if (a === 1 && s !== 1 && s !== 9) return 0;
+  const entry = timestampsMap?.[`${s}:${a}`];
+  return Array.isArray(entry) ? Math.max(0, Number(entry[0]) || 0) : 0;
+}
+
+// Never clip the final syllable of the last ayah in a range:
+// - If ending on the Surah's last ayah, wait for the native `ended` event.
+// - If mid-Surah, stop at `toMs` (plus a safe tail pad up to 100ms only if silence separates it from the next ayah).
+function computeChunkEndSpec(chunk, timestampsMap, totalSurahAyahs = 0) {
+  const lastKey = `${chunk.surah}:${chunk.toAyah}`;
+  const entry = timestampsMap?.[lastKey];
+  if (!Array.isArray(entry)) return { waitForNativeEnded: true, stopAtMs: null };
+  const toMs = Number(entry[1]);
+  const nextKey = `${chunk.surah}:${chunk.toAyah + 1}`;
+  const nextEntry = timestampsMap?.[nextKey];
+  const isEndOfSurah = !nextEntry || (totalSurahAyahs > 0 && chunk.toAyah >= totalSurahAyahs);
+  if (isEndOfSurah) {
+    return { waitForNativeEnded: true, stopAtMs: null };
+  }
+  const nextFromMs = Number(nextEntry[0]);
+  const gap = nextFromMs - toMs;
+  const pad = gap > 30 ? Math.min(100, gap - 20) : 0;
+  return { waitForNativeEnded: false, stopAtMs: toMs + pad };
+}
+
+function resolveAyahFromTimestamp(chunkItems, timestampsMap, currentTimeMs) {
+  if (!Array.isArray(chunkItems) || !chunkItems.length || !timestampsMap) return null;
+  const firstEntry = timestampsMap[chunkItems[0].key];
+  if (Array.isArray(firstEntry) && currentTimeMs < firstEntry[0]) {
+    // During Basmalah lead-in (0 .. firstFromMs), keep Ayah 1 highlighted cleanly
+    return { item: chunkItems[0], offsetInChunk: 0 };
+  }
+  for (let i = 0; i < chunkItems.length; i++) {
+    const entry = timestampsMap[chunkItems[i].key];
+    if (Array.isArray(entry) && currentTimeMs >= entry[0] && currentTimeMs < entry[1]) {
+      return { item: chunkItems[i], offsetInChunk: i };
+    }
+  }
+  // Fallback: last ayah whose start <= currentTimeMs
+  let chosen = 0;
+  for (let i = 0; i < chunkItems.length; i++) {
+    const entry = timestampsMap[chunkItems[i].key];
+    if (Array.isArray(entry) && currentTimeMs >= entry[0]) chosen = i;
+  }
+  return { item: chunkItems[chosen], offsetInChunk: chosen };
+}
+
+function shouldUseChapterAudio(reciterId, perAyahRepeat = 1) {
+  return getChapterReciterId(reciterId) !== null && Number(perAyahRepeat) === 1;
+}
+
+async function fetchChapterAudioData(chapterReciterId, surahNum) {
+  const cacheKey = `${chapterReciterId}:${surahNum}`;
+  if (chapterAudioMetaCache.has(cacheKey)) {
+    const hit = chapterAudioMetaCache.get(cacheKey);
+    chapterAudioMetaCache.delete(cacheKey);
+    chapterAudioMetaCache.set(cacheKey, hit);
+    return hit;
+  }
+  const url = `https://api.quran.com/api/v4/chapter_recitations/${chapterReciterId}/${surahNum}?segments=true`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  const af = json?.audio_file;
+  const audioUrl = af?.audio_url;
+  const rawTs = af?.timestamps;
+  if (!audioUrl || !Array.isArray(rawTs) || !rawTs.length) {
+    throw new Error('Missing chapter audio timestamps');
+  }
+  // Strip bulky word-level `segments` immediately; keep compact [fromMs, toMs] map
+  const timestamps = Object.create(null);
+  let count = 0;
+  for (let i = 0; i < rawTs.length; i++) {
+    const t = rawTs[i];
+    if (t && t.verse_key && Number.isFinite(t.timestamp_from) && Number.isFinite(t.timestamp_to)) {
+      timestamps[t.verse_key] = [Number(t.timestamp_from), Number(t.timestamp_to)];
+      count++;
+    }
+  }
+  if (!count) throw new Error('Empty chapter timestamps');
+  const data = { audioUrl, timestamps, totalAyahs: count };
+  while (chapterAudioMetaCache.size >= CHAPTER_META_CACHE_MAX) {
+    const oldest = chapterAudioMetaCache.keys().next().value;
+    chapterAudioMetaCache.delete(oldest);
+  }
+  chapterAudioMetaCache.set(cacheKey, data);
+  return data;
+}
+
+function clearChapterEndTimer() {
+  if (audioState.chapterEndTimer) {
+    clearTimeout(audioState.chapterEndTimer);
+    audioState.chapterEndTimer = null;
+  }
+}
+
+function scheduleChapterEndTimer() {
+  clearChapterEndTimer();
+  if (audioState.engine !== 'chapter' || !audioState.playing) return;
+  const spec = audioState.chapterEndSpec;
+  if (!spec || spec.waitForNativeEnded || !Number.isFinite(spec.stopAtMs)) return;
+  const currentMs = (Number(quranAudio.currentTime) || 0) * 1000;
+  const spd = Number(state.settings.audioSpeed) || 1;
+  const remainMs = Math.max(0, (spec.stopAtMs - currentMs) / spd);
+  const mySeq = audioState.seqId;
+  audioState.chapterEndTimer = setTimeout(() => {
+    if (audioState.seqId !== mySeq || audioState.engine !== 'chapter' || !audioState.playing) return;
+    const nowMs = (Number(quranAudio.currentTime) || 0) * 1000;
+    if (nowMs + 25 < spec.stopAtMs) {
+      // Audio drifted slower than wall clock (e.g. buffering); re-arm cleanly without cutting early
+      scheduleChapterEndTimer();
+      return;
+    }
+    handleChapterChunkFinished(mySeq);
+  }, Math.max(20, Math.round(remainMs)));
+}
+
+function seekAndPlayChapter(audioUrl, startMs, mySeq, curItem) {
+  const spd = Number(state.settings.audioSpeed) || 1;
+  const targetSec = Math.max(0, startMs / 1000);
+  const sameSrc = Boolean(quranAudio.src && quranAudio.src === audioUrl && quranAudio.readyState >= 1);
+
+  const beginPlay = () => {
+    if (audioState.seqId !== mySeq) return;
+    try { quranAudio.currentTime = targetSec; } catch {}
+    quranAudio.playbackRate = spd;
+    quranAudio.play().then(() => {
+      if (audioState.seqId !== mySeq) return;
+      audioState.loading = false;
+      audioState.playing = true;
+      syncAudioBarUI();
+      syncWakeLock();
+      syncMediaSession(curItem);
+      scheduleChapterEndTimer();
+    }).catch((err) => {
+      if (audioState.seqId !== mySeq) return;
+      if (err && err.name === 'AbortError') return;
+      // Silent fallback to EveryAyah Blob-prefetch queue if chapter MP3 fails
+      fallbackRangeToEveryAyah(Math.max(0, audioState.queueIndex));
+    });
+  };
+
+  if (sameSrc) {
+    beginPlay();
+    return;
+  }
+
+  quranAudio.pause();
+  quranAudio.src = audioUrl;
+  quranAudio.playbackRate = spd;
+
+  const onMeta = () => {
+    quranAudio.removeEventListener('loadedmetadata', onMeta);
+    quranAudio.removeEventListener('error', onErr);
+    beginPlay();
+  };
+  const onErr = () => {
+    quranAudio.removeEventListener('loadedmetadata', onMeta);
+    quranAudio.removeEventListener('error', onErr);
+    if (audioState.seqId !== mySeq) return;
+    fallbackRangeToEveryAyah(Math.max(0, audioState.queueIndex));
+  };
+  quranAudio.addEventListener('loadedmetadata', onMeta, { once: true });
+  quranAudio.addEventListener('error', onErr, { once: true });
+  try { quranAudio.load(); } catch {}
+}
+
+function fallbackRangeToEveryAyah(startIdx) {
+  clearChapterEndTimer();
+  audioState.engine = 'everyayah';
+  audioState.chapterChunks = [];
+  audioState.chapterChunkIndex = -1;
+  audioState.chapterData = null;
+  audioState.chapterEndSpec = null;
+  if (!audioState.queue.length) return;
+  audioState.queueIndex = Math.max(0, Math.min(audioState.queue.length - 1, startIdx));
+  const item = audioState.queue[audioState.queueIndex];
+  _playAyahInternal(item.surah, item.ayah, item.key, 'range', item.page, true);
+}
+
+async function playChapterChunk(chunkIdx, startOffsetInChunk = 0) {
+  const chunk = audioState.chapterChunks[chunkIdx];
+  if (!chunk) {
+    stopAudioPlayback();
+    return;
+  }
+  const chRecId = getChapterReciterId();
+  if (!chRecId) {
+    fallbackRangeToEveryAyah(chunk.startIndex + startOffsetInChunk);
+    return;
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    audioState.loading = false;
+    audioState.playing = false;
+    syncAudioBarUI();
+    syncWakeLock();
+    showToast('التلاوة الصوتية تحتاج اتصالاً بالإنترنت — النص متاح أوفلاين');
+    return;
+  }
+
+  const mySeq = ++audioState.seqId;
+  clearChapterEndTimer();
+  const safeOffset = Math.max(0, Math.min(chunk.items.length - 1, startOffsetInChunk));
+  const curItem = chunk.items[safeOffset];
+
+  audioState.mode = 'range';
+  audioState.engine = 'chapter';
+  audioState.chapterChunkIndex = chunkIdx;
+  audioState.queueIndex = chunk.startIndex + safeOffset;
+  audioState.ayahKey = curItem.key;
+  audioState.page = curItem.page;
+  audioState.ayahIndex = (curItem.page === readerPage && readerAyahs.length)
+    ? readerAyahs.findIndex(a => a.key === curItem.key)
+    : -1;
+  audioState.loading = true;
+  audioState.playing = false;
+
+  if (readerPage && curItem.page && curItem.page !== readerPage) {
+    turnReaderPageForAudio(curItem.page);
+  }
+  syncAudioBarUI();
+  updatePlayingAyahHighlight();
+
+  try {
+    const data = await fetchChapterAudioData(chRecId, chunk.surah);
+    if (audioState.seqId !== mySeq) return;
+    if (!validateChapterTimestamps(chunk.items, data.timestamps)) {
+      fallbackRangeToEveryAyah(chunk.startIndex + safeOffset);
+      return;
+    }
+
+    audioState.chapterData = data;
+    const startMs = computeChunkStartMs(chunk.surah, curItem.ayah, data.timestamps);
+    audioState.chapterStartMs = computeChunkStartMs(chunk.surah, chunk.fromAyah, data.timestamps);
+    audioState.chapterEndSpec = computeChunkEndSpec(chunk, data.timestamps, data.totalAyahs);
+
+    // Silently prefetch next Surah chunk's metadata if multi-Surah range
+    const nextChunk = audioState.chapterChunks[chunkIdx + 1];
+    if (nextChunk) {
+      fetchChapterAudioData(chRecId, nextChunk.surah).catch(() => {});
+    }
+
+    seekAndPlayChapter(data.audioUrl, startMs, mySeq, curItem);
+  } catch {
+    if (audioState.seqId !== mySeq) return;
+    // Silent fallback to EveryAyah Blob-prefetch queue
+    fallbackRangeToEveryAyah(chunk.startIndex + safeOffset);
+  }
+}
+
+function handleChapterChunkFinished(expectedSeq) {
+  if (audioState.seqId !== expectedSeq || audioState.engine !== 'chapter') return;
+  clearChapterEndTimer();
+
+  const nextChunkIdx = audioState.chapterChunkIndex + 1;
+  if (nextChunkIdx < audioState.chapterChunks.length) {
+    playChapterChunk(nextChunkIdx, 0);
+    return;
+  }
+
+  // Last chunk finished -> evaluate Range Repeat (1x / 3x / 5x / ∞)
+  const rep = Number(audioState.rangeRepeat);
+  const shouldLoop = (rep === 0) || (audioState.rangeLoop < rep);
+  if (shouldLoop) {
+    audioState.rangeLoop++;
+    if (audioState.chapterChunks.length === 1 && audioState.chapterData) {
+      // Single-Surah instant loop: seek in place on already-buffered MP3 (zero re-download!)
+      const chunk = audioState.chapterChunks[0];
+      const firstItem = chunk.items[0];
+      audioState.queueIndex = chunk.startIndex;
+      audioState.ayahKey = firstItem.key;
+      audioState.page = firstItem.page;
+      if (readerPage && firstItem.page && firstItem.page !== readerPage) {
+        turnReaderPageForAudio(firstItem.page);
+      }
+      updatePlayingAyahHighlight();
+      syncAudioBarUI();
+      syncMediaSession(firstItem);
+      try {
+        quranAudio.currentTime = Math.max(0, audioState.chapterStartMs / 1000);
+        if (quranAudio.paused) quranAudio.play().catch(() => stopAudioPlayback());
+        scheduleChapterEndTimer();
+      } catch {
+        playChapterChunk(0, 0);
+      }
+      return;
+    }
+    playChapterChunk(0, 0);
+    return;
+  }
+
+  stopAudioPlayback();
+  showToast('انتهت تلاوة النطاق المحدد');
+}
+
+function onChapterTimeUpdate() {
+  if (audioState.engine !== 'chapter' || !audioState.playing || !audioState.chapterData) return;
+  const chunk = audioState.chapterChunks[audioState.chapterChunkIndex];
+  if (!chunk) return;
+  const currentMs = (Number(quranAudio.currentTime) || 0) * 1000;
+
+  // Check mid-Surah range end boundary (backup alongside precision timer)
+  const spec = audioState.chapterEndSpec;
+  if (spec && !spec.waitForNativeEnded && Number.isFinite(spec.stopAtMs) && currentMs >= spec.stopAtMs) {
+    handleChapterChunkFinished(audioState.seqId);
+    return;
+  }
+
+  const resolved = resolveAyahFromTimestamp(chunk.items, audioState.chapterData.timestamps, currentMs);
+  if (!resolved || !resolved.item) return;
+  const { item, offsetInChunk } = resolved;
+  if (item.key !== audioState.ayahKey) {
+    audioState.ayahKey = item.key;
+    audioState.page = item.page;
+    audioState.queueIndex = chunk.startIndex + offsetInChunk;
+    audioState.ayahIndex = (item.page === readerPage && readerAyahs.length)
+      ? readerAyahs.findIndex(a => a.key === item.key)
+      : -1;
+    if (readerPage && item.page && item.page !== readerPage) {
+      turnReaderPageForAudio(item.page);
+    } else {
+      updatePlayingAyahHighlight();
+    }
+    syncAudioBarUI();
+    syncMediaSession(item);
+  }
+}
+
+quranAudio.addEventListener('timeupdate', onChapterTimeUpdate);
+
 function startRangePlayback(startIdx = 0, loopNum = 1) {
   if (!audioState.catalog.length && readerAyahs.length) {
     syncAudioRangeSelectors(true);
@@ -2229,13 +2617,39 @@ function startRangePlayback(startIdx = 0, loopNum = 1) {
   }
   audioState.barOpen = true;
   audioState.queue = built.queue;
-  audioState.queueIndex = Math.max(0, Math.min(built.queue.length - 1, startIdx));
+  const clampedIdx = Math.max(0, Math.min(built.queue.length - 1, startIdx));
+  audioState.queueIndex = clampedIdx;
   audioState.rangeLoop = loopNum;
-  const item = audioState.queue[audioState.queueIndex];
+
+  const perAyahRep = state.settings.audioRepeat !== undefined ? Number(state.settings.audioRepeat) : 1;
+  if (shouldUseChapterAudio(getActiveReciter(), perAyahRep)) {
+    const chunks = chunkRangeBySurah(built.queue);
+    audioState.chapterChunks = chunks;
+    let targetChunkIdx = 0;
+    let offsetInChunk = 0;
+    for (let i = 0; i < chunks.length; i++) {
+      if (clampedIdx >= chunks[i].startIndex && clampedIdx <= chunks[i].endIndex) {
+        targetChunkIdx = i;
+        offsetInChunk = clampedIdx - chunks[i].startIndex;
+        break;
+      }
+    }
+    playChapterChunk(targetChunkIdx, offsetInChunk);
+    return;
+  }
+
+  audioState.engine = 'everyayah';
+  const item = audioState.queue[clampedIdx];
   _playAyahInternal(item.surah, item.ayah, item.key, 'range', item.page, true);
 }
 
 function playSingleAyah(surah, ayah, key, openBar = true) {
+  clearChapterEndTimer();
+  audioState.engine = 'everyayah';
+  audioState.chapterChunks = [];
+  audioState.chapterChunkIndex = -1;
+  audioState.chapterData = null;
+  audioState.chapterEndSpec = null;
   if (openBar && readerPage) audioState.barOpen = true;
   audioState.queue = [];
   audioState.queueIndex = -1;
@@ -2256,6 +2670,7 @@ function toggleAudioBar() {
 
 function toggleAudioPlay() {
   if (audioState.playing) {
+    clearChapterEndTimer();
     quranAudio.pause();
     audioState.playing = false;
     audioState.loading = false;
@@ -2273,7 +2688,8 @@ function toggleAudioPlay() {
       syncAudioBarUI();
       syncWakeLock();
       syncMediaSession(audioState.queue[audioState.queueIndex] || null);
-      prefetchUpcomingQueueAyahs();
+      if (audioState.engine === 'chapter') scheduleChapterEndTimer();
+      else prefetchUpcomingQueueAyahs();
     }).catch(() => {
       showToast('تعذر استئناف التلاوة');
     });
@@ -2291,6 +2707,25 @@ function stepAudioAyah(delta) {
     const nextIdx = audioState.queueIndex + delta;
     if (nextIdx < 0 || nextIdx >= audioState.queue.length) {
       showToast(delta > 0 ? 'وصلت لآخر آية في النطاق' : 'أنت عند أول آية في النطاق');
+      return;
+    }
+    if (audioState.engine === 'chapter' && audioState.chapterChunks.length) {
+      const curChunk = audioState.chapterChunks[audioState.chapterChunkIndex];
+      if (curChunk && nextIdx >= curChunk.startIndex && nextIdx <= curChunk.endIndex && audioState.chapterData) {
+        const item = audioState.queue[nextIdx];
+        const targetMs = computeChunkStartMs(curChunk.surah, item.ayah, audioState.chapterData.timestamps);
+        audioState.queueIndex = nextIdx;
+        audioState.ayahKey = item.key;
+        audioState.page = item.page;
+        if (readerPage && item.page && item.page !== readerPage) turnReaderPageForAudio(item.page);
+        else updatePlayingAyahHighlight();
+        try { quranAudio.currentTime = Math.max(0, targetMs / 1000); } catch {}
+        syncAudioBarUI();
+        syncMediaSession(item);
+        scheduleChapterEndTimer();
+        return;
+      }
+      startRangePlayback(nextIdx, audioState.rangeLoop);
       return;
     }
     audioState.queueIndex = nextIdx;
@@ -2312,14 +2747,20 @@ function stepAudioAyah(delta) {
 
 function stopAudioPlayback() {
   audioState.seqId++;
+  clearChapterEndTimer();
   audioPrefetchCache.clearAll();
   try { quranAudio.pause(); quranAudio.removeAttribute('src'); quranAudio.load(); } catch {}
   audioState.playing = false;
   audioState.loading = false;
+  audioState.engine = 'everyayah';
   audioState.ayahKey = null;
   audioState.ayahIndex = -1;
   audioState.queueIndex = -1;
   audioState.rangeLoop = 1;
+  audioState.chapterChunks = [];
+  audioState.chapterChunkIndex = -1;
+  audioState.chapterData = null;
+  audioState.chapterEndSpec = null;
   updatePlayingAyahHighlight();
   syncAudioBarUI();
   syncMediaSession(null);
@@ -2330,13 +2771,12 @@ function changeReciter(reciterId) {
   if (!RECITERS.some(r => r.id === reciterId)) return;
   state.settings.reciter = reciterId;
   saveState();
-  // Immediately abort pending prefetches & revoke all old reciter Blob URLs
+  clearChapterEndTimer();
   audioPrefetchCache.clearAll();
   syncAudioBarUI();
   if (audioState.ayahKey && (audioState.playing || audioState.loading)) {
-    if (audioState.mode === 'range' && audioState.queue[audioState.queueIndex]) {
-      const cur = audioState.queue[audioState.queueIndex];
-      _playAyahInternal(cur.surah, cur.ayah, cur.key, 'range', cur.page, true);
+    if (audioState.mode === 'range' && audioState.queue.length) {
+      startRangePlayback(Math.max(0, audioState.queueIndex), audioState.rangeLoop);
     } else {
       const parts = audioState.ayahKey.split(':');
       _playAyahInternal(Number(parts[0]), Number(parts[1]), audioState.ayahKey, audioState.mode, audioState.page, true);
@@ -2351,6 +2791,7 @@ function cycleAudioSpeed() {
   state.settings.audioSpeed = next;
   quranAudio.playbackRate = next;
   saveState();
+  if (audioState.engine === 'chapter' && audioState.playing) scheduleChapterEndTimer();
   syncAudioBarUI();
 }
 
@@ -2362,10 +2803,18 @@ function cycleAudioRepeat() {
   audioState.repeatLeft = next;
   saveState();
   syncAudioBarUI();
+  // If actively playing a range, switch cleanly between Chapter Wasl (1x) and EveryAyah per-ayah repeat (3x/∞)
+  if (audioState.mode === 'range' && (audioState.playing || audioState.loading) && audioState.queue.length) {
+    startRangePlayback(Math.max(0, audioState.queueIndex), audioState.rangeLoop);
+  }
 }
 
 quranAudio.addEventListener('ended', () => {
   if (!audioState.ayahKey) return;
+  if (audioState.engine === 'chapter') {
+    handleChapterChunkFinished(audioState.seqId);
+    return;
+  }
   const rep = state.settings.audioRepeat !== undefined ? Number(state.settings.audioRepeat) : 1;
   if (rep === 0) {
     quranAudio.currentTime = 0;

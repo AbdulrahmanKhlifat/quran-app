@@ -69,12 +69,12 @@ const TAJWEED_RULES = {
 };
 
 const RECITERS = [
-  { id: 'Husary_Muallim_128kbps', name: 'محمود خليل الحصري (المعلّم — للتجويد)' },
-  { id: 'Husary_128kbps', name: 'محمود خليل الحصري (مرتّل)' },
-  { id: 'Minshawy_Murattal_128kbps', name: 'محمد صديق المنشاوي (مرتّل)' },
-  { id: 'MaherAlMuaiqly128kbps', name: 'ماهر المعيقلي' },
-  { id: 'Yasser_Ad-Dussary_128kbps', name: 'ياسر الدوسري' },
-  { id: 'Abdul_Basit_Murattal_64kbps', name: 'عبد الباسط عبد الصمد (خفيف)' }
+  { id: 'Husary_Muallim_128kbps', name: 'محمود خليل الحصري (المعلّم — للتجويد)', chapterReciterId: 12 },
+  { id: 'Husary_128kbps', name: 'محمود خليل الحصري (مرتّل)', chapterReciterId: 6 },
+  { id: 'Minshawy_Murattal_128kbps', name: 'محمد صديق المنشاوي (مرتّل)', chapterReciterId: 9 },
+  { id: 'MaherAlMuaiqly128kbps', name: 'ماهر المعيقلي', chapterReciterId: null },
+  { id: 'Yasser_Ad-Dussary_128kbps', name: 'ياسر الدوسري', chapterReciterId: 97 },
+  { id: 'Abdul_Basit_Murattal_64kbps', name: 'عبد الباسط عبد الصمد (خفيف)', chapterReciterId: 2 }
 ];
 
 const AUDIO_SPEEDS = [0.85, 1, 1.25];
