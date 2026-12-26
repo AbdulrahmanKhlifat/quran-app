@@ -339,3 +339,134 @@ test('fetchQuranPage loads all pages 100% offline from bundled Mushaf without ex
   // Page 604 ends with Surah 114 (An-Nas)
   assert.equal(p604[p604.length - 1].surah, 114);
 });
+
+test('Ayah range queue builder handles within-page, cross-page, reversed normalization, and repeat loops', () => {
+  const { run } = loadApp();
+  const catalog = [
+    { key: '2:268', surah: 2, surahName: 'البقرة', ayah: 268, page: 45 },
+    { key: '2:269', surah: 2, surahName: 'البقرة', ayah: 269, page: 45 },
+    { key: '2:270', surah: 2, surahName: 'البقرة', ayah: 270, page: 46 },
+    { key: '2:271', surah: 2, surahName: 'البقرة', ayah: 271, page: 46 }
+  ];
+
+  // Cross-page within same Surah
+  const cross = run(`buildAyahRangeQueue(${JSON.stringify(catalog)}, '2:269', '2:271', 3)`);
+  assert.deepEqual(cross.queue.map(x => x.key), ['2:269', '2:270', '2:271']);
+  assert.equal(cross.normalized, false);
+  assert.equal(cross.rangeRepeat, 3);
+
+  // Reversed range (from > to) auto-normalizes to single ayah (to = from)
+  const rev = run(`buildAyahRangeQueue(${JSON.stringify(catalog)}, '2:270', '2:268', 1)`);
+  assert.deepEqual(rev.queue.map(x => x.key), ['2:270']);
+  assert.equal(rev.normalized, true);
+  assert.equal(rev.toKey, '2:270');
+
+  // Repeat loop progression (3x)
+  assert.deepEqual(run(`advanceRangePlayback(1, 3, 3, 1)`), { done: false, nextIndex: 2, nextLoop: 1 });
+  assert.deepEqual(run(`advanceRangePlayback(2, 3, 3, 1)`), { done: false, nextIndex: 0, nextLoop: 2 });
+  assert.deepEqual(run(`advanceRangePlayback(2, 3, 3, 3)`), { done: true, nextIndex: -1, nextLoop: 3 });
+
+  // Infinite repeat (0 = ∞)
+  assert.deepEqual(run(`advanceRangePlayback(2, 3, 0, 9)`), { done: false, nextIndex: 0, nextLoop: 10 });
+});
+
+test('Audio prefetch cache bounds entries, revokes evicted Blob URLs, and falls back cleanly on CORS error', async () => {
+  const { runAsync } = loadApp();
+  const out = await runAsync(`(async () => {
+    let urlCounter = 0;
+    const revoked = [];
+    const okFetch = async (u) => ({ ok: true, status: 200, blob: async () => ({ src: u }) });
+    const cache = createAudioPrefetchCache({
+      maxEntries: 3,
+      fetchFn: okFetch,
+      createObjectURL: () => 'blob:mock-' + (++urlCounter),
+      revokeObjectURL: (u) => revoked.push(u)
+    });
+
+    await cache.prefetch('rec/1:1', 'https://example.com/1.mp3');
+    await cache.prefetch('rec/1:2', 'https://example.com/2.mp3');
+    await cache.prefetch('rec/1:3', 'https://example.com/3.mp3');
+    // 4th insert must evict oldest ('blob:mock-1') and call revokeObjectURL
+    await cache.prefetch('rec/1:4', 'https://example.com/4.mp3');
+
+    const hit = cache.getPlayableSrc('rec/1:4', 'https://example.com/4.mp3');
+    const miss = cache.getPlayableSrc('rec/1:1', 'https://example.com/1.mp3');
+    const sizeBeforeClear = cache.size;
+    cache.clearAll();
+
+    // CORS / fetch failure fallback test
+    let attempts = 0;
+    const corsCache = createAudioPrefetchCache({
+      maxEntries: 4,
+      fetchFn: async () => { attempts++; throw new TypeError('Failed to fetch'); },
+      createObjectURL: () => 'blob:never',
+      revokeObjectURL: () => {}
+    });
+    const res1 = await corsCache.prefetch('rec/2:1', 'https://example.com/2_1.mp3');
+    const res2 = await corsCache.prefetch('rec/2:2', 'https://example.com/2_2.mp3');
+    const fallbackSrc = corsCache.getPlayableSrc('rec/2:1', 'https://example.com/2_1.mp3');
+
+    return {
+      sizeBeforeClear,
+      sizeAfterClear: cache.size,
+      revokedCount: revoked.length,
+      firstRevoked: revoked[0],
+      hit,
+      miss,
+      corsRes1: res1,
+      corsRes2: res2,
+      corsAttempts: attempts,
+      corsFallbackActive: corsCache.corsFallbackActive,
+      fallbackSrc
+    };
+  })()`);
+
+  assert.equal(out.sizeBeforeClear, 3);
+  assert.equal(out.sizeAfterClear, 0);
+  assert.equal(out.revokedCount, 4);
+  assert.equal(out.firstRevoked, 'blob:mock-1');
+  assert.equal(out.hit.isBlob, true);
+  assert.equal(out.miss.isBlob, false);
+  assert.equal(out.miss.src, 'https://example.com/1.mp3');
+  assert.equal(out.corsRes1, null);
+  assert.equal(out.corsRes2, null);
+  assert.equal(out.corsAttempts, 1); // stopped spamming after CORS TypeError
+  assert.equal(out.corsFallbackActive, true);
+  assert.equal(out.fallbackSrc.isBlob, false);
+  assert.equal(out.fallbackSrc.src, 'https://example.com/2_1.mp3');
+});
+
+test('Multi-page Listener Mode preserves marks across pages and recommends per-page ratings', () => {
+  const { run } = loadApp();
+  const out = run(`(() => {
+    const s = createListenerSessionState(96);
+    // Page 96: 1 hesitation -> shaky
+    toggleListenerAyahMark(s, 96, { key: '4:106', surah: 4, surahName: 'النساء', ayah: 106, text: 'آية' });
+    // Visit page 97: 0 marks -> mastered
+    recordListenerVisit(s, 97);
+    // Visit page 98: 2 mistakes -> weak
+    toggleListenerAyahMark(s, 98, { key: '4:122', surah: 4, surahName: 'النساء', ayah: 122, text: 'آية' });
+    toggleListenerAyahMark(s, 98, { key: '4:122', surah: 4, surahName: 'النساء', ayah: 122, text: 'آية' });
+    toggleListenerAyahMark(s, 98, { key: '4:123', surah: 4, surahName: 'النساء', ayah: 123, text: 'آية' });
+    toggleListenerAyahMark(s, 98, { key: '4:123', surah: 4, surahName: 'النساء', ayah: 123, text: 'آية' });
+    // Navigate back to page 96 -> mark on 4:106 must still be preserved!
+    recordListenerVisit(s, 96);
+    const preservedMark = s.pageMarks[96]['4:106']?.mark;
+    return { summary: summarizeListenerSession(s), preservedMark };
+  })()`);
+
+  assert.equal(out.preservedMark, 'hesitation');
+  assert.equal(out.summary.isMultiPage, true);
+  assert.equal(out.summary.firstPage, 96);
+  assert.equal(out.summary.lastPage, 98);
+  assert.equal(out.summary.totalMistakes, 2);
+  assert.equal(out.summary.totalHesitations, 1);
+  assert.deepEqual(
+    out.summary.pages.map(p => ({ page: p.page, rec: p.recommended, m: p.mistakes, h: p.hesitations })),
+    [
+      { page: 96, rec: 'shaky', m: 0, h: 1 },
+      { page: 97, rec: 'mastered', m: 0, h: 0 },
+      { page: 98, rec: 'weak', m: 2, h: 0 }
+    ]
+  );
+});

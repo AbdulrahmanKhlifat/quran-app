@@ -779,10 +779,13 @@
 
       <!-- Sticky Listener Mode Top Bar (shown only when Listener Mode is active) -->
       <div class="modal-head listener-topbar" id="listenerTopBar" style="display:none;">
-        <div class="listener-counters" id="listenerCounters">
-          <span class="lc-mistake">أخطاء: <b>0</b></span>
-          <span class="lc-sep" aria-hidden="true">·</span>
-          <span class="lc-hesitation">تردد: <b>0</b></span>
+        <div class="listener-top-meta">
+          <span class="listener-scope-badge" id="listenerScopeBadge" style="display:none;"></span>
+          <div class="listener-counters" id="listenerCounters">
+            <span class="lc-mistake">أخطاء: <b>0</b></span>
+            <span class="lc-sep" aria-hidden="true">·</span>
+            <span class="lc-hesitation">تردد: <b>0</b></span>
+          </div>
         </div>
         <div class="listener-top-actions">
           <button class="btn btn-primary btn-sm" onclick="openListenerSummary()">إنهاء التسميع</button>
@@ -850,11 +853,21 @@
             </div>
             <div class="audio-status" id="audioStatusText">جاهز لتلاوة الصفحة</div>
           </div>
+          <div class="audio-range-row">
+            <label class="audio-range-field">
+              <span>من</span>
+              <select id="audioFromSelect" class="audio-select audio-range-select" onchange="onAudioRangeChange('from')" aria-label="من الآية"></select>
+            </label>
+            <label class="audio-range-field">
+              <span>إلى</span>
+              <select id="audioToSelect" class="audio-select audio-range-select" onchange="onAudioRangeChange('to')" aria-label="إلى الآية"></select>
+            </label>
+            <button class="audio-chip" id="audioRangeRepeatBtn" onclick="cycleAudioRangeRepeat()" title="تكرار النطاق">تكرار: 1×</button>
+          </div>
           <div class="audio-row-bottom">
             <select id="reciterSelect" class="audio-select" onchange="changeReciter(this.value)"
               aria-label="اختيار القارئ"></select>
-            <button class="audio-chip" id="audioRepeatBtn" onclick="cycleAudioRepeat()" title="تكرار الآية">تكرار:
-              1x</button>
+            <button class="audio-chip" id="audioRepeatBtn" onclick="cycleAudioRepeat()" title="تكرار الآية الواحدة">آية: 1×</button>
             <button class="audio-chip" id="audioSpeedBtn" onclick="cycleAudioSpeed()" title="سرعة التلاوة">1x</button>
           </div>
         </div>
@@ -868,6 +881,13 @@
             <button class="btn btn-outline btn-sm" id="readerNextBottom" aria-label="الصفحة التالية" onclick="navigateReaderPage(1)"><span class="nav-word">التالية</span> ←</button>
           </div>
         </div>
+      </div>
+
+      <!-- Minimal Multi-Page Bottom Navigation (shown only in Listener Mode) -->
+      <div class="listener-bottom-nav" id="listenerBottomNav" style="display:none;">
+        <button class="btn btn-outline btn-sm" id="listenerPrevBtn" onclick="navigateListenerPage(-1)" aria-label="الصفحة السابقة">→ <span>الصفحة السابقة</span></button>
+        <span class="listener-page-pill" id="listenerPageIndicator">ص 1</span>
+        <button class="btn btn-outline btn-sm" id="listenerNextBtn" onclick="navigateListenerPage(1)" aria-label="الصفحة التالية"><span>الصفحة التالية</span> ←</button>
       </div>
     </div>
   </div>
