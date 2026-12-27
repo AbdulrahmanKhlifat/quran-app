@@ -230,7 +230,9 @@ function syncWakeLock() {
   const quizOpen = Boolean(quizState && (
     quizState.mode === 'cleanup'
       ? quizState.index < (quizState.cleanupQueue?.length || 0)
-      : quizState.index < (quizState.pages?.length || 0)
+      : quizState.mode === 'mutashabihat'
+        ? quizState.index < (quizState.mutQueue?.length || 0)
+        : quizState.index < (quizState.pages?.length || 0)
   ));
   const audioPlaying = Boolean(audioState && audioState.playing);
   if (readerOpen || listenerOn || quizOpen || audioPlaying) acquireWakeLock();
@@ -456,7 +458,23 @@ function sanitizeBackup(data) {
   (Array.isArray(data.mutashabihat) ? data.mutashabihat : []).forEach((m, i) => {
     const p1 = Number(m?.p1), p2 = Number(m?.p2);
     if (!isPageNumber(p1) || !isPageNumber(p2) || p1 === p2) return;
-    out.mutashabihat.push({ id: `m_${Date.now()}_i${i}`, p1: Math.min(p1, p2), p2: Math.max(p1, p2), note: text(m.note), createdAt: day(m.createdAt) });
+    const isAyahKey = k => typeof k === 'string' && /^\d{1,3}:\d{1,3}$/.test(k);
+    const entry = {
+      id: `m_${Date.now()}_i${i}`,
+      p1: Math.min(p1, p2),
+      p2: Math.max(p1, p2),
+      note: text(m.note),
+      createdAt: day(m.createdAt)
+    };
+    if (isAyahKey(m.ayah1Key) && isAyahKey(m.ayah2Key)) {
+      entry.ayah1Key = p1 <= p2 ? m.ayah1Key : m.ayah2Key;
+      entry.ayah2Key = p1 <= p2 ? m.ayah2Key : m.ayah1Key;
+    }
+    if (['solid', 'review', 'confused'].includes(m.masteryStatus)) entry.masteryStatus = m.masteryStatus;
+    if (isDay(m.lastTested)) entry.lastTested = m.lastTested;
+    const stNum = Number(m.streak);
+    if (Number.isInteger(stNum) && stNum >= 0) entry.streak = stNum;
+    out.mutashabihat.push(entry);
   });
   Object.entries(isObj(data.dailyLog) ? data.dailyLog : {}).forEach(([k, list]) => {
     if (isDay(k) && Array.isArray(list)) out.dailyLog[k] = [...new Set(list.map(Number).filter(isPageNumber))];
@@ -3333,6 +3351,133 @@ function adjustReaderFont(delta) {
   haptic(8);
 }
 
+function normalizeQuranSearch(str, keepDaggerAsAlif = true) {
+  let s = String(str || '');
+  if (keepDaggerAsAlif) s = s.replace(/\u0670/g, 'ا');
+  return s
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/ئ(?=ي)/g, '')
+    .replace(/ئ/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ء/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+let offlineAyahSearchIndex = null;
+let offlineAyahByKeyMap = null;
+
+function buildOfflineAyahSearchIndex(pagesMap) {
+  const index = [];
+  const byKey = new Map();
+  if (!pagesMap || typeof pagesMap !== 'object') return { index, byKey };
+  for (let p = 1; p <= 604; p++) {
+    const tuples = pagesMap[String(p)];
+    if (!Array.isArray(tuples)) continue;
+    for (let i = 0; i < tuples.length; i++) {
+      const t = tuples[i];
+      const surah = Number(t[0]);
+      const ayah = Number(t[1]);
+      const text = stripLeadingBasmala(String(t[2] || '').trim(), surah, ayah);
+      const surahName = getSurahName(surah);
+      const key = `${surah}:${ayah}`;
+      const rec = {
+        key,
+        surah,
+        ayah,
+        page: p,
+        surahName,
+        text,
+        normText: normalizeQuranSearch(text, true),
+        normAlt: normalizeQuranSearch(text, false),
+        normSurah: normalizeQuranSearch(surahName, true)
+      };
+      index.push(rec);
+      byKey.set(key, rec);
+    }
+  }
+  return { index, byKey };
+}
+
+function getOfflineAyahSearchIndex(pagesMap = null) {
+  if (pagesMap) return buildOfflineAyahSearchIndex(pagesMap);
+  if (!offlineAyahSearchIndex && bundledMushafPages) {
+    const built = buildOfflineAyahSearchIndex(bundledMushafPages);
+    offlineAyahSearchIndex = built.index;
+    offlineAyahByKeyMap = built.byKey;
+  }
+  return { index: offlineAyahSearchIndex || [], byKey: offlineAyahByKeyMap || new Map() };
+}
+
+function searchOfflineAyahs(query, excludeKey = '', limit = 6, pagesMap = null) {
+  const raw = String(query || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
+  const normQ = normalizeQuranSearch(raw, true);
+  if (normQ.length < 2) return [];
+  const { index } = getOfflineAyahSearchIndex(pagesMap);
+  if (!index.length) return [];
+  const tokens = normQ.split(' ').filter(Boolean);
+  const exactMatches = [];
+  const tokenMatches = [];
+  for (let i = 0; i < index.length; i++) {
+    const rec = index[i];
+    if (rec.key === excludeKey) continue;
+    if (rec.normText.includes(normQ) || rec.normAlt.includes(normQ)) {
+      exactMatches.push(rec);
+      if (exactMatches.length >= limit) break;
+    } else if (tokens.length > 1 && tokens.every(tok => rec.normText.includes(tok) || rec.normAlt.includes(tok) || rec.normSurah.includes(tok))) {
+      if (tokenMatches.length < limit) tokenMatches.push(rec);
+    } else if (tokens.length === 1 && rec.normSurah.includes(normQ)) {
+      if (tokenMatches.length < limit) tokenMatches.push(rec);
+    }
+  }
+  return exactMatches.concat(tokenMatches).slice(0, limit);
+}
+
+function findOfflineAyahByKey(key, pagesMap = null) {
+  if (!key) return null;
+  const { byKey } = getOfflineAyahSearchIndex(pagesMap);
+  return byKey.get(String(key)) || null;
+}
+
+function formatMutAyahLabel(page, ayahKey) {
+  if (ayahKey && /^\d+:\d+$/.test(ayahKey)) {
+    const [s, a] = ayahKey.split(':').map(Number);
+    return `سورة ${getSurahName(s)} · آية ${a} (ص ${page})`;
+  }
+  return pageLabel(page);
+}
+
+function upsertAyahMutashabihPair(list, ayah1, ayah2, note = '') {
+  if (!Array.isArray(list) || !ayah1 || !ayah2 || ayah1.key === ayah2.key) return { added: false, updated: false, item: null };
+  const p1 = Number(ayah1.page), p2 = Number(ayah2.page);
+  const first = (p1 < p2 || (p1 === p2 && ayah1.key < ayah2.key)) ? ayah1 : ayah2;
+  const second = first === ayah1 ? ayah2 : ayah1;
+  const existing = list.find(m =>
+    (m.ayah1Key === first.key && m.ayah2Key === second.key) ||
+    (m.ayah1Key === second.key && m.ayah2Key === first.key)
+  );
+  const cleanNote = String(note || '').trim();
+  if (existing) {
+    if (cleanNote && !existing.note) existing.note = cleanNote;
+    else if (cleanNote) existing.note = cleanNote;
+    return { added: false, updated: true, item: existing };
+  }
+  const item = {
+    id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    p1: Number(first.page),
+    p2: Number(second.page),
+    ayah1Key: first.key,
+    ayah2Key: second.key,
+    note: cleanNote || `${first.surahName} (${first.ayah}) ⇄ ${second.surahName} (${second.ayah})`,
+    createdAt: todayStr()
+  };
+  list.unshift(item);
+  return { added: true, updated: false, item };
+}
+
 function renderReaderMutBar() {
   const bar = document.getElementById('readerMutBar');
   if (!bar || !readerPage) return;
@@ -3344,14 +3489,17 @@ function renderReaderMutBar() {
   const itemsHtml = readerMutExpanded ? `
     <div class="reader-mut-panel">
       ${linked.map(m => {
-        const other = m.p1 === readerPage ? m.p2 : m.p1;
+        const isFirst = m.p1 === readerPage;
+        const other = isFirst ? m.p2 : m.p1;
+        const otherKey = isFirst ? (m.ayah2Key || '') : (m.ayah1Key || '');
+        const otherLbl = formatMutAyahLabel(other, otherKey);
         return `
           <div class="reader-mut-item">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <b style="font-size:0.82rem;color:var(--primary);">مع ${pageLabel(other)}</b>
+              <b style="font-size:0.82rem;color:var(--primary);">مع ${escapeHtml(otherLbl)}</b>
               <div class="actions-row">
-                <button type="button" class="btn btn-soft btn-sm" onclick="loadMutComparePage(${other}, 'cmp-${m.id}')">عرض نص ص ${other}</button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${other})">الانتقال ↗</button>
+                <button type="button" class="btn btn-soft btn-sm" onclick="loadMutComparePage(${other}, 'cmp-${m.id}', '${escapeAttr(otherKey)}')">عرض نص ${otherKey ? 'الآية' : `ص ${other}`}</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${other}${otherKey ? `, '${escapeAttr(otherKey)}'` : ''})">الانتقال ↗</button>
               </div>
             </div>
             ${m.note ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">${escapeHtml(m.note)}</div>` : ''}
@@ -3378,7 +3526,7 @@ function toggleReaderMutPanel() {
   renderReaderMutBar();
 }
 
-async function loadMutComparePage(pageNum, targetId) {
+async function loadMutComparePage(pageNum, targetId, highlightKey = '') {
   const host = document.getElementById(targetId);
   if (!host) return;
   if (host.dataset.loaded === '1') {
@@ -3389,7 +3537,9 @@ async function loadMutComparePage(pageNum, targetId) {
   host.innerHTML = `<div class="help-text" style="margin-top:6px;">جاري تحميل نص صفحة ${pageNum}...</div>`;
   try {
     const ayahs = await fetchQuranPage(pageNum);
-    const textHtml = ayahs.map(a => `${escapeHtml(a.text)} <span class="ayah-end">﴿${a.ayah}﴾</span>`).join(' ');
+    const list = highlightKey ? ayahs.filter(a => a.key === highlightKey) : ayahs;
+    const finalAyahs = list.length ? list : ayahs;
+    const textHtml = finalAyahs.map(a => `${escapeHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ');
     host.innerHTML = `<div class="compare-sheet">${textHtml}</div>`;
     host.dataset.loaded = '1';
   } catch {
@@ -4277,9 +4427,17 @@ function handleReaderAyahClick(key, ev) {
   selectReaderAyah(key);
 }
 
+let readerMutLinkTwin = null; // { key, surah, ayah, page, surahName, text } | null
+let readerMutLinkSearchText = '';
+let readerMutLinkManualOpen = false;
+let _mutLinkSearchTimer = null;
+
 function selectReaderAyah(key, forcedReason = null, forcedTjType = '') {
   closeTajweedExplain();
   readerSelectedKey = key;
+  readerMutLinkTwin = null;
+  readerMutLinkSearchText = '';
+  readerMutLinkManualOpen = false;
   const ayahObj = readerAyahs.find(a => a.key === key);
   if (!ayahObj) return;
   const existing = state.ayahBookmarks[key];
@@ -4291,6 +4449,78 @@ function selectReaderAyah(key, forcedReason = null, forcedTjType = '') {
   }
   renderReaderSheet();
   renderAyahEditor(ayahObj, existing);
+}
+
+function onMutLinkSearchInput(val) {
+  readerMutLinkSearchText = val;
+  clearTimeout(_mutLinkSearchTimer);
+  _mutLinkSearchTimer = setTimeout(async () => {
+    await loadBundledMushaf().catch(() => {});
+    renderMutLinkResults();
+  }, 110);
+}
+
+function renderMutLinkResults() {
+  const box = document.getElementById('mutLinkResultsBox');
+  if (!box) return;
+  const q = readerMutLinkSearchText.trim();
+  if (q.length < 2) {
+    box.innerHTML = '';
+    return;
+  }
+  const matches = searchOfflineAyahs(q, readerSelectedKey || '', 6);
+  if (!matches.length) {
+    box.innerHTML = `<div class="help-text" style="padding:4px 2px;">لم يتم العثور على آية مطابقة — جرّب كلمة أخرى أو الاختيار اليدوي.</div>`;
+    return;
+  }
+  box.innerHTML = matches.map(m => `
+    <button type="button" class="mut-link-suggestion" onclick="pickMutLinkTwin('${escapeAttr(m.key)}')">
+      <span class="mut-link-sug-meta">سورة ${escapeHtml(m.surahName)} · آية ${m.ayah} (ص ${m.page})</span>
+      <span class="mut-link-sug-text">${escapeHtml(m.text)}</span>
+    </button>
+  `).join('');
+}
+
+async function pickMutLinkTwin(key) {
+  await loadBundledMushaf().catch(() => {});
+  const found = findOfflineAyahByKey(key);
+  if (!found) return showToast('تعذر العثور على الآية المختارة');
+  if (found.key === readerSelectedKey) return showToast('اختر آية مختلفة عن الآية الحالية');
+  readerMutLinkTwin = found;
+  readerMutLinkSearchText = '';
+  const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
+  if (!ayahObj) return;
+  const curNote = document.getElementById('bmNoteInput')?.value || '';
+  const existing = state.ayahBookmarks[readerSelectedKey];
+  renderAyahEditor(ayahObj, existing ? { ...existing, note: curNote } : { note: curNote });
+}
+
+function clearMutLinkTwin() {
+  readerMutLinkTwin = null;
+  const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
+  if (!ayahObj) return;
+  const curNote = document.getElementById('bmNoteInput')?.value || '';
+  const existing = state.ayahBookmarks[readerSelectedKey];
+  renderAyahEditor(ayahObj, existing ? { ...existing, note: curNote } : { note: curNote });
+}
+
+function toggleMutLinkManual() {
+  readerMutLinkManualOpen = !readerMutLinkManualOpen;
+  const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
+  if (!ayahObj) return;
+  const curNote = document.getElementById('bmNoteInput')?.value || '';
+  const existing = state.ayahBookmarks[readerSelectedKey];
+  renderAyahEditor(ayahObj, existing ? { ...existing, note: curNote } : { note: curNote });
+}
+
+async function pickMutLinkManual() {
+  const s = Number(document.getElementById('mutLinkSurahSelect')?.value || 0);
+  const a = Number(document.getElementById('mutLinkAyahInput')?.value || 0);
+  if (!s || !a) return showToast('أدخل السورة ورقم الآية أولاً');
+  await loadBundledMushaf().catch(() => {});
+  const found = findOfflineAyahByKey(`${s}:${a}`);
+  if (!found) return showToast('رقم الآية غير موجود في هذه السورة');
+  pickMutLinkTwin(found.key);
 }
 
 function renderAyahEditor(ayahObj, existing) {
@@ -4307,6 +4537,56 @@ function renderAyahEditor(ayahObj, existing) {
           <button type="button" class="reason-chip ${readerSelectedTajweedType === k ? 'selected' : ''}" onclick="pickTajweedSubtype('${k}')">${lbl}</button>
         `).join('')}
       </div>
+    </div>
+  ` : '';
+
+  const existingLinkedMuts = state.mutashabihat.filter(m => m.ayah1Key === ayahObj.key || m.ayah2Key === ayahObj.key);
+  const mutLinkPanelHtml = readerSelectedReason === 'mutashabih' ? `
+    <div class="mut-link-panel">
+      <div class="mut-link-head">
+        <span>⇄ ربط بآية متشابهة (اختياري)</span>
+        <button type="button" class="qf-link-btn" style="min-height:30px;padding:2px 4px;" onclick="toggleMutLinkManual()">${readerMutLinkManualOpen ? 'بحث بالكلمة' : 'اختيار بالسورة والآية'}</button>
+      </div>
+      ${readerMutLinkTwin ? `
+        <div class="mut-twin-pill">
+          <div class="mut-twin-pill-info">
+            <div class="mut-twin-pill-title">سورة ${escapeHtml(readerMutLinkTwin.surahName)} · آية ${readerMutLinkTwin.ayah} (ص ${readerMutLinkTwin.page})</div>
+            <div class="mut-twin-pill-snippet">${escapeHtml(readerMutLinkTwin.text)}</div>
+          </div>
+          <button type="button" class="close-btn" style="width:32px;height:32px;" onclick="clearMutLinkTwin()" aria-label="إلغاء الآية المختارة">×</button>
+        </div>
+      ` : (readerMutLinkManualOpen ? `
+        <div class="mut-link-manual-row">
+          <select id="mutLinkSurahSelect" class="select" aria-label="اختر سورة الآية المتشابهة">
+            ${SURAHS.map(s => `<option value="${s.id}">${s.id}. ${s.name}</option>`).join('')}
+          </select>
+          <input type="number" id="mutLinkAyahInput" class="input" min="1" max="286" placeholder="آية" aria-label="رقم الآية المتشابهة" />
+          <button type="button" class="btn btn-soft btn-sm" onclick="pickMutLinkManual()">اختيار</button>
+        </div>
+      ` : `
+        <input type="search" id="mutLinkSearchInput" class="input" style="width:100%;"
+          aria-label="ابحث بكلمة من الآية المتشابهة أو اسم السورة"
+          placeholder="ابحث بكلمة من الآية المتشابهة أو اختر السورة..."
+          value="${escapeAttr(readerMutLinkSearchText)}"
+          oninput="onMutLinkSearchInput(this.value)" />
+        <div class="mut-link-results" id="mutLinkResultsBox"></div>
+      `)}
+      ${existingLinkedMuts.length ? `
+        <div class="mut-existing-links">
+          <div style="font-size:0.72rem;font-weight:800;color:var(--muted);">متشابهات مرتبطة بهذه الآية:</div>
+          ${existingLinkedMuts.map(m => {
+            const isFirst = m.ayah1Key === ayahObj.key;
+            const otherP = isFirst ? m.p2 : m.p1;
+            const otherK = isFirst ? m.ayah2Key : m.ayah1Key;
+            return `
+              <div class="mut-existing-row">
+                <span>${escapeHtml(formatMutAyahLabel(otherP, otherK))}</span>
+                <button type="button" class="btn btn-outline btn-sm" onclick="closeAyahEditor(); readerMutExpanded=true; renderReaderMutBar(); document.getElementById('readerMutBar')?.scrollIntoView({block:'nearest'});">مقارنة</button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : ''}
     </div>
   ` : '';
 
@@ -4327,6 +4607,7 @@ function renderAyahEditor(ayahObj, existing) {
       <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-top:8px;">سبب التحديد:</div>
       <div class="reason-chips">${chipsHtml}</div>
       ${tjChipsHtml}
+      ${mutLinkPanelHtml}
       <input type="text" id="bmNoteInput" class="input" aria-label="ملاحظة سريعة للآية" style="width:100%;margin-bottom:10px;" value="${escapeAttr(existing?.note || '')}" placeholder="ملاحظة سريعة (مثلاً: نهاية الآية عليماً حكيماً، أو أخلطها مع...)" />
       <div class="actions-row">
         <button type="button" class="btn btn-primary btn-sm" onclick="saveCurrentAyahBookmark()">${existing ? 'تحديث العلامة' : 'حفظ العلامة'}</button>
@@ -4337,6 +4618,9 @@ function renderAyahEditor(ayahObj, existing) {
   `;
   box.classList.add('sheet-open');
   box.scrollTop = 0;
+  if (readerSelectedReason === 'mutashabih' && readerMutLinkSearchText.trim().length >= 2) {
+    renderMutLinkResults();
+  }
   syncReaderSheetBackdrop();
   syncAudioBarUI();
   document.querySelector('#mushafSheet .active-ayah')?.scrollIntoView({ block: 'nearest' });
@@ -4345,6 +4629,7 @@ function renderAyahEditor(ayahObj, existing) {
 function pickBookmarkReason(r) {
   readerSelectedReason = r;
   if (r !== 'tajweed') readerSelectedTajweedType = '';
+  if (r === 'mutashabih') loadBundledMushaf().catch(() => {});
   const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
   if (!ayahObj) return;
   const curNote = document.getElementById('bmNoteInput')?.value || '';
@@ -4380,12 +4665,21 @@ function saveCurrentAyahBookmark() {
     record.tajweedType = readerSelectedTajweedType;
   }
   state.ayahBookmarks[ayahObj.key] = record;
+
+  let linkedPair = false;
+  if (readerSelectedReason === 'mutashabih' && readerMutLinkTwin) {
+    const res = upsertAyahMutashabihPair(state.mutashabihat, { ...ayahObj, page: readerPage }, readerMutLinkTwin, note);
+    linkedPair = Boolean(res.added || res.updated);
+    readerMutLinkTwin = null;
+  }
+
   saveState();
   haptic(14);
   renderReaderSheet();
+  renderReaderMutBar();
   renderGlobalStats();
   if (activeUnit) renderUnitModal();
-  showToast(`تم حفظ علامة على ${ayahObj.surahName} (${ayahObj.ayah})`);
+  showToast(linkedPair ? 'تم حفظ العلامة وربط المتشابه ✓' : `تم حفظ علامة على ${ayahObj.surahName} (${ayahObj.ayah})`);
   closeAyahEditor();
 }
 
@@ -4863,7 +5157,8 @@ function setQuizMode(mode) {
     passage: 'qModePassage',
     bridges: 'qModeBridges',
     cleanup: 'qModeCleanup',
-    pages: 'qModePages'
+    pages: 'qModePages',
+    mutashabihat: 'qModeMutashabihat'
   };
   Object.entries(map).forEach(([k, id]) => {
     const el = document.getElementById(id);
@@ -4908,6 +5203,7 @@ function syncQuizSetupUI() {
   const isCleanup = quizMode === 'cleanup';
   const isBridges = quizMode === 'bridges';
   const isPassage = quizMode === 'passage';
+  const isMut = quizMode === 'mutashabihat';
   syncQuizSurahOptionsForMode();
 
   if (optWrap) optWrap.style.display = isCleanup ? 'none' : 'block';
@@ -4918,17 +5214,22 @@ function syncQuizSetupUI() {
       ? 'عدد المقاطع في الاختبار'
       : isBridges
         ? 'عدد الجسور في الاختبار'
-        : 'عدد الصفحات في الاختبار';
+        : isMut
+          ? 'عدد المتشابهات في الاختبار'
+          : 'عدد الصفحات في الاختبار';
   }
   descEl.textContent = isPassage
     ? 'يعرض لك بداية آية من محفوظك لتكمل التسميع (~نصف صفحة / 5–6 آيات)، مع دعم الاستمرار للصفحة التالية تلقائياً.'
     : isBridges
       ? 'يعرض آخر آية في صفحة لتسمّع بداية الصفحة التالية، وتتقن أصعب موضع في التلاوة (الانتقال بين الصفحات).'
-      : isCleanup
-        ? 'جلسة مركّزة لتثبيت الآيات المعلّمة من القراءة أو وضع المُسمّع أو جسور الصفحات حتى تتقنها وتزيل العلامة.'
-        : 'يعرض رقم الصفحة واسم السورة لتسمّعها من ذاكرتك ثم تقيّم إتقانك (يعمل أوفلاين).';
+      : isMut
+        ? 'اختبار مركّز للتمييز بين المواضع المتشابهة من متشابهاتك الشخصية والمكتبة، مع مقارنة مباشرة للآيتين والضابط.'
+        : isCleanup
+          ? 'جلسة مركّزة لتثبيت الآيات المعلّمة من القراءة أو وضع المُسمّع أو جسور الصفحات حتى تتقنها وتزيل العلامة.'
+          : 'يعرض رقم الصفحة واسم السورة لتسمّعها من ذاكرتك ثم تقيّم إتقانك (يعمل أوفلاين).';
 
   const bmCount = getBookmarksArray().length;
+  const mutPreviewPool = isMut ? buildMutashabihatQuizQueue(state.mutashabihat, MUTASHABIHAT_LIBRARY, state.pages, null, 20) : [];
   if (noticeEl) {
     if (isCleanup && bmCount === 0) {
       noticeEl.style.display = 'block';
@@ -4936,6 +5237,15 @@ function syncQuizSetupUI() {
         <div class="empty-state" style="padding:14px 8px;">
           <div style="font-weight:800;color:var(--text);margin-bottom:4px;">لا توجد آيات معلّمة حالياً</div>
           <div class="help-text">الآيات التي تعلّمها أثناء القراءة، أو في <b>«وضع المُسمّع»</b>، أو في <b>«جسور الصفحات»</b> ستظهر هنا لتثبيتها وتصفيتها.</div>
+        </div>
+      `;
+    } else if (isMut && mutPreviewPool.length === 0) {
+      noticeEl.style.display = 'block';
+      noticeEl.innerHTML = `
+        <div class="empty-state" style="padding:14px 8px;">
+          <div style="font-weight:800;color:var(--text);margin-bottom:4px;">لا توجد متشابهات جاهزة للاختبار بعد</div>
+          <div class="help-text">حدّد محفوظك أو أضف متشابهات من تبويب «المتشابهات» لتبدأ التمييز بينها.</div>
+          <button type="button" class="btn btn-outline btn-sm" style="margin-top:8px;" onclick="switchTab('mutashabihat')">فتح المتشابهات</button>
         </div>
       `;
     } else if (isBridges && buildConsecutiveBridgePairs(state.pages).length === 0 && (document.getElementById('quizScope')?.value !== 'surah' && document.getElementById('quizScope')?.value !== 'juz')) {
@@ -4957,6 +5267,9 @@ function syncQuizSetupUI() {
       const w = bmCount === 1 ? 'آية واحدة' : bmCount === 2 ? 'آيتان' : `${bmCount} آيات`;
       startBtn.textContent = bmCount > 0 ? `ابدأ جلسة تنظيف الأخطاء (${w})` : 'لا توجد آيات للتنظيف بعد';
       startBtn.disabled = bmCount === 0;
+    } else if (isMut) {
+      startBtn.textContent = mutPreviewPool.length > 0 ? 'ابدأ اختبار المتشابهات' : 'أضف متشابهات أولاً';
+      startBtn.disabled = mutPreviewPool.length === 0;
     } else {
       startBtn.textContent = isBridges ? 'ابدأ جسور الصفحات' : 'ابدأ الاختبار الآن';
       startBtn.disabled = false;
@@ -5284,6 +5597,69 @@ function graduateCleanupAyah(removeFlag) {
   loadCleanupQuestion();
 }
 
+function buildMutashabihatQuizQueue(personalList = [], libraryList = [], pagesMap = {}, scopeSet = null, count = 10) {
+  const rankMap = { confused: 0, review: 1, undefined: 2, '': 2, solid: 3 };
+  const inScope = (p1, p2) => !scopeSet || scopeSet.has(p1) || scopeSet.has(p2);
+  const isMem = p => {
+    const st = pagesMap?.[p]?.status;
+    return Boolean(st && st !== 'none');
+  };
+  const hasAnyMem = Object.values(pagesMap || {}).some(v => v && v.status && v.status !== 'none');
+
+  const seenPairs = new Set();
+  const pairSig = (p1, p2, k1, k2) => (k1 && k2) ? [k1, k2].sort().join('|') : `${Math.min(p1, p2)}-${Math.max(p1, p2)}`;
+
+  const personal = (Array.isArray(personalList) ? personalList : [])
+    .filter(m => m && isPageNumber(m.p1) && isPageNumber(m.p2) && inScope(m.p1, m.p2))
+    .map(m => ({
+      id: m.id,
+      source: 'personal',
+      p1: Number(m.p1),
+      p2: Number(m.p2),
+      ayah1Key: m.ayah1Key || '',
+      ayah2Key: m.ayah2Key || '',
+      note: m.note || '',
+      masteryStatus: m.masteryStatus || '',
+      streak: Number(m.streak) || 0
+    }))
+    .sort((a, b) => (rankMap[a.masteryStatus] ?? 2) - (rankMap[b.masteryStatus] ?? 2));
+
+  const queue = [];
+  personal.forEach(item => {
+    const sig = pairSig(item.p1, item.p2, item.ayah1Key, item.ayah2Key);
+    if (!seenPairs.has(sig)) {
+      seenPairs.add(sig);
+      queue.push(item);
+    }
+  });
+
+  // Supplement with curated library items matching memorized pages (or scope)
+  const libFiltered = (Array.isArray(libraryList) ? libraryList : []).filter(m => {
+    if (!inScope(m.p1, m.p2)) return false;
+    if (scopeSet) return true;
+    return hasAnyMem ? (isMem(m.p1) || isMem(m.p2)) : false;
+  });
+
+  libFiltered.forEach((m, idx) => {
+    const sig = pairSig(m.p1, m.p2, '', '');
+    if (seenPairs.has(sig)) return;
+    seenPairs.add(sig);
+    queue.push({
+      id: `lib_${idx}_${m.p1}_${m.p2}`,
+      source: 'library',
+      p1: Number(m.p1),
+      p2: Number(m.p2),
+      ayah1Key: '',
+      ayah2Key: '',
+      note: m.note || '',
+      masteryStatus: '',
+      streak: 0
+    });
+  });
+
+  return queue.slice(0, Math.max(1, Number(count) || 10));
+}
+
 function startQuiz() {
   if (quizMode === 'cleanup') {
     startErrorCleaningSession();
@@ -5293,6 +5669,11 @@ function startQuiz() {
   const count = parseInt(document.getElementById('quizCount').value, 10) || 5;
   const scope = document.getElementById('quizScope').value;
   const bmMap = getBookmarksCountMap();
+
+  if (quizMode === 'mutashabihat') {
+    startMutashabihatQuiz(count, scope);
+    return;
+  }
 
   if (quizMode === 'bridges') {
     let scopeSet = null;
@@ -5566,19 +5947,166 @@ async function loadPassageQuizQuestion(forceRandom = false) {
   }
 }
 
+function advancePassageReveal(currentRevealed, totalAyahs, mode = 'next') {
+  const max = Math.max(0, Number(totalAyahs) || 0);
+  const cur = Math.max(0, Number(currentRevealed) || 0);
+  if (mode === 'full') return max;
+  return Math.min(max, cur + 1);
+}
+
 function revealNextPassageAyah() {
   if (!quizState || !quizState.passageQ) return;
-  const max = quizState.passageQ.ayahCount;
-  quizState.revealedCount = Math.min(max, (quizState.revealedCount || 0) + 1);
+  quizState.revealedCount = advancePassageReveal(quizState.revealedCount || 0, quizState.passageQ.ayahCount, 'next');
   haptic(8);
   renderQuizCard();
 }
 
 function revealFullPassage() {
   if (!quizState || !quizState.passageQ) return;
-  quizState.revealedCount = quizState.passageQ.ayahCount;
+  quizState.revealedCount = advancePassageReveal(quizState.revealedCount || 0, quizState.passageQ.ayahCount, 'full');
   haptic(10);
   renderQuizCard();
+}
+
+function startMutashabihatQuiz(count = 5, scope = 'weighted') {
+  let scopeSet = null;
+  if (scope === 'surah' || scope === 'juz') {
+    const unitId = parseInt(document.getElementById(scope === 'surah' ? 'quizSurahSelect' : 'quizJuzSelect').value, 10);
+    const unit = scope === 'surah' ? SURAHS.find(s => s.id === unitId) : JUZS.find(j => j.id === unitId);
+    if (!unit) return showToast('اختر نطاقاً صالحاً');
+    scopeSet = new Set();
+    for (let p = unit.start; p <= unit.end; p++) scopeSet.add(p);
+  }
+  const queue = buildMutashabihatQuizQueue(state.mutashabihat, MUTASHABIHAT_LIBRARY, state.pages, scopeSet, count);
+  if (!queue.length) {
+    syncQuizSetupUI();
+    return showToast('لا توجد متشابهات مطابقة للنطاق الحالي');
+  }
+  quizState = {
+    mode: 'mutashabihat',
+    mutQueue: queue,
+    pages: queue.map(x => x.p1),
+    index: 0,
+    results: [],
+    mutRevealed: false,
+    mutQ: null,
+    ayahLoading: false,
+    ayahError: ''
+  };
+  document.getElementById('quizSetupCard').style.display = 'none';
+  document.getElementById('quizStage').style.display = 'block';
+  const qHint = document.getElementById('hint-quiz');
+  if (qHint) qHint.style.display = 'none';
+  syncWakeLock();
+  loadMutQuizQuestion();
+}
+
+async function loadMutQuizQuestion() {
+  stopAudioPlayback();
+  if (!quizState || quizState.mode !== 'mutashabihat' || quizState.index >= quizState.mutQueue.length) {
+    renderQuizCard();
+    return;
+  }
+  const item = quizState.mutQueue[quizState.index];
+  quizState.ayahLoading = true;
+  quizState.ayahError = '';
+  quizState.mutRevealed = false;
+  quizState.mutQ = null;
+  renderQuizCard();
+
+  try {
+    await loadBundledMushaf().catch(() => {});
+    const [p1Ayahs, p2Ayahs] = await Promise.all([fetchQuranPage(item.p1), fetchQuranPage(item.p2)]);
+    if (!quizState || quizState.mode !== 'mutashabihat' || quizState.mutQueue[quizState.index]?.id !== item.id) return;
+
+    const a1 = item.ayah1Key ? (p1Ayahs.find(a => a.key === item.ayah1Key) || findOfflineAyahByKey(item.ayah1Key)) : null;
+    const a2 = item.ayah2Key ? (p2Ayahs.find(a => a.key === item.ayah2Key) || findOfflineAyahByKey(item.ayah2Key)) : null;
+
+    const s1Name = a1 ? a1.surahName : (getSurahsForPage(item.p1)[0]?.name || `ص ${item.p1}`);
+    const s2Name = a2 ? a2.surahName : (getSurahsForPage(item.p2)[0]?.name || `ص ${item.p2}`);
+    const opening = a1 ? extractAyahOpening(a1.text) : { opening: (item.note || `مقارنة ص ${item.p1} مع ص ${item.p2}`).slice(0, 75) };
+
+    quizState.mutQ = {
+      item,
+      a1,
+      a2,
+      s1Name,
+      s2Name,
+      opening: opening.opening,
+      p1Snippet: p1Ayahs.slice(0, 2),
+      p2Snippet: p2Ayahs.slice(0, 2)
+    };
+    quizState.ayahLoading = false;
+    renderQuizCard();
+  } catch {
+    if (!quizState) return;
+    quizState.ayahLoading = false;
+    quizState.ayahError = 'تعذر تحميل نص المتشابه.';
+    renderQuizCard();
+  }
+}
+
+function revealMutQuizAnswer() {
+  if (!quizState || quizState.mode !== 'mutashabihat') return;
+  quizState.mutRevealed = true;
+  haptic(8);
+  renderQuizCard();
+}
+
+function gradeMutQuiz(level) {
+  if (!quizState || quizState.mode !== 'mutashabihat' || !quizState.mutQ) return;
+  stopAudioPlayback();
+  haptic(10);
+  const item = quizState.mutQ.item;
+  const before = JSON.stringify(state);
+  const prevIdx = quizState.index;
+
+  if (item.source === 'personal') {
+    const rec = state.mutashabihat.find(m => m.id === item.id);
+    if (rec) {
+      rec.masteryStatus = level;
+      rec.lastTested = todayStr();
+      rec.streak = level === 'solid' ? ((Number(rec.streak) || 0) + 1) : 0;
+      saveState();
+    }
+  } else if (level === 'confused') {
+    // Save confused library pair into personal mutashabihat so it resurfaces
+    const exists = state.mutashabihat.some(m =>
+      (m.p1 === item.p1 && m.p2 === item.p2) || (m.p1 === item.p2 && m.p2 === item.p1)
+    );
+    if (!exists) {
+      state.mutashabihat.unshift({
+        id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        p1: Math.min(item.p1, item.p2),
+        p2: Math.max(item.p1, item.p2),
+        note: item.note,
+        createdAt: todayStr(),
+        masteryStatus: 'confused',
+        lastTested: todayStr(),
+        streak: 0
+      });
+      saveState();
+    }
+  }
+
+  quizState.results.push({ id: item.id, grade: level });
+  quizState.index++;
+  quizState.mutRevealed = false;
+  loadMutQuizQuestion();
+
+  const label = level === 'solid' ? 'ثابت لدي ✓' : level === 'review' ? 'يحتاج مراجعة' : 'ما زلت أخلط';
+  showToast(`تم التقييم: ${label}`, () => {
+    try {
+      state = JSON.parse(before);
+      saveState();
+      if (quizState && quizState.mode === 'mutashabihat') {
+        quizState.results.pop();
+        quizState.index = prevIdx;
+        loadMutQuizQuestion();
+      }
+      renderAll();
+    } catch {}
+  });
 }
 
 function skipQuizQuestion() {
@@ -5588,12 +6116,15 @@ function skipQuizQuestion() {
   quizState.showHint = false;
   quizState.revealedCount = 0;
   quizState.bridgeStage = 0;
+  quizState.mutRevealed = false;
   if (quizState.mode === 'passage' && quizState.index < quizState.pages.length) {
     loadPassageQuizQuestion();
   } else if (quizState.mode === 'bridges' && quizState.index < quizState.pages.length) {
     loadBridgeQuestion();
   } else if (quizState.mode === 'cleanup' && quizState.index < quizState.cleanupQueue.length) {
     loadCleanupQuestion();
+  } else if (quizState.mode === 'mutashabihat' && quizState.index < quizState.mutQueue.length) {
+    loadMutQuizQuestion();
   } else if (quizState.mode === 'pageturn' && quizState.index < quizState.pages.length) {
     loadPageTurnQuestion();
   } else {
@@ -5697,6 +6228,117 @@ function advanceAyahQuizReveal() {
 function renderQuizCard() {
   const stage = document.getElementById('quizStage');
   if (!quizState) return;
+
+  // === UPGRADE 3: MUTASHABIHAT QUIZ (اختبار المتشابهات) ===
+  if (quizState.mode === 'mutashabihat') {
+    const total = quizState.mutQueue.length;
+    if (quizState.index >= total) {
+      syncWakeLock();
+      const solidC = quizState.results.filter(r => r.grade === 'solid').length;
+      const revC = quizState.results.filter(r => r.grade === 'review').length;
+      const confC = quizState.results.filter(r => r.grade === 'confused').length;
+      stage.innerHTML = `
+        <div class="card" style="text-align:center;">
+          <h3 style="margin:6px 0;font-size:1.18rem;">انتهى اختبار المتشابهات</h3>
+          <p class="help-text">المواضع التي تحتاج مراجعة أو خلطاً ستعود لك أولاً في الجلسة القادمة.</p>
+          <div style="display:flex;justify-content:center;gap:8px;margin:14px 0;flex-wrap:wrap;">
+            <span class="tag tag-m" style="font-size:0.84rem;padding:6px 12px;">ثابت: ${solidC}</span>
+            <span class="tag tag-s" style="font-size:0.84rem;padding:6px 12px;">يحتاج مراجعة: ${revC}</span>
+            <span class="tag tag-w" style="font-size:0.84rem;padding:6px 12px;">ما زلت أخلط: ${confC}</span>
+          </div>
+          <div class="actions-row" style="justify-content:center;">
+            <button type="button" class="btn btn-primary" onclick="resetQuiz()">العودة للاختبارات</button>
+            <button type="button" class="btn btn-outline" onclick="switchTab('mutashabihat')">فتح المتشابهات</button>
+          </div>
+        </div>
+      `;
+      renderGlobalStats();
+      return;
+    }
+
+    const pctDone = Math.round(((quizState.index + 1) / Math.max(1, total)) * 100);
+    let bodyHtml = '';
+    if (quizState.ayahLoading || !quizState.mutQ) {
+      bodyHtml = `<div class="empty-state">جاري تجهيز المتشابه...</div>`;
+    } else if (quizState.ayahError) {
+      bodyHtml = `<div class="empty-state">${escapeHtml(quizState.ayahError)}</div>`;
+    } else {
+      const mq = quizState.mutQ;
+      const item = mq.item;
+      if (!quizState.mutRevealed) {
+        // Step 1 — Recall & Distinguish
+        bodyHtml = `
+          <div class="pq-card-head">
+            <span class="passage-surah-pill">سورة ${escapeHtml(mq.s1Name)}</span>
+            <span class="tag tag-b" style="font-size:0.74rem;">${item.source === 'personal' ? 'من متشابهاتي' : 'من المكتبة'}</span>
+          </div>
+          <div class="mutq-cue">ميّز موضع <b>سورة ${escapeHtml(mq.s1Name)}</b> عن <b>سورة ${escapeHtml(mq.s2Name)}</b></div>
+          <div class="passage-prompt-box">
+            <div class="passage-opening">${escapeHtml(mq.opening)}<span class="passage-dots">...</span></div>
+          </div>
+          <button type="button" class="btn btn-primary pq-reveal-cta" id="mutqRevealBtn" onclick="revealMutQuizAnswer()">كشف الموضعين والمقارنة</button>
+          <div class="pq-secondary-links">
+            <button type="button" class="pq-text-link" onclick="skipQuizQuestion()">تخطّي السؤال</button>
+            <span aria-hidden="true" style="color:var(--border-strong);">·</span>
+            <button type="button" class="pq-text-link" onclick="openPageReader(${item.p1}${item.ayah1Key ? `, '${escapeAttr(item.ayah1Key)}'` : ''})">فتح في المصحف</button>
+          </div>
+        `;
+      } else {
+        // Step 2 — Side-by-Side Comparison & Grading
+        const v1Html = mq.a1
+          ? `${escapeHtml(mq.a1.text)} <span class="ayah-end">﴿${toArabicIndic(mq.a1.ayah)}﴾</span>`
+          : mq.p1Snippet.map(a => `${escapeHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ');
+        const v2Html = mq.a2
+          ? `${escapeHtml(mq.a2.text)} <span class="ayah-end">﴿${toArabicIndic(mq.a2.ayah)}﴾</span>`
+          : mq.p2Snippet.map(a => `${escapeHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ');
+
+        bodyHtml = `
+          <div class="mutq-compare-stack">
+            <div class="mutq-verse-card">
+              <div class="mutq-verse-badge">${escapeHtml(formatMutAyahLabel(item.p1, item.ayah1Key))}</div>
+              <div class="mutq-verse-text">${v1Html}</div>
+            </div>
+            <div class="mutq-verse-card">
+              <div class="mutq-verse-badge">${escapeHtml(formatMutAyahLabel(item.p2, item.ayah2Key))}</div>
+              <div class="mutq-verse-text">${v2Html}</div>
+            </div>
+          </div>
+          ${item.note ? `<div class="mutq-note-box"><strong>الفرق / الضابط:</strong> ${escapeHtml(item.note)}</div>` : ''}
+          <div class="pq-grade-wrap">
+            <div class="pq-grade-title">كيف كان تمييزك بين الموضعين؟</div>
+            <div class="pq-grade-bar">
+              <button type="button" class="grade-btn st-mastered" onclick="gradeMutQuiz('solid')"><span class="grade-btn-title">ثابت لدي ✓</span></button>
+              <button type="button" class="grade-btn st-shaky" onclick="gradeMutQuiz('review')"><span class="grade-btn-title">يحتاج مراجعة</span></button>
+              <button type="button" class="grade-btn st-weak" onclick="gradeMutQuiz('confused')"><span class="grade-btn-title">ما زلت أخلط</span></button>
+            </div>
+          </div>
+          <div class="pq-secondary-links">
+            <button type="button" class="pq-text-link" onclick="skipQuizQuestion()">تخطّي دون تقييم</button>
+            <span aria-hidden="true" style="color:var(--border-strong);">·</span>
+            <button type="button" class="pq-text-link" onclick="openPageReader(${item.p1}${item.ayah1Key ? `, '${escapeAttr(item.ayah1Key)}'` : ''})">فتح ص ${item.p1}</button>
+            <span aria-hidden="true" style="color:var(--border-strong);">·</span>
+            <button type="button" class="pq-text-link" onclick="openPageReader(${item.p2}${item.ayah2Key ? `, '${escapeAttr(item.ayah2Key)}'` : ''})">فتح ص ${item.p2}</button>
+          </div>
+        `;
+      }
+    }
+
+    stage.innerHTML = `
+      <div class="card">
+        <div class="pq-topbar">
+          <span class="pq-progress-label">متشابه ${quizState.index + 1} من ${total}</span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="resetQuiz()">إنهاء</button>
+        </div>
+        <div class="pq-progress-track" aria-hidden="true">
+          <div class="pq-progress-fill" style="width:${pctDone}%"></div>
+        </div>
+        <div class="quiz-card" style="padding:14px 12px;">
+          ${bodyHtml}
+        </div>
+      </div>
+    `;
+    return;
+  }
 
   // === FEATURE 3: ERROR CLEANING SESSION (تنظيف الأخطاء) ===
   if (quizState.mode === 'cleanup') {
@@ -5962,33 +6604,12 @@ function renderQuizCard() {
       const pq = quizState.passageQ;
       const firstAyah = pq.passageAyahs[0];
       const revealed = quizState.revealedCount || 0;
-      const isRevealed = revealed > 0;
+      const isFullyRevealed = revealed >= pq.ayahCount;
       const pageMeta = pq.crossesPage ? `ص ${pq.startPage} ← ص ${pq.endPage}` : `ص ${pq.startPage}`;
+      const hideLocation = !quizShowSurah && revealed === 0;
 
-      if (!isRevealed) {
-        // Step 1 — Calm Recall Phase (Before Reveal)
-        bodyHtml = `
-          <div class="pq-card-head">
-            ${quizShowSurah
-              ? `<span class="passage-surah-pill">سورة ${escapeHtml(firstAyah.surahName)}</span>`
-              : `<span class="passage-surah-pill" style="opacity:0.78;">السورة مخفية</span>`}
-            <button type="button" class="pq-text-link" onclick="setQuizShowSurah(!quizShowSurah)">${quizShowSurah ? 'إخفاء السورة' : 'إظهار السورة'}</button>
-          </div>
-
-          <div class="passage-prompt-box">
-            <div class="passage-opening">${escapeHtml(pq.opening.opening)}<span class="passage-dots">...</span></div>
-          </div>
-
-          <button type="button" class="btn btn-primary pq-reveal-cta" onclick="revealFullPassage()">كشف المقطع للمراجعة</button>
-
-          <div class="pq-secondary-links">
-            <button type="button" class="pq-text-link" onclick="skipQuizQuestion()">تخطّي السؤال</button>
-            <span aria-hidden="true" style="color:var(--border-strong);">·</span>
-            <button type="button" class="pq-text-link" onclick="openPageReader(${pq.startPage}, '${escapeAttr(firstAyah.key)}')">فتح في المصحف</button>
-          </div>
-        `;
-      } else {
-        // Step 2 — Review & Grade Phase (After Reveal)
+      let revealedHtml = '';
+      if (revealed > 0) {
         const shown = pq.passageAyahs.slice(0, revealed);
         let prevPage = pq.startPage;
         let prevSurah = firstAyah.surah;
@@ -6004,29 +6625,53 @@ function renderQuizCard() {
           }
           return `${prefix}${escapeHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`;
         }).join(' ');
+        revealedHtml = `<div class="passage-reveal-box">${partsHtml}</div>`;
+      }
 
-        bodyHtml = `
-          <div class="pq-card-head">
-            <span class="passage-surah-pill">سورة ${escapeHtml(firstAyah.surahName)} · ${pageMeta}</span>
-            <button type="button" class="btn btn-soft btn-sm" onclick="playSingleAyah(${firstAyah.surah}, ${firstAyah.ayah}, '${escapeAttr(firstAyah.key)}', false)">▶ سماع</button>
+      const nextBtnLabel = revealed === 0
+        ? `كشف الآية التالية (1/${pq.ayahCount})`
+        : `كشف الآية التالية (${revealed + 1}/${pq.ayahCount})`;
+
+      bodyHtml = `
+        <div class="pq-card-head">
+          ${revealed > 0
+            ? `<span class="passage-surah-pill">سورة ${escapeHtml(firstAyah.surahName)} · ${pageMeta}</span>`
+            : (quizShowSurah
+              ? `<span class="passage-surah-pill">سورة ${escapeHtml(firstAyah.surahName)}</span>`
+              : `<span class="passage-surah-pill" style="opacity:0.78;">السورة مخفية</span>`)}
+          ${revealed > 0
+            ? `<button type="button" class="btn btn-soft btn-sm" onclick="playSingleAyah(${firstAyah.surah}, ${firstAyah.ayah}, '${escapeAttr(firstAyah.key)}', false)">▶ سماع</button>`
+            : `<button type="button" class="pq-text-link" onclick="setQuizShowSurah(!quizShowSurah)">${quizShowSurah ? 'إخفاء السورة' : 'إظهار السورة'}</button>`}
+        </div>
+
+        ${revealed === 0 ? `
+          <div class="passage-prompt-box">
+            <div class="passage-opening">${escapeHtml(pq.opening.opening)}<span class="passage-dots">...</span></div>
           </div>
+        ` : revealedHtml}
 
-          <div class="passage-reveal-box">${partsHtml}</div>
+        ${!isFullyRevealed ? `
+          <div class="pq-reveal-row">
+            <button type="button" class="btn btn-primary" id="pqNextAyahBtn" onclick="revealNextPassageAyah()">${nextBtnLabel}</button>
+            <button type="button" class="btn btn-soft" id="pqFullRevealBtn" onclick="revealFullPassage()">كشف المقطع كاملاً</button>
+          </div>
+        ` : ''}
 
+        ${revealed > 0 ? `
           <div class="pq-grade-wrap">
             <div class="pq-grade-title">كيف كان تسميعك؟</div>
             <div class="pq-grade-bar">
               ${buildRatingButtonsHtml('gradeQuiz', '', '')}
             </div>
           </div>
+        ` : ''}
 
-          <div class="pq-secondary-links">
-            <button type="button" class="pq-text-link" onclick="skipQuizQuestion()">تخطّي دون تقييم</button>
-            <span aria-hidden="true" style="color:var(--border-strong);">·</span>
-            <button type="button" class="pq-text-link" onclick="openPageReader(${pq.startPage}, '${escapeAttr(firstAyah.key)}')">فتح ص ${pq.startPage} في المصحف</button>
-          </div>
-        `;
-      }
+        <div class="pq-secondary-links">
+          <button type="button" class="pq-text-link" onclick="skipQuizQuestion()">${revealed > 0 ? 'تخطّي دون تقييم' : 'تخطّي السؤال'}</button>
+          <span aria-hidden="true" style="color:var(--border-strong);">·</span>
+          <button type="button" class="pq-text-link" onclick="openPageReader(${pq.startPage}, '${escapeAttr(firstAyah.key)}')">${hideLocation ? 'فتح في المصحف' : `فتح ص ${pq.startPage} في المصحف`}</button>
+        </div>
+      `;
     }
 
     stage.innerHTML = `
@@ -6232,16 +6877,20 @@ function resetQuiz() {
 document.getElementById('quizModeGrid')?.addEventListener('keydown', (e) => {
   const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
   if (!keys.includes(e.key)) return;
-  const order = ['passage', 'bridges', 'cleanup', 'pages'];
-  const idMap = { passage: 'qModePassage', bridges: 'qModeBridges', cleanup: 'qModeCleanup', pages: 'qModePages' };
+  const order = ['passage', 'bridges', 'cleanup', 'pages', 'mutashabihat'];
+  const idMap = {
+    passage: 'qModePassage',
+    bridges: 'qModeBridges',
+    cleanup: 'qModeCleanup',
+    pages: 'qModePages',
+    mutashabihat: 'qModeMutashabihat'
+  };
   const idx = order.indexOf(quizMode);
   if (idx < 0) return;
   e.preventDefault();
   let nextIdx = idx;
-  if (e.key === 'ArrowLeft') nextIdx = (idx + 1) % order.length;
-  else if (e.key === 'ArrowRight') nextIdx = (idx - 1 + order.length) % order.length;
-  else if (e.key === 'ArrowDown') nextIdx = (idx + 2) % order.length;
-  else if (e.key === 'ArrowUp') nextIdx = (idx - 2 + order.length) % order.length;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') nextIdx = (idx + 1) % order.length;
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') nextIdx = (idx - 1 + order.length) % order.length;
   const nextMode = order[nextIdx];
   setQuizMode(nextMode);
   document.getElementById(idMap[nextMode])?.focus();
@@ -6322,17 +6971,17 @@ function renderMyMutashabihat() {
     <div class="list-item">
       <div class="list-item-head">
         <div style="font-weight:800;font-size:0.9rem;">
-          <button type="button" class="mut-page-link" onclick="openPageReader(${m.p1})">${pageLabel(m.p1)}</button>
+          <button type="button" class="mut-page-link" onclick="openPageReader(${m.p1}${m.ayah1Key ? `, '${escapeAttr(m.ayah1Key)}'` : ''})">${escapeHtml(formatMutAyahLabel(m.p1, m.ayah1Key))}</button>
           <span style="margin:0 6px;color:var(--gold);" aria-hidden="true">⇄</span>
-          <button type="button" class="mut-page-link" onclick="openPageReader(${m.p2})">${pageLabel(m.p2)}</button>
+          <button type="button" class="mut-page-link" onclick="openPageReader(${m.p2}${m.ayah2Key ? `, '${escapeAttr(m.ayah2Key)}'` : ''})">${escapeHtml(formatMutAyahLabel(m.p2, m.ayah2Key))}</button>
         </div>
         <button type="button" class="btn btn-danger btn-sm" onclick="deleteMut('${m.id}')">حذف</button>
       </div>
       <div style="font-size:0.84rem;color:var(--text);">${escapeHtml(m.note || 'بدون وصف')}</div>
       <div class="actions-row">
         <button type="button" class="btn btn-soft btn-sm" onclick="reviewMutPair(${m.p1}, ${m.p2})">تمت مراجعتهما معاً اليوم</button>
-        <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${m.p1})">قراءة ص ${m.p1}</button>
-        <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${m.p2})">قراءة ص ${m.p2}</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${m.p1}${m.ayah1Key ? `, '${escapeAttr(m.ayah1Key)}'` : ''})">قراءة ${m.ayah1Key ? 'الآية الأولى' : `ص ${m.p1}`}</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${m.p2}${m.ayah2Key ? `, '${escapeAttr(m.ayah2Key)}'` : ''})">قراءة ${m.ayah2Key ? 'الآية الثانية' : `ص ${m.p2}`}</button>
       </div>
     </div>
   `).join('');

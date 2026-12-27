@@ -742,3 +742,55 @@ test('Multi-select Quick Fill (collectQuickFillPages) & Daily Quran Quote (getDa
   assert.notEqual(d2, d3);
   assert.equal(run(`getDailyQuoteIndex('2026-12-27', 22)`), d1); // deterministic
 });
+
+test('Upgrades 1-3: progressive passage reveal, offline ayah search, ayah-to-ayah Mutashabih linking & quiz queue', () => {
+  const { run } = loadApp();
+  // 1. Progressive passage reveal state
+  assert.equal(run(`advancePassageReveal(0, 5, 'next')`), 1);
+  assert.equal(run(`advancePassageReveal(1, 5, 'next')`), 2);
+  assert.equal(run(`advancePassageReveal(5, 5, 'next')`), 5);
+  assert.equal(run(`advancePassageReveal(1, 5, 'full')`), 5);
+
+  // 2. Offline 6,236-ayah phrase search on real bundled Mushaf JSON
+  const bundled = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'mushaf-uthmani-604.json'), 'utf8'));
+  const matches = run(`searchOfflineAyahs('قردة خاسئين', '7:166', 6, ${JSON.stringify(bundled.pages)})`);
+  assert.ok(matches.length >= 1);
+  assert.equal(matches[0].key, '2:65');
+  assert.equal(matches[0].page, 10);
+
+  // 3. Ayah-to-Ayah Mutashabih linking & deduplication + sanitizeBackup preservation
+  const list = [];
+  const res1 = run(`((list) => {
+    const a1 = { key: '7:166', surah: 7, surahName: 'الأعراف', ayah: 166, page: 172 };
+    const a2 = { key: '2:65', surah: 2, surahName: 'البقرة', ayah: 65, page: 10 };
+    const r1 = upsertAyahMutashabihPair(list, a1, a2, 'الأعراف: فقلنا لهم / البقرة: فقلنا لهم');
+    const r2 = upsertAyahMutashabihPair(list, a2, a1, 'ضابط محدّث');
+    return { added1: r1.added, updated2: r2.updated, len: list.length, item: list[0] };
+  })(${JSON.stringify(list)})`);
+  assert.equal(res1.added1, true);
+  assert.equal(res1.updated2, true);
+  assert.equal(res1.len, 1);
+  assert.equal(res1.item.ayah1Key, '2:65');
+  assert.equal(res1.item.ayah2Key, '7:166');
+  assert.equal(res1.item.note, 'ضابط محدّث');
+
+  const sanitized = run(`sanitizeBackup({ pages: {}, mutashabihat: [{ p1: 10, p2: 172, ayah1Key: '2:65', ayah2Key: '7:166', note: 'ضابط', masteryStatus: 'confused', streak: 0 }] })`);
+  assert.equal(sanitized.mutashabihat[0].ayah1Key, '2:65');
+  assert.equal(sanitized.mutashabihat[0].ayah2Key, '7:166');
+  assert.equal(sanitized.mutashabihat[0].masteryStatus, 'confused');
+
+  // 4. Mutashabihat Quiz queue prioritizes personal confused > solid > curated library
+  const q = run(`buildMutashabihatQuizQueue(
+    [
+      { id: 'm1', p1: 12, p2: 53, note: 'solid pair', masteryStatus: 'solid' },
+      { id: 'm2', p1: 10, p2: 172, ayah1Key: '2:65', ayah2Key: '7:166', note: 'confused pair', masteryStatus: 'confused' }
+    ],
+    MUTASHABIHAT_LIBRARY,
+    { 9: { status: 'mastered' }, 10: { status: 'mastered' }, 12: { status: 'mastered' } },
+    null,
+    5
+  )`);
+  assert.equal(q[0].id, 'm2'); // confused personal first
+  assert.equal(q[1].id, 'm1'); // solid personal second
+  assert.ok(q.length >= 3);    // supplemented with matching curated library items
+});

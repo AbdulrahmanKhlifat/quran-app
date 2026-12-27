@@ -4116,3 +4116,219 @@ body.mushaf-focus-mode #tab-mushaf.active .reader-audio-mini {
   height: 18px;
   accent-color: var(--primary);
 }
+
+/* ========================
+   UPGRADES 1-3: PROGRESSIVE PASSAGE, AYAH MUTASHABIH LINKING & MUTASHABIHAT QUIZ
+   ======================== */
+.quiz-mode-card-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+@media (max-width: 480px) {
+  .quiz-mode-card { min-height: 46px; padding: 6px 8px; }
+  .quiz-mode-card-wide { min-height: 44px; padding: 6px 10px; }
+  #quizModeDesc { display: none; }
+}
+
+/* Upgrade 1: Progressive Passage Reveal Controls */
+.pq-reveal-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.pq-reveal-row .btn-primary {
+  flex: 1 1 auto;
+  min-height: 46px;
+}
+.pq-reveal-row .btn-soft {
+  flex: 0 0 auto;
+  min-height: 46px;
+  white-space: nowrap;
+}
+@media (max-width: 390px) {
+  .pq-reveal-row { flex-direction: column; align-items: stretch; }
+}
+
+/* Upgrade 2: Inline Ayah-to-Ayah Mutashabih Linking Panel inside #ayahEditor */
+.mut-link-panel {
+  margin: 10px 0;
+  padding: 10px 11px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--gold-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mut-link-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--gold);
+}
+.mut-link-results {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+.mut-link-suggestion {
+  width: 100%;
+  text-align: right;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 44px;
+}
+.mut-link-suggestion:hover {
+  border-color: var(--primary-border);
+  background: var(--primary-soft);
+}
+.mut-link-sug-meta {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+[data-theme="dark"] .mut-link-sug-meta {
+  color: var(--mastered);
+}
+.mut-link-sug-text {
+  font-family: 'Amiri', serif;
+  font-size: 0.96rem;
+  line-height: 1.6;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mut-link-manual-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.mut-link-manual-row .select { flex: 1 1 130px; min-height: 40px; }
+.mut-link-manual-row .input { width: 82px; min-height: 40px; }
+.mut-twin-pill {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+}
+.mut-twin-pill-info {
+  min-width: 0;
+  flex: 1;
+}
+.mut-twin-pill-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+[data-theme="dark"] .mut-twin-pill-title {
+  color: var(--mastered);
+}
+.mut-twin-pill-snippet {
+  font-family: 'Amiri', serif;
+  font-size: 0.95rem;
+  color: var(--text);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mut-existing-links {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.mut-existing-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* Upgrade 3: Mutashabihat Quiz Comparison Cards */
+.mutq-cue {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+  margin-bottom: 10px;
+}
+.mutq-compare-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+.mutq-verse-card {
+  border-radius: 12px;
+  background: var(--mushaf-paper);
+  border: 1px solid var(--mushaf-border);
+  padding: 11px 13px;
+  text-align: right;
+}
+.mutq-verse-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--primary);
+  margin-bottom: 6px;
+}
+[data-theme="dark"] .mutq-verse-badge {
+  color: var(--mastered);
+}
+.mutq-verse-text {
+  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-size: 1.32rem;
+  line-height: 2.05;
+  color: var(--text);
+}
+[data-theme="dark"] .mutq-verse-text {
+  color: #e8e4d8;
+}
+.mutq-note-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-border);
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--text);
+  text-align: right;
+}
+.mutq-note-box strong {
+  color: var(--gold);
+}
+[data-theme="dark"] .passage-surah-pill {
+  color: var(--mastered);
+}
