@@ -180,6 +180,9 @@
 
             <div class="quick-jump-bar" id="quickJumpBar"></div>
 
+            <!-- Single Movable «وصلتُ هنا» Reading Ribbon Jump Pill -->
+            <div id="drawerRibbonBanner"></div>
+
             <!-- Compact Progress Snapshot inside Drawer -->
             <section class="home-compact-bar drawer-progress-bar" id="homeCompactBar" style="display:none;" aria-label="ملخص التقدم">
               <div class="home-compact-row">
@@ -425,7 +428,10 @@
                   <button type="button" class="audio-btn" onclick="stepAudioAyah(1)" aria-label="الآية التالية" title="الآية التالية">⏭</button>
                   <button type="button" class="audio-btn" onclick="stopAudioPlayback()" aria-label="إيقاف التلاوة" title="إيقاف">■</button>
                 </div>
-                <div class="audio-status" id="audioStatusText">جاهز لتلاوة الصفحة</div>
+                <div class="audio-status-wrap">
+                  <div class="audio-status" id="audioStatusText">جاهز لتلاوة الصفحة</div>
+                  <span class="audio-repeat-live-badge" id="audioRepeatLiveBadge" style="display:none;"></span>
+                </div>
               </div>
               <div class="audio-range-row">
                 <label class="audio-range-field">
@@ -436,13 +442,34 @@
                   <span>إلى</span>
                   <select id="audioToSelect" class="audio-select audio-range-select" onchange="onAudioRangeChange('to')" aria-label="إلى الآية"></select>
                 </label>
-                <button type="button" class="audio-chip" id="audioRangeRepeatBtn" onclick="cycleAudioRangeRepeat()" title="تكرار النطاق">تكرار: 1×</button>
+              </div>
+              <div class="audio-tahfiz-row">
+                <label class="audio-range-field" for="audioAyahRepeatSelect">
+                  <span>تكرار الآية</span>
+                  <select id="audioAyahRepeatSelect" class="audio-select audio-tahfiz-select" onchange="onAudioAyahRepeatChange(this.value)" aria-label="تكرار الآية">
+                    <option value="1">1×</option>
+                    <option value="2">2×</option>
+                    <option value="3">3×</option>
+                    <option value="5">5×</option>
+                    <option value="7">7×</option>
+                  </select>
+                </label>
+                <label class="audio-range-field" for="audioRangeRepeatSelect">
+                  <span>تكرار المقطع</span>
+                  <select id="audioRangeRepeatSelect" class="audio-select audio-tahfiz-select" onchange="onAudioRangeRepeatChange(this.value)" aria-label="تكرار المقطع">
+                    <option value="1">1×</option>
+                    <option value="2">2×</option>
+                    <option value="3">3×</option>
+                    <option value="5">5×</option>
+                    <option value="0">∞</option>
+                  </select>
+                </label>
+                <button type="button" class="audio-chip" id="audioSpeedBtn" onclick="cycleAudioSpeed()" title="سرعة التلاوة">1x</button>
               </div>
               <div class="audio-row-bottom">
                 <select id="reciterSelect" class="audio-select" onchange="changeReciter(this.value)"
                   aria-label="اختيار القارئ"></select>
-                <button type="button" class="audio-chip" id="audioRepeatBtn" onclick="cycleAudioRepeat()" title="تكرار الآية الواحدة">آية: 1×</button>
-                <button type="button" class="audio-chip" id="audioSpeedBtn" onclick="cycleAudioSpeed()" title="سرعة التلاوة">1x</button>
+                <div class="audio-offline-slot" id="audioOfflineRow"></div>
               </div>
             </div>
             <div class="reader-bottom-stack">
@@ -571,9 +598,13 @@
             <span class="qmc-title">برقم الصفحة</span>
             <span class="qmc-sub">تسميع أوفلاين</span>
           </button>
-          <button type="button" class="quiz-mode-card quiz-mode-card-wide" id="qModeMutashabihat" role="radio" aria-checked="false" tabindex="-1" onclick="setQuizMode('mutashabihat')">
+          <button type="button" class="quiz-mode-card" id="qModeMutashabihat" role="radio" aria-checked="false" tabindex="-1" onclick="setQuizMode('mutashabihat')">
             <span class="qmc-title">اختبار المتشابهات</span>
-            <span class="qmc-sub">تمييز الآيات المتشابهة ومقارنتها</span>
+            <span class="qmc-sub">تمييز الآيات المتشابهة</span>
+          </button>
+          <button type="button" class="quiz-mode-card" id="qModeEndings" role="radio" aria-checked="false" tabindex="-1" onclick="setQuizMode('endings')">
+            <span class="qmc-title">خواتيم الآيات</span>
+            <span class="qmc-sub">إكمال آخر كلمتين–3</span>
           </button>
         </div>
 
@@ -774,6 +805,13 @@
             <li><b>الخطوط:</b> Amiri و Cairo (رخصة SIL OFL). <b>الأيقونات:</b> Lucide / Feather (رخصة ISC / MIT).</li>
             <li><b>الخصوصية:</b> لا حسابات ولا إعلانات ولا تتبّع. بياناتك على جهازك فقط. عند فتح تفسير أو تلاوة أو ألوان التجويد يتصل جهازك بالمواقع أعلاه، فيصلها رقم الصفحة أو الآية وعنوان IP.</li>
           </ul>
+        </details>
+
+        <details class="fold" id="offlineAudioManagerFold" style="border-top:1px solid var(--border);padding-top:12px;">
+          <summary>التلاوات المحفوظة أوفلاين</summary>
+          <div id="offlineAudioManagerBody" style="margin-top:8px;">
+            <p class="help-text">لم يتم تنزيل أي سورة أوفلاين بعد.</p>
+          </div>
         </details>
 
         <details class="fold" style="border-top:1px solid var(--border);padding-top:12px;">

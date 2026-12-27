@@ -873,3 +873,55 @@ test('Feature Batch 1: Wird session progression, Backlog Relief spreading, and K
   assert.equal(track.afterLog, true);
   assert.equal(track.afterUndo, false);
 });
+
+test('Feature Batch 2: Hizb/Quarter formatting, Ayah Endings split, Tahfiz loop + Basmalah polish, Reading Ribbon, and SW audio cache preservation', () => {
+  const { run } = loadApp();
+
+  // 1. Hizb & Quarter formatting (1..240)
+  assert.equal(run(`formatHizbQuarter(1)`), 'الحزب 1');
+  assert.equal(run(`formatHizbQuarter(2)`), 'ربع ح 1');
+  assert.equal(run(`formatHizbQuarter(3)`), 'نصف ح 1');
+  assert.equal(run(`formatHizbQuarter(4)`), '¾ ح 1');
+  assert.equal(run(`formatHizbQuarter(97)`), 'الحزب 25');
+  assert.equal(run(`formatHizbQuarter(98)`), 'ربع ح 25');
+  assert.equal(run(`formatHizbQuarter(240)`), '¾ ح 60');
+  assert.equal(run(`formatHizbQuarter(0)`), '');
+
+  // 2. Ayah Endings splitting (ignores standalone waqf marks; <6 words rejected; 6-9 hides 2; 10+ hides 3)
+  assert.equal(run(`splitAyahEnding('قُلْ هُوَ ٱللَّهُ أَحَدٌ')`), null);
+  assert.equal(run(`splitAyahEnding('وَمَا يَعْلَمُ تَأْوِيلَهُ ۖ إِلَّا ٱللَّهُ')`), null); // 5 real words + waqf mark
+  const s7 = run(`splitAyahEnding('ذَٰلِكَ ٱلْكِتَٰبُ لَا رَيْبَ ۛ فِيهِ ۛ هُدًى لِّلْمُتَّقِينَ')`);
+  assert.equal(s7.wordCount, 7);
+  assert.equal(s7.hiddenWordCount, 2);
+  assert.equal(s7.ending, 'هُدًى لِّلْمُتَّقِينَ');
+  const s11 = run(`splitAyahEnding('ٱلَّذِينَ يُؤْمِنُونَ بِٱلْغَيْبِ وَيُقِيمُونَ ٱلصَّلَوٰةَ وَمِمَّا رَزَقْنَٰهُمْ يُنفِقُونَ وَبِٱلْءَاخِرَةِ هُمْ يُوقِنُونَ')`);
+  assert.equal(s11.hiddenWordCount, 3);
+  assert.equal(s11.ending, 'وَبِٱلْءَاخِرَةِ هُمْ يُوقِنُونَ');
+
+  // 3. Tahfiz loop transitions & Basmalah skip on repeats #2..N
+  const ts = { '2:1': [4100, 7500], '1:1': [0, 3500], '9:1': [250, 4200] };
+  assert.equal(run(`computeTahfizSeekMs(2, 1, ${JSON.stringify(ts)}, 1)`), 0);    // repeat #1 plays Basmalah
+  assert.equal(run(`computeTahfizSeekMs(2, 1, ${JSON.stringify(ts)}, 2)`), 4100); // repeat #2 skips Basmalah
+  assert.equal(run(`computeTahfizSeekMs(1, 1, ${JSON.stringify(ts)}, 2)`), 0);    // Surah 1 Basmalah IS ayah 1
+  assert.equal(run(`computeTahfizSeekMs(9, 1, ${JSON.stringify(ts)}, 1)`), 250);  // Surah 9 has no Basmalah
+
+  assert.deepEqual(run(`stepTahfizLoop({ ayahIndex: 0, queueLength: 2, ayahRep: 1, ayahRepeat: 3, rangeLoop: 1, rangeRepeat: 2 })`), { action: 'repeatAyah', ayahIndex: 0, ayahRep: 2, rangeLoop: 1 });
+  assert.deepEqual(run(`stepTahfizLoop({ ayahIndex: 0, queueLength: 2, ayahRep: 3, ayahRepeat: 3, rangeLoop: 1, rangeRepeat: 2 })`), { action: 'nextAyah', ayahIndex: 1, ayahRep: 1, rangeLoop: 1 });
+  assert.deepEqual(run(`stepTahfizLoop({ ayahIndex: 1, queueLength: 2, ayahRep: 3, ayahRepeat: 3, rangeLoop: 1, rangeRepeat: 2 })`), { action: 'repeatRange', ayahIndex: 0, ayahRep: 1, rangeLoop: 2 });
+  assert.deepEqual(run(`stepTahfizLoop({ ayahIndex: 1, queueLength: 2, ayahRep: 3, ayahRepeat: 3, rangeLoop: 2, rangeRepeat: 2 })`), { action: 'done', ayahIndex: 1, ayahRep: 3, rangeLoop: 2 });
+
+  // 4. Single movable Reading Ribbon stays completely separate from ayahBookmarks & persists in sanitizeBackup
+  run(`setReadingRibbon({ page: 96, key: '4:108', surah: 4, ayah: 108 })`);
+  assert.equal(run(`state.readingRibbon.ayahKey`), '4:108');
+  assert.equal(run(`Object.keys(state.ayahBookmarks).length`), 0);
+  run(`setReadingRibbon({ page: 10, key: '2:65', surah: 2, ayah: 65 })`);
+  assert.equal(run(`state.readingRibbon.ayahKey`), '2:65');
+  const san = run(`sanitizeBackup({ pages: {}, readingRibbon: { page: 10, ayahKey: '2:65', updatedAt: '2026-12-28' } })`);
+  assert.equal(san.readingRibbon.ayahKey, '2:65');
+  assert.equal(san.readingRibbon.page, 10);
+
+  // 5. sw.js explicitly preserves atqin-audio-offline-v1 across cache bumps
+  const swSrc = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+  assert.ok(swSrc.includes("AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1'"));
+  assert.ok(swSrc.includes('k !== AUDIO_OFFLINE_CACHE'));
+});

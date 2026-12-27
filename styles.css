@@ -4670,3 +4670,183 @@ body.mushaf-focus-mode #wirdSessionBar,
   color: var(--shaky);
   border: 1px solid var(--shaky-border);
 }
+
+/* ========================
+   FEATURE BATCH 2: TAHFIZ REPEAT, OFFLINE AUDIO, READING RIBBON & ENDINGS QUIZ
+   ======================== */
+.audio-status-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.audio-repeat-live-badge {
+  display: inline-flex;
+  align-self: flex-start;
+  font-size: 0.69rem;
+  font-weight: 800;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  border-radius: 99px;
+  padding: 1px 8px;
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="dark"] .audio-repeat-live-badge {
+  color: var(--mastered);
+}
+.audio-tahfiz-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.audio-tahfiz-select {
+  min-width: 58px;
+  padding: 4px 6px;
+}
+.audio-offline-slot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.audio-offline-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: var(--mastered-bg);
+  border: 1px solid var(--mastered-border);
+  color: var(--mastered);
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.offline-audio-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.offline-audio-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+.offline-audio-meta {
+  min-width: 0;
+  flex: 1;
+}
+.offline-audio-title {
+  font-weight: 800;
+  color: var(--text);
+}
+.offline-audio-sub {
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Feature 3: Single Movable «وصلتُ هنا» Reading Ribbon */
+.drawer-ribbon-pill {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 11px;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-border);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 800;
+  min-height: 44px;
+  text-align: right;
+  cursor: pointer;
+  transition: background-color 140ms;
+}
+.drawer-ribbon-pill:hover {
+  border-color: var(--gold);
+}
+.drawer-ribbon-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drawer-ribbon-go {
+  color: var(--gold);
+  flex-shrink: 0;
+}
+.ayah-span.has-reading-ribbon {
+  background: rgba(21, 84, 61, 0.11);
+  box-shadow: inset 0 -2px 0 var(--primary);
+  border-radius: 5px;
+}
+[data-theme="dark"] .mushaf-sheet:not(.paper-cream) .ayah-span.has-reading-ribbon {
+  background: rgba(60, 196, 144, 0.16);
+  box-shadow: inset 0 -2px 0 #3cc490;
+}
+.ribbon-inline-mark {
+  display: inline-block;
+  font-size: 0.72em;
+  color: var(--primary);
+  margin-inline-end: 3px;
+  vertical-align: middle;
+}
+[data-theme="dark"] .mushaf-sheet:not(.paper-cream) .ribbon-inline-mark {
+  color: #3cc490;
+}
+@keyframes ribbonPulse {
+  0% { background: rgba(201, 164, 92, 0.42); }
+  100% { background: rgba(21, 84, 61, 0.11); }
+}
+.ayah-span.ribbon-pulse {
+  animation: ribbonPulse 900ms var(--ease-out);
+}
+
+/* Feature 5: Compact 6-Mode 2x3 Quiz Grid & Ayah Endings Quiz */
+@media (max-width: 480px) {
+  #tab-quiz .section-hero { margin-bottom: 6px; }
+  #tab-quiz .section-hero p { display: none; }
+  #quizSetupCard { padding: 10px 11px; }
+  .quiz-mode-grid { gap: 5px; margin-bottom: 7px; }
+  .quiz-mode-card { min-height: 44px; padding: 5px 8px; }
+  .qmc-title { font-size: 0.78rem; }
+  .qmc-sub { font-size: 0.66rem; }
+  #quizOptionsWrap .grid-2 { gap: 6px; margin-bottom: 6px !important; }
+  .quiz-opt-row { min-height: 40px; margin-bottom: 6px; }
+}
+.ending-blank {
+  display: inline-block;
+  padding: 0 10px;
+  margin-inline: 4px;
+  border-bottom: 2px dashed var(--gold);
+  color: var(--gold);
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.ending-highlight {
+  display: inline;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-bottom: 2px solid var(--primary);
+  font-weight: 700;
+}
+[data-theme="dark"] .ending-highlight {
+  background: rgba(60, 196, 144, 0.18);
+  color: #3cc490;
+  border-bottom-color: #3cc490;
+}

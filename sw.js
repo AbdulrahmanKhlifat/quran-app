@@ -1,4 +1,5 @@
-const CACHE_NAME = 'atqin-cache-v33';
+const CACHE_NAME = 'atqin-cache-v34';
+const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
 const ASSETS = [
   './',
   './index.html',
@@ -28,8 +29,8 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      // github.io is shared by all of the owner's sites: only touch this app's caches
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('atqin-') && k !== CACHE_NAME).map((k) => caches.delete(k))))
+      // github.io is shared by all of the owner's sites: only touch this app's caches (preserve offline downloaded Surahs)
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('atqin-') && k !== CACHE_NAME && k !== AUDIO_OFFLINE_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

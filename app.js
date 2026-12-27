@@ -37,7 +37,9 @@ function defaultState() {
     },
     dailyLog: {},
     reviewDeferrals: {},
-    khatmahPlan: null
+    khatmahPlan: null,
+    readingRibbon: null,
+    offlineAudioMeta: {}
   };
 }
 
@@ -69,7 +71,9 @@ let readerTajweedLoading = false;
 let readerActiveTjRule = null;
 
 // Unified shared audio engine (single persistent <audio> + bounded Blob lookahead prefetch)
-const AUDIO_RANGE_REPEATS = [1, 3, 5, 0]; // 0 = continuous repeat
+const AUDIO_RANGE_REPEATS = [1, 2, 3, 5, 0]; // 0 = continuous repeat
+const AUDIO_AYAH_REPEATS = [1, 2, 3, 5, 7];
+const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
 const quranAudio = new Audio();
 quranAudio.preload = 'auto';
 let audioState = {
@@ -82,6 +86,7 @@ let audioState = {
   ayahKey: null,
   ayahIndex: -1,
   repeatLeft: 1,
+  ayahRepIndex: 1,
   seqId: 0,
   catalog: [],
   queue: [],
@@ -95,7 +100,9 @@ let audioState = {
   chapterData: null,
   chapterEndSpec: null,
   chapterEndTimer: null,
-  chapterStartMs: 0
+  chapterStartMs: 0,
+  offlineObjectUrl: null,
+  offlineDownloading: null // { reciterId, surah, pct, controller } | null
 };
 let quizMode = 'passage'; // 'passage' | 'bridges' | 'cleanup' | 'pages'
 let quizShowSurah = true;
@@ -234,7 +241,9 @@ function syncWakeLock() {
       ? quizState.index < (quizState.cleanupQueue?.length || 0)
       : quizState.mode === 'mutashabihat'
         ? quizState.index < (quizState.mutQueue?.length || 0)
-        : quizState.index < (quizState.pages?.length || 0)
+        : quizState.mode === 'endings'
+          ? quizState.index < (quizState.endingsQueue?.length || 0)
+          : quizState.index < (quizState.pages?.length || 0)
   ));
   const audioPlaying = Boolean(audioState && audioState.playing);
   if (readerOpen || listenerOn || quizOpen || audioPlaying) acquireWakeLock();
@@ -521,7 +530,9 @@ function loadState() {
       ayahBookmarks: parsed.ayahBookmarks && typeof parsed.ayahBookmarks === 'object' ? parsed.ayahBookmarks : {},
       dailyLog: parsed.dailyLog || {},
       reviewDeferrals: pruneExpiredDeferrals(parsed.reviewDeferrals, todayStr()),
-      khatmahPlan: (parsed.khatmahPlan && typeof parsed.khatmahPlan === 'object') ? parsed.khatmahPlan : null
+      khatmahPlan: (parsed.khatmahPlan && typeof parsed.khatmahPlan === 'object') ? parsed.khatmahPlan : null,
+      readingRibbon: (parsed.readingRibbon && typeof parsed.readingRibbon === 'object') ? parsed.readingRibbon : null,
+      offlineAudioMeta: (parsed.offlineAudioMeta && typeof parsed.offlineAudioMeta === 'object') ? parsed.offlineAudioMeta : {}
     };
     repairOldContent(loaded);
     return loaded;
@@ -614,6 +625,19 @@ function sanitizeBackup(data) {
   } else {
     out.khatmahPlan = null;
   }
+  if (isObj(data.readingRibbon) && isPageNumber(Number(data.readingRibbon.page)) && typeof data.readingRibbon.ayahKey === 'string' && /^\d{1,3}:\d{1,3}$/.test(data.readingRibbon.ayahKey)) {
+    const [rs, ra] = data.readingRibbon.ayahKey.split(':').map(Number);
+    out.readingRibbon = {
+      page: Number(data.readingRibbon.page),
+      ayahKey: `${rs}:${ra}`,
+      surah: rs,
+      ayah: ra,
+      updatedAt: day(data.readingRibbon.updatedAt)
+    };
+  } else {
+    out.readingRibbon = null;
+  }
+  out.offlineAudioMeta = isObj(data.offlineAudioMeta) ? data.offlineAudioMeta : {};
   const defaults = defaultState().settings;
   Object.keys(defaults).forEach(k => {
     if (isObj(data.settings) && typeof data.settings[k] === typeof defaults[k]) out.settings[k] = data.settings[k];
@@ -1251,7 +1275,7 @@ function switchTab(tab, skipScroll = false, preserveReturn = false) {
   if (tab === 'review') { renderReview(); syncHintVisibility('review'); }
   if (tab === 'quiz') { syncHintVisibility('quiz'); syncQuizSetupUI(); }
   if (tab === 'mutashabihat') { renderMutLibrary(); renderMyMutashabihat(); }
-  if (tab === 'backup') refreshReportPreview();
+  if (tab === 'backup') { refreshReportPreview(); renderOfflineAudioManager(); }
   if (!skipScroll) window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
@@ -1445,7 +1469,75 @@ function updateQuickJumpBar(rawQ) {
   }
 }
 
+function renderDrawerRibbon() {
+  const host = document.getElementById('drawerRibbonBanner');
+  if (!host) return;
+  const r = state?.readingRibbon;
+  if (!r || !isPageNumber(Number(r.page))) {
+    host.innerHTML = '';
+    return;
+  }
+  const sName = getSurahName(r.surah);
+  host.innerHTML = `
+    <button type="button" class="drawer-ribbon-pill" id="drawerRibbonJumpBtn" onclick="jumpToReadingRibbon()">
+      <span class="drawer-ribbon-label">🔖 وصلتُ هنا: سورة ${escapeHtml(sName)} · آية ${r.ayah} (ص ${r.page})</span>
+      <span class="drawer-ribbon-go" aria-hidden="true">←</span>
+    </button>
+  `;
+}
+
+function setReadingRibbon(ayahObj) {
+  if (!ayahObj || !ayahObj.key || !isPageNumber(Number(ayahObj.page))) return;
+  state.readingRibbon = {
+    page: Number(ayahObj.page),
+    ayahKey: String(ayahObj.key),
+    surah: Number(ayahObj.surah),
+    ayah: Number(ayahObj.ayah),
+    updatedAt: todayStr()
+  };
+}
+
+function toggleReadingRibbon(key) {
+  const ayahObj = readerAyahs.find(a => a.key === key);
+  if (!ayahObj) return;
+  const before = JSON.stringify(state);
+  const isSame = state.readingRibbon && state.readingRibbon.ayahKey === key;
+  if (isSame) {
+    state.readingRibbon = null;
+    saveState();
+    renderReaderSheet();
+    renderDrawerRibbon();
+    renderAyahEditor(ayahObj, state.ayahBookmarks[key]);
+    toastWithUndo('تمت إزالة فاصل «وصلتُ هنا»', before);
+  } else {
+    setReadingRibbon({ ...ayahObj, page: readerPage });
+    saveState();
+    renderReaderSheet();
+    renderDrawerRibbon();
+    renderAyahEditor(ayahObj, state.ayahBookmarks[key]);
+    haptic(10);
+    toastWithUndo(`تم وضع فاصل «وصلتُ هنا» عند ${ayahObj.surahName} (${ayahObj.ayah})`, before);
+  }
+}
+
+async function jumpToReadingRibbon() {
+  const r = state?.readingRibbon;
+  if (!r || !isPageNumber(Number(r.page))) return;
+  if (!isDesktopDrawerMode() && mushafDrawerOpen) closeMushafDrawer();
+  await openPageReader(r.page, null, 0);
+  requestAnimationFrame(() => {
+    const el = document.querySelector(`#mushafSheet .ayah-span[data-key="${r.ayahKey}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.remove('ribbon-pulse');
+      void el.offsetWidth;
+      el.classList.add('ribbon-pulse');
+    }
+  });
+}
+
 function renderMushaf() {
+  renderDrawerRibbon();
   const searchEl = document.getElementById('searchInput');
   const rawQ = searchEl ? searchEl.value : '';
   updateQuickJumpBar(rawQ);
@@ -2414,12 +2506,269 @@ function onAudioRangeChange(changedEnd) {
   }
 }
 
-function cycleAudioRangeRepeat() {
-  const idx = AUDIO_RANGE_REPEATS.indexOf(Number(audioState.rangeRepeat));
-  audioState.rangeRepeat = AUDIO_RANGE_REPEATS[(idx + 1) % AUDIO_RANGE_REPEATS.length];
+function computeTahfizSeekMs(surahNum, ayahNum, timestamps, repIndex = 1) {
+  const s = Number(surahNum), a = Number(ayahNum);
+  const key = `${s}:${a}`;
+  const seg = timestamps?.[key];
+  // Basmalah polish: on repeat #1 of Ayah 1 (non-Fatihah/non-Tawbah), start from 0ms to include Basmalah;
+  // on repeats #2..N, seek directly to ayah1.fromMs so Basmalah isn't repeated awkwardly.
+  if (a === 1 && s !== 1 && s !== 9) {
+    if ((Number(repIndex) || 1) <= 1) return 0;
+    return seg ? Math.max(0, Number(seg[0]) || 0) : 0;
+  }
+  if (a === 1 && s === 1) return 0;
+  return seg ? Math.max(0, Number(seg[0]) || 0) : 0;
+}
+
+function stepTahfizLoop({ ayahIndex = 0, queueLength = 1, ayahRep = 1, ayahRepeat = 1, rangeLoop = 1, rangeRepeat = 1 }) {
+  const maxAyahRep = Math.max(1, Number(ayahRepeat) || 1);
+  const maxRangeRep = Number(rangeRepeat); // 0 = infinite
+  if (ayahRep < maxAyahRep) {
+    return { action: 'repeatAyah', ayahIndex, ayahRep: ayahRep + 1, rangeLoop };
+  }
+  if (ayahIndex + 1 < queueLength) {
+    return { action: 'nextAyah', ayahIndex: ayahIndex + 1, ayahRep: 1, rangeLoop };
+  }
+  if (maxRangeRep === 0 || rangeLoop < maxRangeRep) {
+    return { action: 'repeatRange', ayahIndex: 0, ayahRep: 1, rangeLoop: rangeLoop + 1 };
+  }
+  return { action: 'done', ayahIndex, ayahRep, rangeLoop };
+}
+
+function onAudioAyahRepeatChange(val) {
+  const n = Number(val);
+  const safe = AUDIO_AYAH_REPEATS.includes(n) ? n : 1;
+  state.settings.audioRepeat = safe;
+  audioState.repeatLeft = safe;
+  audioState.ayahRepIndex = 1;
+  saveState();
+  syncAudioBarUI();
+  if (audioState.mode === 'range' && (audioState.playing || audioState.loading) && audioState.queue.length) {
+    startRangePlayback(Math.max(0, audioState.queueIndex), audioState.rangeLoop);
+  }
+  haptic(6);
+}
+
+function onAudioRangeRepeatChange(val) {
+  const n = Number(val);
+  audioState.rangeRepeat = AUDIO_RANGE_REPEATS.includes(n) ? n : 1;
   if (audioState.playing) prefetchUpcomingQueueAyahs();
   syncAudioBarUI();
-  haptic(8);
+  haptic(6);
+}
+
+function cycleAudioRangeRepeat() {
+  const idx = AUDIO_RANGE_REPEATS.indexOf(Number(audioState.rangeRepeat));
+  onAudioRangeRepeatChange(AUDIO_RANGE_REPEATS[(idx + 1) % AUDIO_RANGE_REPEATS.length]);
+}
+
+function getOfflineAudioUrls(reciterId, surah) {
+  const s = Number(surah);
+  return {
+    metaId: `${reciterId}:${s}`,
+    mp3Key: `./_offline-audio/${encodeURIComponent(reciterId)}/${s}.mp3`,
+    metaKey: `./_offline-audio/${encodeURIComponent(reciterId)}/${s}.json`
+  };
+}
+
+function isSurahDownloadedOffline(reciterId, surah) {
+  const { metaId } = getOfflineAudioUrls(reciterId, surah);
+  return Boolean(state?.offlineAudioMeta && state.offlineAudioMeta[metaId]);
+}
+
+function revokeOfflineAudioObjectUrl() {
+  if (audioState.offlineObjectUrl) {
+    try { URL.revokeObjectURL(audioState.offlineObjectUrl); } catch {}
+    audioState.offlineObjectUrl = null;
+  }
+}
+
+async function getOfflineSurahChapterData(reciterId, surah) {
+  if (typeof caches === 'undefined') return null;
+  try {
+    const { mp3Key, metaKey } = getOfflineAudioUrls(reciterId, surah);
+    const cache = await caches.open(AUDIO_OFFLINE_CACHE);
+    const [mp3Res, metaRes] = await Promise.all([cache.match(mp3Key), cache.match(metaKey)]);
+    if (!mp3Res || !metaRes) return null;
+    const meta = await metaRes.json();
+    const blob = await mp3Res.blob();
+    revokeOfflineAudioObjectUrl();
+    const objUrl = URL.createObjectURL(blob);
+    audioState.offlineObjectUrl = objUrl;
+    return {
+      audioUrl: objUrl,
+      timestamps: meta.timestamps || {},
+      totalAyahs: Number(meta.totalAyahs) || 0,
+      offline: true
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function downloadCurrentSurahAudio() {
+  if (typeof caches === 'undefined') return showToast('المتصفح لا يدعم التخزين أوفلاين');
+  if (audioState.offlineDownloading) return;
+  const surah = readerAyahs[0]?.surah || getSurahsForPage(readerPage || 1)[0]?.id || 1;
+  const reciterId = getActiveReciter();
+  const chSource = getChapterAudioSource(reciterId);
+  if (!chSource) return showToast('هذا القارئ لا يدعم تنزيل السورة الكاملة');
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return showToast('تحتاج اتصالاً بالإنترنت لتنزيل السورة أول مرة');
+  }
+
+  const controller = new AbortController();
+  audioState.offlineDownloading = { reciterId, surah, pct: 0, controller };
+  renderOfflineAudioBar();
+
+  try {
+    const chData = await fetchChapterAudioData(chSource, surah);
+    if (controller.signal.aborted) return;
+    const res = await fetch(chData.audioUrl, { mode: 'cors', signal: controller.signal });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+
+    const totalLen = Number(res.headers.get('content-length')) || 0;
+    let blob;
+    if (res.body && typeof res.body.getReader === 'function') {
+      const reader = res.body.getReader();
+      const chunks = [];
+      let received = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        received += value.byteLength;
+        if (audioState.offlineDownloading) {
+          audioState.offlineDownloading.pct = totalLen > 0 ? Math.min(99, Math.round((received / totalLen) * 100)) : 50;
+          renderOfflineAudioBar();
+        }
+      }
+      blob = new Blob(chunks, { type: res.headers.get('content-type') || 'audio/mpeg' });
+    } else {
+      blob = await res.blob();
+    }
+
+    const { metaId, mp3Key, metaKey } = getOfflineAudioUrls(reciterId, surah);
+    const cache = await caches.open(AUDIO_OFFLINE_CACHE);
+    await cache.put(mp3Key, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/mpeg' } }));
+    await cache.put(metaKey, new Response(JSON.stringify({
+      reciterId,
+      surah,
+      totalAyahs: chData.totalAyahs,
+      timestamps: chData.timestamps
+    }), { headers: { 'Content-Type': 'application/json' } }));
+
+    if (!state.offlineAudioMeta) state.offlineAudioMeta = {};
+    state.offlineAudioMeta[metaId] = {
+      reciterId,
+      surah,
+      sizeBytes: blob.size,
+      downloadedAt: todayStr()
+    };
+    saveState();
+    audioState.offlineDownloading = null;
+    renderOfflineAudioBar();
+    renderOfflineAudioManager();
+    haptic(14);
+    showToast(`تم حفظ سورة ${getSurahName(surah)} أوفلاين (${(blob.size / 1048576).toFixed(1)} م.ب) ✓`);
+  } catch (err) {
+    const aborted = err && err.name === 'AbortError';
+    audioState.offlineDownloading = null;
+    renderOfflineAudioBar();
+    if (aborted) showToast('تم إلغاء التنزيل');
+    else showToast('تعذر تنزيل التلاوة (قد يمنع الخادم التحميل المباشر — البث المباشر يعمل)');
+  }
+}
+
+function cancelOfflineAudioDownload() {
+  if (audioState.offlineDownloading?.controller) {
+    try { audioState.offlineDownloading.controller.abort(); } catch {}
+  }
+  audioState.offlineDownloading = null;
+  renderOfflineAudioBar();
+}
+
+async function deleteOfflineSurahAudio(reciterId, surah) {
+  const { metaId, mp3Key, metaKey } = getOfflineAudioUrls(reciterId, surah);
+  try {
+    if (typeof caches !== 'undefined') {
+      const cache = await caches.open(AUDIO_OFFLINE_CACHE);
+      await Promise.all([cache.delete(mp3Key), cache.delete(metaKey)]);
+    }
+  } catch {}
+  if (state.offlineAudioMeta) delete state.offlineAudioMeta[metaId];
+  saveState();
+  renderOfflineAudioBar();
+  renderOfflineAudioManager();
+  showToast(`تم حذف سورة ${getSurahName(surah)} من التلاوات المحفوظة`);
+}
+
+async function clearAllOfflineSurahAudio() {
+  try {
+    if (typeof caches !== 'undefined') await caches.delete(AUDIO_OFFLINE_CACHE);
+  } catch {}
+  state.offlineAudioMeta = {};
+  saveState();
+  renderOfflineAudioBar();
+  renderOfflineAudioManager();
+  showToast('تم حذف جميع التلاوات المحفوظة أوفلاين');
+}
+
+function renderOfflineAudioBar() {
+  const host = document.getElementById('audioOfflineRow');
+  if (!host) return;
+  const surah = readerAyahs[0]?.surah || getSurahsForPage(readerPage || 1)[0]?.id || 1;
+  const reciterId = getActiveReciter();
+  const dl = audioState.offlineDownloading;
+  if (dl && dl.reciterId === reciterId && dl.surah === surah) {
+    host.innerHTML = `
+      <span class="audio-offline-pill">جاري التنزيل ${dl.pct}%</span>
+      <button type="button" class="btn btn-outline btn-sm" style="min-height:32px;padding:3px 7px;" onclick="cancelOfflineAudioDownload()">إلغاء</button>
+    `;
+    return;
+  }
+  const { metaId } = getOfflineAudioUrls(reciterId, surah);
+  const meta = state.offlineAudioMeta?.[metaId];
+  if (meta) {
+    const mb = Math.max(0.1, (Number(meta.sizeBytes) || 0) / 1048576).toFixed(1);
+    host.innerHTML = `
+      <span class="audio-offline-pill">✓ أوفلاين (${mb} م.ب)</span>
+      <button type="button" class="btn btn-outline btn-sm" style="min-height:32px;padding:3px 7px;" onclick="deleteOfflineSurahAudio('${escapeAttr(reciterId)}', ${surah})" aria-label="حذف التلاوة المحفوظة للسورة" title="حذف من التخزين أوفلاين">×</button>
+    `;
+  } else {
+    host.innerHTML = `<button type="button" class="audio-chip" onclick="downloadCurrentSurahAudio()" title="تنزيل سورة ${escapeAttr(getSurahName(surah))} للاستماع بدون إنترنت">⬇ تنزيل السورة</button>`;
+  }
+}
+
+function renderOfflineAudioManager() {
+  const host = document.getElementById('offlineAudioManagerBody');
+  if (!host) return;
+  const entries = Object.values(state.offlineAudioMeta || {});
+  if (!entries.length) {
+    host.innerHTML = `<p class="help-text" style="margin:0;">لم يتم تنزيل أي سورة أوفلاين بعد. افتح شريط «استماع» في المصحف واضغط «⬇ تنزيل السورة».</p>`;
+    return;
+  }
+  const totalBytes = entries.reduce((sum, e) => sum + (Number(e.sizeBytes) || 0), 0);
+  const totalMb = (totalBytes / 1048576).toFixed(1);
+  host.innerHTML = `
+    <div class="storage-meta">المحفوظ أوفلاين: <b>${entries.length}</b> سورة · الإجمالي: <b>${totalMb} م.ب</b></div>
+    <div class="offline-audio-list">
+      ${entries.map(e => {
+        const recName = RECITERS.find(r => r.id === e.reciterId)?.name || e.reciterId;
+        const mb = Math.max(0.1, (Number(e.sizeBytes) || 0) / 1048576).toFixed(1);
+        return `
+          <div class="offline-audio-row">
+            <div class="offline-audio-meta">
+              <div class="offline-audio-title">سورة ${escapeHtml(getSurahName(e.surah))} (${mb} م.ب)</div>
+              <div class="offline-audio-sub">${escapeHtml(recName)}</div>
+            </div>
+            <button type="button" class="btn btn-danger btn-sm" onclick="deleteOfflineSurahAudio('${escapeAttr(e.reciterId)}', ${Number(e.surah)})">حذف</button>
+          </div>
+        `;
+      }).join('')}
+    </div>
+    <button type="button" class="btn btn-outline btn-sm" onclick="clearAllOfflineSurahAudio()">حذف جميع التلاوات المحفوظة</button>
+  `;
 }
 
 function buildReciterOptionsHtml() {
@@ -2495,15 +2844,33 @@ function syncAudioBarUI() {
   });
 
   const rep = state.settings.audioRepeat !== undefined ? Number(state.settings.audioRepeat) : 1;
-  if (repBtn) {
-    repBtn.textContent = rep === 0 ? 'آية: ∞' : `آية: ${rep}×`;
-    repBtn.classList.toggle('active', rep !== 1);
-  }
+  const ayahSel = document.getElementById('audioAyahRepeatSelect');
+  if (ayahSel && ayahSel.value !== String(rep)) ayahSel.value = String(rep);
   const rRep = Number(audioState.rangeRepeat);
-  if (rangeRepBtn) {
-    rangeRepBtn.textContent = rRep === 0 ? 'تكرار: ∞' : `تكرار: ${rRep}×`;
-    rangeRepBtn.classList.toggle('active', rRep !== 1);
+  const rangeSel = document.getElementById('audioRangeRepeatSelect');
+  if (rangeSel && rangeSel.value !== String(rRep)) rangeSel.value = String(rRep);
+
+  const liveBadge = document.getElementById('audioRepeatLiveBadge');
+  if (liveBadge) {
+    const showBadge = audioState.playing && (rep > 1 || rRep !== 1);
+    if (showBadge) {
+      const parts = [];
+      if (rep > 1) {
+        const curRep = audioState.engine === 'chapter'
+          ? Math.min(rep, audioState.ayahRepIndex || 1)
+          : Math.min(rep, Math.max(1, rep - (audioState.repeatLeft || 1) + 1));
+        parts.push(`الآية ${curRep}/${rep}`);
+      }
+      if (audioState.mode === 'range' && rRep !== 1) {
+        parts.push(`المقطع ${audioState.rangeLoop}/${rRep === 0 ? '∞' : rRep}`);
+      }
+      liveBadge.textContent = parts.join(' · ');
+      liveBadge.style.display = parts.length ? 'inline-flex' : 'none';
+    } else {
+      liveBadge.style.display = 'none';
+    }
   }
+  renderOfflineAudioBar();
   const spd = Number(state.settings.audioSpeed) || 1;
   if (spdBtn) {
     spdBtn.textContent = `${spd}x`;
@@ -2979,19 +3346,12 @@ async function playChapterChunk(chunkIdx, startOffsetInChunk = 0) {
     fallbackRangeToEveryAyah(chunk.startIndex + startOffsetInChunk);
     return;
   }
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    audioState.loading = false;
-    audioState.playing = false;
-    syncAudioBarUI();
-    syncWakeLock();
-    showToast('التلاوة الصوتية تحتاج اتصالاً بالإنترنت — النص متاح أوفلاين');
-    return;
-  }
 
   const mySeq = ++audioState.seqId;
   clearChapterEndTimer();
   const safeOffset = Math.max(0, Math.min(chunk.items.length - 1, startOffsetInChunk));
   const curItem = chunk.items[safeOffset];
+  const perAyahRep = Math.max(1, Number(state.settings.audioRepeat) || 1);
 
   audioState.mode = 'range';
   audioState.engine = 'chapter';
@@ -2999,6 +3359,7 @@ async function playChapterChunk(chunkIdx, startOffsetInChunk = 0) {
   audioState.queueIndex = chunk.startIndex + safeOffset;
   audioState.ayahKey = curItem.key;
   audioState.page = curItem.page;
+  audioState.ayahRepIndex = 1;
   audioState.ayahIndex = (curItem.page === readerPage && readerAyahs.length)
     ? readerAyahs.findIndex(a => a.key === curItem.key)
     : -1;
@@ -3012,7 +3373,20 @@ async function playChapterChunk(chunkIdx, startOffsetInChunk = 0) {
   updatePlayingAyahHighlight();
 
   try {
-    const data = await fetchChapterAudioData(chSource, chunk.surah);
+    // Check dedicated offline Surah audio cache FIRST (works 100% in Airplane Mode!)
+    let data = await getOfflineSurahChapterData(getActiveReciter(), chunk.surah);
+    if (audioState.seqId !== mySeq) return;
+    if (!data) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        audioState.loading = false;
+        audioState.playing = false;
+        syncAudioBarUI();
+        syncWakeLock();
+        showToast('التلاوة الصوتية تحتاج اتصالاً بالإنترنت (أو نزّل السورة أوفلاين)');
+        return;
+      }
+      data = await fetchChapterAudioData(chSource, chunk.surah);
+    }
     if (audioState.seqId !== mySeq) return;
     if (!validateChapterTimestamps(chunk.items, data.timestamps)) {
       fallbackRangeToEveryAyah(chunk.startIndex + safeOffset);
@@ -3020,20 +3394,24 @@ async function playChapterChunk(chunkIdx, startOffsetInChunk = 0) {
     }
 
     audioState.chapterData = data;
-    const startMs = computeChunkStartMs(chunk.surah, curItem.ayah, data.timestamps);
-    audioState.chapterStartMs = computeChunkStartMs(chunk.surah, chunk.fromAyah, data.timestamps);
-    audioState.chapterEndSpec = computeChunkEndSpec(chunk, data.timestamps, data.totalAyahs);
+    const startMs = computeTahfizSeekMs(chunk.surah, curItem.ayah, data.timestamps, audioState.ayahRepIndex);
+    audioState.chapterStartMs = computeTahfizSeekMs(chunk.surah, chunk.fromAyah, data.timestamps, 1);
+    if (perAyahRep > 1) {
+      const singleChunk = { surah: chunk.surah, fromAyah: curItem.ayah, toAyah: curItem.ayah };
+      audioState.chapterEndSpec = computeChunkEndSpec(singleChunk, data.timestamps, data.totalAyahs);
+    } else {
+      audioState.chapterEndSpec = computeChunkEndSpec(chunk, data.timestamps, data.totalAyahs);
+    }
 
     // Silently prefetch next Surah chunk's metadata if multi-Surah range
     const nextChunk = audioState.chapterChunks[chunkIdx + 1];
-    if (nextChunk) {
+    if (nextChunk && !isSurahDownloadedOffline(getActiveReciter(), nextChunk.surah)) {
       fetchChapterAudioData(chSource, nextChunk.surah).catch(() => {});
     }
 
     seekAndPlayChapter(data.audioUrl, startMs, mySeq, curItem);
   } catch {
     if (audioState.seqId !== mySeq) return;
-    // Silent fallback to EveryAyah Blob-prefetch queue
     fallbackRangeToEveryAyah(chunk.startIndex + safeOffset);
   }
 }
@@ -3041,6 +3419,67 @@ async function playChapterChunk(chunkIdx, startOffsetInChunk = 0) {
 function handleChapterChunkFinished(expectedSeq) {
   if (audioState.seqId !== expectedSeq || audioState.engine !== 'chapter') return;
   clearChapterEndTimer();
+
+  const perAyahRep = Math.max(1, Number(state.settings.audioRepeat) || 1);
+  if (perAyahRep > 1 && audioState.chapterData) {
+    const step = stepTahfizLoop({
+      ayahIndex: audioState.queueIndex,
+      queueLength: audioState.queue.length,
+      ayahRep: audioState.ayahRepIndex || 1,
+      ayahRepeat: perAyahRep,
+      rangeLoop: audioState.rangeLoop,
+      rangeRepeat: audioState.rangeRepeat
+    });
+    if (step.action === 'repeatAyah') {
+      audioState.ayahRepIndex = step.ayahRep;
+      const curItem = audioState.queue[audioState.queueIndex];
+      const seekMs = computeTahfizSeekMs(curItem.surah, curItem.ayah, audioState.chapterData.timestamps, step.ayahRep);
+      const singleChunk = { surah: curItem.surah, fromAyah: curItem.ayah, toAyah: curItem.ayah };
+      audioState.chapterEndSpec = computeChunkEndSpec(singleChunk, audioState.chapterData.timestamps, audioState.chapterData.totalAyahs);
+      syncAudioBarUI();
+      try {
+        quranAudio.currentTime = Math.max(0, seekMs / 1000);
+        if (quranAudio.paused) quranAudio.play().catch(() => stopAudioPlayback());
+        scheduleChapterEndTimer();
+      } catch {
+        playChapterChunk(audioState.chapterChunkIndex, audioState.queueIndex - audioState.chapterChunks[audioState.chapterChunkIndex].startIndex);
+      }
+      return;
+    }
+    if (step.action === 'nextAyah' || step.action === 'repeatRange') {
+      audioState.rangeLoop = step.rangeLoop;
+      audioState.ayahRepIndex = 1;
+      const nextIdx = step.ayahIndex;
+      const targetChunkIdx = audioState.chapterChunks.findIndex(c => nextIdx >= c.startIndex && nextIdx <= c.endIndex);
+      if (targetChunkIdx === audioState.chapterChunkIndex && audioState.chapterData) {
+        const chunk = audioState.chapterChunks[targetChunkIdx];
+        const nextItem = chunk.items[nextIdx - chunk.startIndex];
+        audioState.queueIndex = nextIdx;
+        audioState.ayahKey = nextItem.key;
+        audioState.page = nextItem.page;
+        if (readerPage && nextItem.page && nextItem.page !== readerPage) turnReaderPageForAudio(nextItem.page);
+        const seekMs = computeTahfizSeekMs(nextItem.surah, nextItem.ayah, audioState.chapterData.timestamps, 1);
+        const singleChunk = { surah: nextItem.surah, fromAyah: nextItem.ayah, toAyah: nextItem.ayah };
+        audioState.chapterEndSpec = computeChunkEndSpec(singleChunk, audioState.chapterData.timestamps, audioState.chapterData.totalAyahs);
+        updatePlayingAyahHighlight();
+        syncAudioBarUI();
+        syncMediaSession(nextItem);
+        try {
+          quranAudio.currentTime = Math.max(0, seekMs / 1000);
+          if (quranAudio.paused) quranAudio.play().catch(() => stopAudioPlayback());
+          scheduleChapterEndTimer();
+        } catch {
+          playChapterChunk(targetChunkIdx, nextIdx - chunk.startIndex);
+        }
+        return;
+      }
+      playChapterChunk(Math.max(0, targetChunkIdx), nextIdx - (audioState.chapterChunks[Math.max(0, targetChunkIdx)]?.startIndex || 0));
+      return;
+    }
+    stopAudioPlayback();
+    showToast('انتهت تلاوة النطاق المحدد');
+    return;
+  }
 
   const nextChunkIdx = audioState.chapterChunkIndex + 1;
   if (nextChunkIdx < audioState.chapterChunks.length) {
@@ -3134,7 +3573,9 @@ function startRangePlayback(startIdx = 0, loopNum = 1) {
   audioState.rangeLoop = loopNum;
 
   const perAyahRep = state.settings.audioRepeat !== undefined ? Number(state.settings.audioRepeat) : 1;
-  if (shouldUseChapterAudio(getActiveReciter(), perAyahRep)) {
+  const firstSurah = built.queue[clampedIdx]?.surah;
+  const hasOffline = Boolean(firstSurah && isSurahDownloadedOffline(getActiveReciter(), firstSurah));
+  if (hasOffline || shouldUseChapterAudio(getActiveReciter(), perAyahRep)) {
     const chunks = chunkRangeBySurah(built.queue);
     audioState.chapterChunks = chunks;
     let targetChunkIdx = 0;
@@ -3262,6 +3703,7 @@ function stepAudioAyah(delta) {
 function stopAudioPlayback() {
   audioState.seqId++;
   clearChapterEndTimer();
+  revokeOfflineAudioObjectUrl();
   audioPrefetchCache.clearAll();
   try { quranAudio.pause(); quranAudio.removeAttribute('src'); quranAudio.load(); } catch {}
   audioState.playing = false;
@@ -3270,6 +3712,7 @@ function stopAudioPlayback() {
   audioState.ayahKey = null;
   audioState.ayahIndex = -1;
   audioState.queueIndex = -1;
+  audioState.ayahRepIndex = 1;
   audioState.rangeLoop = 1;
   audioState.chapterChunks = [];
   audioState.chapterChunkIndex = -1;
@@ -3754,6 +4197,7 @@ async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
     const ayahs = await fetchQuranPage(currentReqPage);
     if (readerPage !== currentReqPage) return; // the user already turned the page
     readerAyahs = ayahs;
+    syncReaderHeader();
     syncAudioRangeSelectors(false);
     if (readerTajweedMode) {
       loadTajweedForCurrentPage(true);
@@ -3803,14 +4247,26 @@ function navigateReaderPage(delta) {
   openPageReader(next, null, delta);
 }
 
+function formatHizbQuarter(hq) {
+  const n = Number(hq);
+  if (!Number.isInteger(n) || n < 1 || n > 240) return '';
+  const hizb = Math.floor((n - 1) / 4) + 1;
+  const q = (n - 1) % 4;
+  if (q === 0) return `الحزب ${hizb}`;
+  if (q === 1) return `ربع ح ${hizb}`;
+  if (q === 2) return `نصف ح ${hizb}`;
+  return `¾ ح ${hizb}`;
+}
+
 function syncReaderHeader() {
   if (!readerPage) return;
   const surahs = getSurahsForPage(readerPage);
   const surahText = surahs.length ? ('سورة ' + surahs[0].name + (surahs.length > 1 ? ` +${surahs.length - 1}` : '')) : `صفحة ${readerPage}`;
   const pd = getPage(readerPage);
   const juzNum = (readerAyahs[0]?.juz) || getJuzForPage(readerPage);
+  const hqLabel = formatHizbQuarter(readerAyahs[0]?.hizbQuarter);
   const titleEl = document.getElementById('readerTitle');
-  if (titleEl) titleEl.textContent = `${surahText} · ص ${readerPage} · ج ${juzNum}`;
+  if (titleEl) titleEl.textContent = `${surahText} · ص ${readerPage} · ج ${juzNum}${hqLabel ? ` · ${hqLabel}` : ''}`;
   const subEl = document.getElementById('readerSub');
   if (subEl) {
     subEl.textContent = statusArabic(pd.status);
@@ -4607,19 +5063,22 @@ function renderReaderSheet() {
     const listenerClass = listenerMark === 'mistake' ? 'listener-mistake' : (listenerMark === 'hesitation' ? 'listener-hesitation' : '');
     const activeClass = (!listenerSession.active && readerSelectedKey === a.key) ? 'active-ayah' : '';
     const playClass = (!listenerSession.active && audioState.ayahKey === a.key && audioState.page === readerPage) ? 'playing-ayah' : '';
+    const isRibbon = !listenerSession.active && state.readingRibbon && state.readingRibbon.ayahKey === a.key;
+    const ribbonClass = isRibbon ? 'has-reading-ribbon' : '';
+    const ribbonMark = isRibbon ? '<span class="ribbon-inline-mark" title="وصلتُ هنا" aria-label="فاصل وصلتُ هنا">🔖</span>' : '';
     const stage = (readerMaskMode && !listenerSession.active) ? (readerRevealStage[a.key] || 0) : 2;
     const ayahNumAr = toArabicIndic(a.ayah);
 
     if (stage === 0) {
-      html += `<span class="ayah-span ${bmClass} ${activeClass} ${playClass} masked-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${escapeHtml(a.text)}<span class="ayah-end">﴿${ayahNumAr}﴾</span></span> `;
+      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${activeClass} ${playClass} masked-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${escapeHtml(a.text)}<span class="ayah-end">﴿${ayahNumAr}﴾</span></span> `;
     } else if (stage === 1) {
       const parts = splitFirstTwoWords(a.text);
-      html += `<span class="ayah-span ${bmClass} ${activeClass} ${playClass} hinted-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${escapeHtml(parts.head)}${parts.rest ? ` <span class="ayah-hint-rest">${escapeHtml(parts.rest)}</span>` : ''}<span class="ayah-end">﴿${ayahNumAr}﴾</span></span> `;
+      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${activeClass} ${playClass} hinted-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${ribbonMark}${escapeHtml(parts.head)}${parts.rest ? ` <span class="ayah-hint-rest">${escapeHtml(parts.rest)}</span>` : ''}<span class="ayah-end">﴿${ayahNumAr}﴾</span></span> `;
     } else {
       const innerHtml = (!listenerSession.active && readerTajweedMode && !readerMaskMode && readerTajweedMap && readerTajweedMap[a.key])
         ? readerTajweedMap[a.key]
         : escapeHtml(a.text);
-      html += `<span class="ayah-span ${bmClass} ${listenerClass} ${activeClass} ${playClass}" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${innerHtml}<span class="ayah-end">﴿${ayahNumAr}﴾</span></span> `;
+      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${listenerClass} ${activeClass} ${playClass}" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${ribbonMark}${innerHtml}<span class="ayah-end">﴿${ayahNumAr}﴾</span></span> `;
     }
   });
 
@@ -4835,11 +5294,13 @@ function renderAyahEditor(ayahObj, existing) {
     </div>
   ` : '';
 
+  const isRibbonHere = Boolean(state.readingRibbon && state.readingRibbon.ayahKey === ayahObj.key);
   box.innerHTML = `
     <div class="ayah-editor-card">
       <div class="ayah-editor-head">
         <div style="font-weight:800;font-size:0.92rem;min-width:0;">سورة ${escapeHtml(ayahObj.surahName)} · آية ${ayahObj.ayah}</div>
         <div class="ayah-editor-quick-actions">
+          <button type="button" class="btn ${isRibbonHere ? 'btn-primary' : 'btn-outline'} btn-sm" id="btnReadingRibbonToggle" onclick="toggleReadingRibbon('${escapeAttr(ayahObj.key)}')">${isRibbonHere ? 'إزالة الفاصل' : 'فاصل وصلتُ هنا'}</button>
           <button type="button" class="btn btn-gold btn-sm" onclick="showTafsir('${escapeAttr(ayahObj.key)}', ${Number(ayahObj.surah)}, ${Number(ayahObj.ayah)})">التفسير</button>
           <button type="button" class="btn btn-soft btn-sm" onclick="playSingleAyah(${ayahObj.surah}, ${ayahObj.ayah}, '${escapeAttr(ayahObj.key)}', true)">▶ سماع</button>
           <button type="button" class="close-btn" onclick="closeAyahEditor()" aria-label="إغلاق تفاصيل الآية">×</button>
@@ -5679,7 +6140,8 @@ function setQuizMode(mode) {
     bridges: 'qModeBridges',
     cleanup: 'qModeCleanup',
     pages: 'qModePages',
-    mutashabihat: 'qModeMutashabihat'
+    mutashabihat: 'qModeMutashabihat',
+    endings: 'qModeEndings'
   };
   Object.entries(map).forEach(([k, id]) => {
     const el = document.getElementById(id);
@@ -5725,10 +6187,11 @@ function syncQuizSetupUI() {
   const isBridges = quizMode === 'bridges';
   const isPassage = quizMode === 'passage';
   const isMut = quizMode === 'mutashabihat';
+  const isEndings = quizMode === 'endings';
   syncQuizSurahOptionsForMode();
 
   if (optWrap) optWrap.style.display = isCleanup ? 'none' : 'block';
-  if (surahRow) surahRow.style.display = (isPassage || isBridges) ? 'flex' : 'none';
+  if (surahRow) surahRow.style.display = (isPassage || isBridges || isEndings) ? 'flex' : 'none';
 
   if (countLbl) {
     countLbl.textContent = isPassage
@@ -5737,7 +6200,9 @@ function syncQuizSetupUI() {
         ? 'عدد الجسور في الاختبار'
         : isMut
           ? 'عدد المتشابهات في الاختبار'
-          : 'عدد الصفحات في الاختبار';
+          : isEndings
+            ? 'عدد الآيات في الاختبار'
+            : 'عدد الصفحات في الاختبار';
   }
   descEl.textContent = isPassage
     ? 'يعرض لك بداية آية من محفوظك لتكمل التسميع (~نصف صفحة / 5–6 آيات)، مع دعم الاستمرار للصفحة التالية تلقائياً.'
@@ -5745,9 +6210,11 @@ function syncQuizSetupUI() {
       ? 'يعرض آخر آية في صفحة لتسمّع بداية الصفحة التالية، وتتقن أصعب موضع في التلاوة (الانتقال بين الصفحات).'
       : isMut
         ? 'اختبار مركّز للتمييز بين المواضع المتشابهة من متشابهاتك الشخصية والمكتبة، مع مقارنة مباشرة للآيتين والضابط.'
-        : isCleanup
-          ? 'جلسة مركّزة لتثبيت الآيات المعلّمة من القراءة أو وضع المُسمّع أو جسور الصفحات حتى تتقنها وتزيل العلامة.'
-          : 'يعرض رقم الصفحة واسم السورة لتسمّعها من ذاكرتك ثم تقيّم إتقانك (يعمل أوفلاين).';
+        : isEndings
+          ? 'يعرض لك آية من محفوظك ويخفي آخر كلمتين–3 كلمات لتختبر إتقان خواتيم الآيات وتثبيتها.'
+          : isCleanup
+            ? 'جلسة مركّزة لتثبيت الآيات المعلّمة من القراءة أو وضع المُسمّع أو جسور الصفحات حتى تتقنها وتزيل العلامة.'
+            : 'يعرض رقم الصفحة واسم السورة لتسمّعها من ذاكرتك ثم تقيّم إتقانك (يعمل أوفلاين).';
 
   const bmCount = getBookmarksArray().length;
   const mutPreviewPool = isMut ? buildMutashabihatQuizQueue(state.mutashabihat, MUTASHABIHAT_LIBRARY, state.pages, null, 20) : [];
@@ -6195,6 +6662,10 @@ function startQuiz() {
     startMutashabihatQuiz(count, scope);
     return;
   }
+  if (quizMode === 'endings') {
+    startEndingsQuiz(count, scope);
+    return;
+  }
 
   if (quizMode === 'bridges') {
     let scopeSet = null;
@@ -6630,6 +7101,125 @@ function gradeMutQuiz(level) {
   });
 }
 
+const WAQF_STANDALONE_RE = /^[\u06D6-\u06ED\u06DE\u06E9]+$/;
+
+function splitAyahEnding(text) {
+  const rawTokens = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (!rawTokens.length) return null;
+  const words = [];
+  for (let i = 0; i < rawTokens.length; i++) {
+    const tok = rawTokens[i];
+    if (WAQF_STANDALONE_RE.test(tok) && words.length > 0) {
+      words[words.length - 1] += ' ' + tok;
+    } else if (!WAQF_STANDALONE_RE.test(tok)) {
+      words.push(tok);
+    }
+  }
+  if (words.length < 6) return null;
+  const hideCount = words.length >= 10 ? 3 : 2;
+  const prefix = words.slice(0, words.length - hideCount).join(' ');
+  const ending = words.slice(words.length - hideCount).join(' ');
+  return { prefix, ending, wordCount: words.length, hiddenWordCount: hideCount };
+}
+
+async function startEndingsQuiz(count = 5, scope = 'weighted') {
+  const scopePages = [];
+  if (scope === 'surah' || scope === 'juz') {
+    const unitId = parseInt(document.getElementById(scope === 'surah' ? 'quizSurahSelect' : 'quizJuzSelect').value, 10);
+    const unit = scope === 'surah' ? SURAHS.find(s => s.id === unitId) : JUZS.find(j => j.id === unitId);
+    if (!unit) return showToast('اختر نطاقاً صالحاً');
+    for (let p = unit.start; p <= unit.end; p++) scopePages.push(p);
+  } else {
+    for (let p = 1; p <= 604; p++) {
+      const pd = getPage(p);
+      if (pd.status === 'none') continue;
+      if (scope === 'weakShaky' && pd.status !== 'weak' && pd.status !== 'shaky') continue;
+      scopePages.push(p);
+    }
+  }
+  if (!scopePages.length) {
+    return showToast('لا توجد صفحات محفوظة مطابقة للنطاق المختار');
+  }
+
+  await loadBundledMushaf().catch(() => {});
+  const candidates = [];
+  for (let i = 0; i < scopePages.length; i++) {
+    const p = scopePages[i];
+    try {
+      const ayahs = await fetchQuranPage(p);
+      ayahs.forEach(a => {
+        const split = splitAyahEnding(a.text);
+        if (split) candidates.push({ ...a, page: p, split });
+      });
+    } catch {}
+  }
+  if (!candidates.length) {
+    return showToast('لم يتم العثور على آيات طويلة كافية (6 كلمات فأكثر) في هذا النطاق');
+  }
+
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+  }
+  const picked = candidates.slice(0, Math.min(count, candidates.length));
+
+  quizState = {
+    mode: 'endings',
+    endingsQueue: picked,
+    pages: picked.map(x => x.page),
+    index: 0,
+    results: [],
+    endingRevealed: false
+  };
+  document.getElementById('quizSetupCard').style.display = 'none';
+  document.getElementById('quizStage').style.display = 'block';
+  const qHint = document.getElementById('hint-quiz');
+  if (qHint) qHint.style.display = 'none';
+  syncWakeLock();
+  renderQuizCard();
+}
+
+function revealEndingsAnswer() {
+  if (!quizState || quizState.mode !== 'endings') return;
+  quizState.endingRevealed = true;
+  haptic(8);
+  renderQuizCard();
+}
+
+function gradeEndingsQuiz(grade) {
+  if (!quizState || quizState.mode !== 'endings') return;
+  stopAudioPlayback();
+  haptic(10);
+  const item = quizState.endingsQueue[quizState.index];
+  if (!item) return;
+  const p = item.page;
+  const snap = snapshotPage(p);
+  const prevStatus = snap.data ? (snap.data.status || 'none') : 'none';
+  const prevIdx = quizState.index;
+  setPageData(p, {
+    status: grade,
+    lastReviewed: todayStr(),
+    prevStatus: prevStatus !== grade ? prevStatus : (snap.data?.prevStatus || 'none'),
+    prevLastReviewed: prevStatus !== grade ? (snap.data?.lastReviewed || '') : (snap.data?.prevLastReviewed || '')
+  }, true);
+  quizState.results.push({ p, grade });
+  quizState.index++;
+  quizState.endingRevealed = false;
+  renderQuizCard();
+  renderGlobalStats();
+  showToast(`تم التقييم: ${statusArabic(grade)}`, () => {
+    restorePageSnapshot(snap);
+    if (quizState && quizState.mode === 'endings') {
+      quizState.results.pop();
+      quizState.index = prevIdx;
+      quizState.endingRevealed = true;
+      renderQuizCard();
+    }
+    renderGlobalStats();
+    showToast(`تم التراجع عن تقييم ص ${p}`);
+  });
+}
+
 function skipQuizQuestion() {
   if (!quizState) return;
   stopAudioPlayback();
@@ -6638,6 +7228,7 @@ function skipQuizQuestion() {
   quizState.revealedCount = 0;
   quizState.bridgeStage = 0;
   quizState.mutRevealed = false;
+  quizState.endingRevealed = false;
   if (quizState.mode === 'passage' && quizState.index < quizState.pages.length) {
     loadPassageQuizQuestion();
   } else if (quizState.mode === 'bridges' && quizState.index < quizState.pages.length) {
@@ -6749,6 +7340,91 @@ function advanceAyahQuizReveal() {
 function renderQuizCard() {
   const stage = document.getElementById('quizStage');
   if (!quizState) return;
+
+  // === FEATURE 5: AYAH ENDINGS QUIZ (اختبار خواتيم الآيات) ===
+  if (quizState.mode === 'endings') {
+    const total = quizState.endingsQueue.length;
+    if (quizState.index >= total) {
+      syncWakeLock();
+      const mC = quizState.results.filter(r => r.grade === 'mastered').length;
+      const sC = quizState.results.filter(r => r.grade === 'shaky').length;
+      const wC = quizState.results.filter(r => r.grade === 'weak').length;
+      stage.innerHTML = `
+        <div class="card" style="text-align:center;">
+          <h3 style="margin:6px 0;font-size:1.18rem;">انتهى اختبار خواتيم الآيات</h3>
+          <p class="help-text">أحسنت! مواصلة تثبيت الخواتيم تقوّي دقّة حفظك.</p>
+          <div style="display:flex;justify-content:center;gap:8px;margin:14px 0;flex-wrap:wrap;">
+            <span class="tag tag-m" style="font-size:0.84rem;padding:6px 12px;">متقن: ${mC}</span>
+            <span class="tag tag-s" style="font-size:0.84rem;padding:6px 12px;">تحتاج تثبيت: ${sC}</span>
+            <span class="tag tag-w" style="font-size:0.84rem;padding:6px 12px;">ضعيف: ${wC}</span>
+          </div>
+          <div class="actions-row" style="justify-content:center;">
+            <button type="button" class="btn btn-primary" onclick="resetQuiz()">العودة للاختبارات</button>
+          </div>
+        </div>
+      `;
+      renderGlobalStats();
+      return;
+    }
+
+    const item = quizState.endingsQueue[quizState.index];
+    const pctDone = Math.round(((quizState.index + 1) / Math.max(1, total)) * 100);
+    const revealed = Boolean(quizState.endingRevealed);
+    const hideLoc = !quizShowSurah && !revealed;
+
+    const bodyHtml = !revealed ? `
+      <div class="pq-card-head">
+        ${quizShowSurah
+          ? `<span class="passage-surah-pill">سورة ${escapeHtml(item.surahName)}</span>`
+          : `<span class="passage-surah-pill" style="opacity:0.78;">السورة مخفية</span>`}
+        <button type="button" class="pq-text-link" onclick="setQuizShowSurah(!quizShowSurah)">${quizShowSurah ? 'إخفاء السورة' : 'إظهار السورة'}</button>
+      </div>
+      <div class="passage-reveal-box" style="margin-top:0;">
+        ${escapeHtml(item.split.prefix)} <span class="ending-blank">... ــــــــــ</span>
+      </div>
+      <button type="button" class="btn btn-primary pq-reveal-cta" id="endingsRevealBtn" onclick="revealEndingsAnswer()">كشف خاتمة الآية</button>
+      <div class="pq-secondary-links">
+        <button type="button" class="pq-text-link" onclick="skipQuizQuestion()">تخطّي السؤال</button>
+        <span aria-hidden="true" style="color:var(--border-strong);">·</span>
+        <button type="button" class="pq-text-link" onclick="openPageReader(${item.page}, '${escapeAttr(item.key)}')">${hideLoc ? 'فتح في المصحف' : `فتح ص ${item.page} في المصحف`}</button>
+      </div>
+    ` : `
+      <div class="pq-card-head">
+        <span class="passage-surah-pill">سورة ${escapeHtml(item.surahName)} · آية ${item.ayah} · ص ${item.page}</span>
+        <button type="button" class="btn btn-soft btn-sm" onclick="playSingleAyah(${item.surah}, ${item.ayah}, '${escapeAttr(item.key)}', false)">▶ سماع</button>
+      </div>
+      <div class="passage-reveal-box" style="margin-top:0;">
+        ${escapeHtml(item.split.prefix)} <span class="ending-highlight">${escapeHtml(item.split.ending)}</span> <span class="ayah-end">﴿${toArabicIndic(item.ayah)}﴾</span>
+      </div>
+      <div class="pq-grade-wrap">
+        <div class="pq-grade-title">كيف كان تسميعك؟</div>
+        <div class="pq-grade-bar">
+          ${buildRatingButtonsHtml('gradeEndingsQuiz', '', '')}
+        </div>
+      </div>
+      <div class="pq-secondary-links">
+        <button type="button" class="pq-text-link" onclick="skipQuizQuestion()">تخطّي دون تقييم</button>
+        <span aria-hidden="true" style="color:var(--border-strong);">·</span>
+        <button type="button" class="pq-text-link" onclick="openPageReader(${item.page}, '${escapeAttr(item.key)}')">فتح ص ${item.page} في المصحف</button>
+      </div>
+    `;
+
+    stage.innerHTML = `
+      <div class="card">
+        <div class="pq-topbar">
+          <span class="pq-progress-label">خاتمة ${quizState.index + 1} من ${total}</span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="resetQuiz()">إنهاء</button>
+        </div>
+        <div class="pq-progress-track" aria-hidden="true">
+          <div class="pq-progress-fill" style="width:${pctDone}%"></div>
+        </div>
+        <div class="quiz-card" style="padding:14px 12px;">
+          ${bodyHtml}
+        </div>
+      </div>
+    `;
+    return;
+  }
 
   // === UPGRADE 3: MUTASHABIHAT QUIZ (اختبار المتشابهات) ===
   if (quizState.mode === 'mutashabihat') {
@@ -7396,24 +8072,27 @@ function resetQuiz() {
   syncQuizSetupUI();
 }
 
-// Radiogroup arrow-key navigation for Quiz Mode selector
+// Radiogroup arrow-key navigation for Quiz Mode selector (6 modes in 2x3 grid)
 document.getElementById('quizModeGrid')?.addEventListener('keydown', (e) => {
   const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
   if (!keys.includes(e.key)) return;
-  const order = ['passage', 'bridges', 'cleanup', 'pages', 'mutashabihat'];
+  const order = ['passage', 'bridges', 'cleanup', 'pages', 'mutashabihat', 'endings'];
   const idMap = {
     passage: 'qModePassage',
     bridges: 'qModeBridges',
     cleanup: 'qModeCleanup',
     pages: 'qModePages',
-    mutashabihat: 'qModeMutashabihat'
+    mutashabihat: 'qModeMutashabihat',
+    endings: 'qModeEndings'
   };
   const idx = order.indexOf(quizMode);
   if (idx < 0) return;
   e.preventDefault();
   let nextIdx = idx;
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') nextIdx = (idx + 1) % order.length;
-  else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') nextIdx = (idx - 1 + order.length) % order.length;
+  if (e.key === 'ArrowLeft') nextIdx = (idx + 1) % order.length;
+  else if (e.key === 'ArrowRight') nextIdx = (idx - 1 + order.length) % order.length;
+  else if (e.key === 'ArrowDown') nextIdx = (idx + 2) % order.length;
+  else if (e.key === 'ArrowUp') nextIdx = (idx - 2 + order.length) % order.length;
   const nextMode = order[nextIdx];
   setQuizMode(nextMode);
   document.getElementById(idMap[nextMode])?.focus();
