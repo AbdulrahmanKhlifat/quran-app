@@ -1416,25 +1416,13 @@ svg { display: block; flex-shrink: 0; }
 .reader-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border);
 }
 @media (max-width: 480px) {
-  .reader-toolbar .btn-sm { padding: 5px 8px; font-size: 0.73rem; }
+  .reader-toolbar .btn-sm { padding: 6px 8px; font-size: 0.74rem; min-height: 36px; }
   .reader-audio-bar .audio-select { min-width: 120px; }
-}
-@media (max-width: 640px) {
-  #readerModal .modal {
-    width: 100%;
-    max-width: 100%;
-    height: 100dvh;
-    max-height: 100dvh;
-    border-radius: 0;
-  }
 }
 .mushaf-sheet {
   --mushaf-paper: #faf6ec;
@@ -2031,22 +2019,53 @@ svg { display: block; flex-shrink: 0; }
   margin-bottom: 10px;
 }
 
-/* Listener Mode (Distraction-Free Locked Reader) */
-#readerModal.listener-active #readerNormalHead,
-#readerModal.listener-active .reader-toolbar,
-#readerModal.listener-active #tajweedBar,
-#readerModal.listener-active #hint-reader,
-#readerModal.listener-active #readerMutBar,
-#readerModal.listener-active .reader-foot {
+/* Listener Mode (Distraction-Free Full-Screen Reader) */
+body.listener-fullscreen {
+  overflow: hidden;
+}
+body.listener-fullscreen .topbar,
+body.listener-fullscreen .desktop-nav,
+body.listener-fullscreen .mobile-nav,
+body.listener-fullscreen .demo-banner,
+body.listener-fullscreen #mushafDrawer,
+body.listener-fullscreen #mushafDrawerBackdrop {
   display: none !important;
 }
-#readerModal.listener-active #listenerTopBar {
+#mushafReaderWorkspace.listener-active {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: var(--surface);
+  border: none;
+  border-radius: 0;
+  max-width: none;
+  height: 100dvh;
+  max-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+#mushafReaderWorkspace.listener-active .reader-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 12px 14px;
+}
+#mushafReaderWorkspace.listener-active #readerNormalHead,
+#mushafReaderWorkspace.listener-active #readerReturnBar,
+#mushafReaderWorkspace.listener-active #heroOnboarding,
+#mushafReaderWorkspace.listener-active .reader-toolbar,
+#mushafReaderWorkspace.listener-active #tajweedBar,
+#mushafReaderWorkspace.listener-active #hint-reader,
+#mushafReaderWorkspace.listener-active #readerMutBar,
+#mushafReaderWorkspace.listener-active .reader-foot {
+  display: none !important;
+}
+#mushafReaderWorkspace.listener-active #listenerTopBar {
   display: flex !important;
 }
-#readerModal.listener-active #listenerHelper {
+#mushafReaderWorkspace.listener-active #listenerHelper {
   display: block !important;
 }
-#readerModal.listener-active #listenerBottomNav {
+#mushafReaderWorkspace.listener-active #listenerBottomNav {
   display: flex !important;
 }
 .listener-top-meta {
@@ -2454,18 +2473,24 @@ th { background: var(--surface-2); font-weight: 800; }
   max-width: 92vw;
 }
 @media (min-width: 860px) { .toast { bottom: 24px; } }
-body:has(#readerModal.open) .toast {
-  top: calc(76px + env(safe-area-inset-top, 0px));
+body:has(#tab-mushaf.active) .toast,
+body.listener-fullscreen .toast,
+body.mushaf-focus-mode .toast {
+  top: calc(74px + env(safe-area-inset-top, 0px));
   bottom: auto;
   transform: translateX(-50%) translateY(-10px);
 }
-@media (min-width: 720px) {
-  body:has(#readerModal.open) .toast {
-    top: 12px;
+@media (min-width: 860px) {
+  body:has(#tab-mushaf.active) .toast,
+  body.listener-fullscreen .toast,
+  body.mushaf-focus-mode .toast {
+    top: 16px;
   }
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-body:has(#readerModal.open) .toast.show {
+body:has(#tab-mushaf.active) .toast.show,
+body.listener-fullscreen .toast.show,
+body.mushaf-focus-mode .toast.show {
   transform: translateX(-50%) translateY(0);
 }
 .toast-msg { min-width: 0; }
@@ -3142,3 +3167,466 @@ tajweed { color: inherit; border-radius: 3px; cursor: pointer; }
 .install-help[hidden], .install-help [hidden] { display: none; }
 .install-help p { margin-bottom: 10px; }
 :root[data-theme="dark"] .install-help { color-scheme: dark; }
+
+/* ========================
+   TAB 1: DIRECT MUSHAF WORKSPACE + RTL INDEX DRAWER
+   ======================== */
+@media (min-width: 1024px) {
+  .container:has(#tab-mushaf.active) {
+    max-width: 1180px;
+  }
+}
+
+.mushaf-shell {
+  display: block;
+  position: relative;
+}
+
+.mushaf-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  z-index: 130;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--ease-out);
+}
+.mushaf-drawer-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Mobile & Tablet (< 1024px): Right-side RTL Slide-Over Drawer */
+.mushaf-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: min(88vw, 360px);
+  max-width: 100vw;
+  background: var(--surface);
+  border-left: 1px solid var(--border-strong);
+  z-index: 135;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(102%);
+  visibility: hidden;
+  transition: transform 240ms var(--ease-out), visibility 240ms;
+  box-shadow: -8px 0 32px rgba(0, 0, 0, 0.18);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.mushaf-drawer.open {
+  transform: translateX(0);
+  visibility: visible;
+}
+
+.mushaf-drawer-head {
+  flex-shrink: 0;
+  padding: 12px 14px 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mushaf-drawer-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mushaf-drawer-title-row h2 {
+  font-size: 1rem;
+  font-weight: 900;
+  color: var(--text);
+  margin: 0;
+}
+.mushaf-drawer-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mushaf-drawer-head-actions .btn-sm {
+  min-height: 36px;
+  padding: 5px 9px;
+  font-size: 0.73rem;
+}
+
+.drawer-progress-bar {
+  margin-bottom: 0;
+  padding: 8px 11px 7px;
+  border-radius: 10px;
+}
+.drawer-progress-fold {
+  margin-bottom: 0;
+}
+.drawer-progress-fold > summary {
+  padding: 6px 10px;
+  font-size: 0.76rem;
+  min-height: 40px;
+}
+.drawer-progress-fold .stats-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mushaf-drawer-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 10px calc(18px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Sleek 1-Column Surah / Juz List Rows */
+.mushaf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.mushaf-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  overflow: hidden;
+  transition: background-color 140ms, border-color 140ms;
+}
+.mushaf-row.is-current {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+}
+.mushaf-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px 10px 10px 6px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: right;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mushaf-row:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-2);
+  }
+  .mushaf-row.is-current:hover {
+    background: var(--primary-soft);
+  }
+}
+.mushaf-row-num {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.mushaf-row.is-current .mushaf-row-num {
+  background: var(--primary);
+  color: var(--primary-ink);
+  border-color: var(--primary);
+}
+.mushaf-row-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mushaf-row-title-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.mushaf-row-name {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mushaf-row-bm-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold);
+  flex-shrink: 0;
+}
+.mushaf-row-sub {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mushaf-row-pct {
+  font-size: 0.76rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+.mushaf-row-manage {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  margin-inline-end: 4px;
+  border-radius: 9px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 140ms, color 140ms, border-color 140ms;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mushaf-row-manage:hover {
+    background: var(--surface);
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+}
+.mushaf-row-bar {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  height: 3px;
+  background: var(--track);
+  display: flex;
+  pointer-events: none;
+}
+
+/* Primary Mushaf Workspace */
+.mushaf-workspace {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.reader-return-bar {
+  padding: 8px 12px 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+.reader-return-chip {
+  min-height: 38px;
+  font-weight: 800;
+}
+
+/* Non-Blocking Fresh-User Onboarding Banner */
+.onb-banner {
+  margin: 10px 12px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--hero-bg);
+  border: 1px solid var(--hero-border);
+}
+.onb-banner-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.onb-banner-sub {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin: 2px 0 0;
+}
+
+/* Compact Mushaf Top Bar */
+.mushaf-topbar {
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mushaf-topbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.mushaf-drawer-trigger {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 11px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 140ms, border-color 140ms;
+}
+.mushaf-drawer-trigger:hover {
+  border-color: var(--primary-border);
+}
+.mushaf-trigger-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.mushaf-trigger-chev {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+.mushaf-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.mushaf-status-chip {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+.mushaf-status-chip.st-mastered { background: var(--mastered-bg); color: var(--mastered); border-color: var(--mastered-border); }
+.mushaf-status-chip.st-shaky { background: var(--shaky-bg); color: var(--shaky); border-color: var(--shaky-border); }
+.mushaf-status-chip.st-weak { background: var(--weak-bg); color: var(--weak); border-color: var(--weak-border); }
+
+#btnFocusToggle[aria-pressed="true"] {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--primary-border);
+}
+[data-theme="dark"] #btnFocusToggle[aria-pressed="true"] {
+  color: var(--mastered);
+}
+
+.reader-body {
+  padding: 12px 12px 14px;
+}
+
+/* Mobile Tightening for Tab 1 Workspace */
+@media (max-width: 640px) {
+  .container:has(#tab-mushaf.active) {
+    padding: 8px 8px 16px;
+  }
+  .mushaf-workspace {
+    border-radius: 14px;
+  }
+  .mushaf-topbar {
+    padding: 8px 10px;
+    gap: 7px;
+  }
+  .mushaf-drawer-trigger {
+    padding: 6px 9px;
+    font-size: 0.81rem;
+    gap: 6px;
+  }
+  .mushaf-status-chip {
+    display: none;
+  }
+  .reader-body {
+    padding: 10px 8px 12px;
+  }
+  .mushaf-workspace .reader-bottom-stack {
+    padding-bottom: 10px;
+  }
+}
+
+/* Desktop (>= 1024px): Persistent Collapsible Right-Hand Sidebar + Centered Mushaf */
+@media (min-width: 1024px) {
+  .mushaf-shell {
+    display: grid;
+    grid-template-columns: 332px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .mushaf-shell.sidebar-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mushaf-drawer-backdrop {
+    display: none !important;
+  }
+  .mushaf-drawer {
+    position: sticky;
+    top: 76px;
+    right: auto;
+    bottom: auto;
+    width: 100%;
+    height: calc(100dvh - 96px);
+    max-height: calc(100dvh - 96px);
+    transform: none !important;
+    visibility: visible !important;
+    z-index: 10;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: none;
+    overflow: hidden;
+    padding-top: 0;
+  }
+  .mushaf-shell.sidebar-collapsed .mushaf-drawer {
+    display: none;
+  }
+  .mushaf-workspace {
+    max-width: 820px;
+    width: 100%;
+    margin-inline: auto;
+  }
+}
+
+/* Focus / Zen Mode (Distraction-Free Full-Screen Reading) */
+body.mushaf-focus-mode {
+  padding-bottom: 0;
+}
+body.mushaf-focus-mode .topbar,
+body.mushaf-focus-mode .desktop-nav,
+body.mushaf-focus-mode .mobile-nav,
+body.mushaf-focus-mode .demo-banner,
+body.mushaf-focus-mode #mushafDrawer,
+body.mushaf-focus-mode #mushafDrawerBackdrop {
+  display: none !important;
+}
+body.mushaf-focus-mode .container {
+  max-width: 840px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 10px calc(14px + env(safe-area-inset-bottom, 0px));
+}
+body.mushaf-focus-mode .mushaf-shell {
+  display: block;
+}

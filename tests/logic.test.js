@@ -683,3 +683,35 @@ test('Wave 3 helpers: toArabicIndic, getJuzForPage, isSinglePageSurah, and Demo 
   assert.equal(run(`generateAnalysisReport().includes('وضع المعاينة التجريبية')`), false);
   assert.equal(run(`(isDemoMode = true, generateAnalysisReport().includes('وضع المعاينة التجريبية'))`), true);
 });
+
+test('Tab 1 Mushaf redesign: lastReadPage persistence, smart Surah target page, and cross-tab return origin', () => {
+  const { run, store } = loadApp();
+  // Default fresh user resolves to Page 1
+  assert.equal(run(`resolveInitialMushafPage({ settings: {}, pages: {} }, 0)`), 1);
+  // Falls back to weak > shaky > first memorized page when no lastReadPage is set
+  assert.equal(run(`resolveInitialMushafPage({ settings: {}, pages: { 50: { status: 'mastered' }, 96: { status: 'weak' } } }, 0)`), 96);
+  assert.equal(run(`resolveInitialMushafPage({ settings: {}, pages: { 50: { status: 'mastered' }, 77: { status: 'shaky' } } }, 0)`), 77);
+  // Legacy LAST_PAGE_KEY respected if settings.lastReadPage is unset
+  assert.equal(run(`resolveInitialMushafPage({ settings: {}, pages: { 96: { status: 'weak' } } }, 42)`), 42);
+  // saveLastReadPage persists to both state.settings.lastReadPage and LAST_PAGE_KEY
+  run(`saveLastReadPage(96)`);
+  assert.equal(run(`state.settings.lastReadPage`), 96);
+  assert.equal(run(`getLastReadPage()`), 96);
+  assert.equal(store.miqyas_last_page_v1, '96');
+  assert.equal(run(`resolveInitialMushafPage(state, 1)`), 96);
+
+  // Smart Surah target page prefers weak > shaky > bookmark > overdue > start
+  run(`state.pages[77] = { status: 'mastered', lastReviewed: todayStr() }`);
+  run(`state.pages[80] = { status: 'shaky', lastReviewed: todayStr() }`);
+  run(`state.pages[85] = { status: 'weak', lastReviewed: todayStr() }`);
+  assert.deepEqual(run(`getSmartPageForUnit(77, 106, {})`), { page: 85, reason: 'weak' });
+  run(`state.pages[85].status = 'mastered'`);
+  assert.deepEqual(run(`getSmartPageForUnit(77, 106, {})`), { page: 80, reason: 'shaky' });
+  assert.deepEqual(run(`getSmartPageForUnit(1, 1, {})`), { page: 1, reason: 'start' });
+
+  // Cross-tab return origin helper
+  assert.deepEqual(run(`buildReaderReturnOrigin('quiz')`), { tab: 'quiz', label: 'العودة إلى اختبرني' });
+  assert.deepEqual(run(`buildReaderReturnOrigin('review')`), { tab: 'review', label: 'العودة إلى ورد اليوم' });
+  assert.deepEqual(run(`buildReaderReturnOrigin('mutashabihat')`), { tab: 'mutashabihat', label: 'العودة إلى المتشابهات' });
+  assert.equal(run(`buildReaderReturnOrigin('mushaf')`), null);
+});

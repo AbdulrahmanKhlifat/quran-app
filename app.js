@@ -30,7 +30,8 @@ function defaultState() {
       tajweedFilter: 'all',
       reciter: 'Husary_Muallim_128kbps',
       audioSpeed: 1,
-      audioRepeat: 1
+      audioRepeat: 1,
+      lastReadPage: 0
     },
     dailyLog: {}
   };
@@ -109,6 +110,19 @@ let wakeLockSentinel = null;
 let celebratedGoalDate = '';
 let onboardingDoneLabel = '';
 let onboardingFirstPage = 1;
+let onboardingBannerDismissed = false;
+let readerReturnOrigin = null; // { tab, label } | null
+let mushafFocusMode = false;
+let mushafDrawerOpen = false;
+let desktopSidebarCollapsed = false;
+let mushafDrawerOpener = null;
+
+function dismissOnboardingBanner() {
+  onboardingBannerDismissed = true;
+  onboardingDoneLabel = '';
+  const el = document.getElementById('heroOnboarding');
+  if (el) el.style.display = 'none';
+}
 
 function getDismissedHints() {
   try { return JSON.parse(localStorage.getItem(HINTS_STORAGE_KEY) || '{}') || {}; }
@@ -712,19 +726,188 @@ function getSmartPageForUnit(start, end, bmMap = null) {
 }
 
 function getLastReadPage() {
+  const fromSettings = Number(state?.settings?.lastReadPage || 0);
+  if (fromSettings >= 1 && fromSettings <= 604) return fromSettings;
   try {
     const p = parseInt(localStorage.getItem(LAST_PAGE_KEY) || '', 10);
     return (p >= 1 && p <= 604) ? p : 0;
   } catch { return 0; }
 }
 
+function resolveInitialMushafPage(stateObj = state, storedLastPage = 0) {
+  const fromSettings = Number(stateObj?.settings?.lastReadPage || 0);
+  if (Number.isInteger(fromSettings) && fromSettings >= 1 && fromSettings <= 604) return fromSettings;
+  const fromLegacy = Number(storedLastPage || 0);
+  if (Number.isInteger(fromLegacy) && fromLegacy >= 1 && fromLegacy <= 604) return fromLegacy;
+  const pages = stateObj?.pages || {};
+  const memorizedPages = Object.entries(pages)
+    .filter(([k, v]) => isPageNumber(Number(k)) && v && v.status && v.status !== 'none')
+    .map(([k, v]) => ({ page: Number(k), status: v.status }))
+    .sort((a, b) => a.page - b.page);
+  if (memorizedPages.length) {
+    const weak = memorizedPages.find(x => x.status === 'weak');
+    if (weak) return weak.page;
+    const shaky = memorizedPages.find(x => x.status === 'shaky');
+    if (shaky) return shaky.page;
+    return memorizedPages[0].page;
+  }
+  return 1;
+}
+
 function saveLastReadPage(p) {
-  try { localStorage.setItem(LAST_PAGE_KEY, String(p)); } catch {}
+  const page = Number(p);
+  if (!Number.isInteger(page) || page < 1 || page > 604) return;
+  if (state && state.settings) state.settings.lastReadPage = page;
+  try { localStorage.setItem(LAST_PAGE_KEY, String(page)); } catch {}
+  if (!isDemoMode) saveState();
 }
 
 function continueLastRead() {
-  const p = getLastReadPage() || 1;
+  const p = resolveInitialMushafPage(state, getLastReadPage());
   openPageReader(p);
+}
+
+const TAB_RETURN_LABELS = {
+  review: 'العودة إلى ورد اليوم',
+  quiz: 'العودة إلى اختبرني',
+  mutashabihat: 'العودة إلى المتشابهات',
+  backup: 'العودة إلى بياناتي'
+};
+
+function buildReaderReturnOrigin(fromTab) {
+  if (!fromTab || fromTab === 'mushaf') return null;
+  const label = TAB_RETURN_LABELS[fromTab];
+  return label ? { tab: fromTab, label } : null;
+}
+
+function getActiveTabName() {
+  const activeSec = document.querySelector('.view-section.active');
+  return (typeof activeSec?.id === 'string' && activeSec.id.startsWith('tab-')) ? activeSec.id.slice(4) : 'mushaf';
+}
+
+function syncReaderReturnBar() {
+  const bar = document.getElementById('readerReturnBar');
+  const chip = document.getElementById('readerReturnChip');
+  if (!bar || !chip) return;
+  if (readerReturnOrigin && getActiveTabName() === 'mushaf') {
+    chip.textContent = `← ${readerReturnOrigin.label}`;
+    bar.style.display = 'flex';
+  } else {
+    bar.style.display = 'none';
+  }
+}
+
+function returnFromMushafReader() {
+  if (!readerReturnOrigin) return;
+  const target = readerReturnOrigin.tab;
+  readerReturnOrigin = null;
+  syncReaderReturnBar();
+  switchTab(target, true);
+}
+
+function isDesktopDrawerMode() {
+  return Boolean(window.matchMedia && window.matchMedia('(min-width: 1024px)').matches);
+}
+
+function syncMushafDrawerA11y() {
+  const drawer = document.getElementById('mushafDrawer');
+  const backdrop = document.getElementById('mushafDrawerBackdrop');
+  const shell = document.getElementById('mushafShell');
+  const trigger = document.getElementById('mushafDrawerTriggerBtn');
+  if (!drawer) return;
+
+  const isDesktop = isDesktopDrawerMode();
+  if (isDesktop) {
+    mushafDrawerOpen = false;
+    drawer.classList.remove('open');
+    backdrop?.classList.remove('open');
+    drawer.setAttribute('role', 'complementary');
+    drawer.removeAttribute('aria-modal');
+    if (shell) shell.classList.toggle('sidebar-collapsed', desktopSidebarCollapsed);
+    if (trigger) trigger.setAttribute('aria-expanded', desktopSidebarCollapsed ? 'false' : 'true');
+  } else {
+    if (shell) shell.classList.remove('sidebar-collapsed');
+    drawer.classList.toggle('open', mushafDrawerOpen);
+    backdrop?.classList.toggle('open', mushafDrawerOpen);
+    if (mushafDrawerOpen) {
+      drawer.setAttribute('role', 'dialog');
+      drawer.setAttribute('aria-modal', 'true');
+    } else {
+      drawer.removeAttribute('role');
+      drawer.removeAttribute('aria-modal');
+    }
+    if (trigger) trigger.setAttribute('aria-expanded', mushafDrawerOpen ? 'true' : 'false');
+  }
+  if (typeof syncLayerInertState === 'function') syncLayerInertState();
+}
+
+function scrollCurrentRowIntoView() {
+  requestAnimationFrame(() => {
+    const cur = document.querySelector('#mushafDrawer .mushaf-row.is-current');
+    if (cur && typeof cur.scrollIntoView === 'function') {
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      cur.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
+    }
+  });
+}
+
+function openMushafDrawer() {
+  if (isDesktopDrawerMode()) {
+    desktopSidebarCollapsed = false;
+    syncMushafDrawerA11y();
+    scrollCurrentRowIntoView();
+    return;
+  }
+  if (mushafDrawerOpen) return;
+  mushafDrawerOpener = document.activeElement;
+  mushafDrawerOpen = true;
+  renderMushaf();
+  syncMushafDrawerA11y();
+  scrollCurrentRowIntoView();
+  document.getElementById('mushafDrawerCloseBtn')?.focus({ preventScroll: true });
+}
+
+function closeMushafDrawer() {
+  if (isDesktopDrawerMode()) {
+    desktopSidebarCollapsed = true;
+    syncMushafDrawerA11y();
+    return;
+  }
+  if (!mushafDrawerOpen) return;
+  mushafDrawerOpen = false;
+  syncMushafDrawerA11y();
+  const prev = mushafDrawerOpener;
+  mushafDrawerOpener = null;
+  if (prev && !prev.closest?.('[inert]')) prev.focus?.({ preventScroll: true });
+}
+
+function toggleMushafDrawer(force) {
+  if (isDesktopDrawerMode()) {
+    desktopSidebarCollapsed = typeof force === 'boolean' ? !force : !desktopSidebarCollapsed;
+    syncMushafDrawerA11y();
+    if (!desktopSidebarCollapsed) scrollCurrentRowIntoView();
+    return;
+  }
+  const shouldOpen = typeof force === 'boolean' ? force : !mushafDrawerOpen;
+  if (shouldOpen) openMushafDrawer();
+  else closeMushafDrawer();
+}
+
+function selectDrawerUnit(pageNum) {
+  if (!isDesktopDrawerMode() && mushafDrawerOpen) closeMushafDrawer();
+  openPageReader(pageNum);
+}
+
+function toggleFocusMode(force) {
+  const next = typeof force === 'boolean' ? force : !mushafFocusMode;
+  mushafFocusMode = next;
+  document.body?.classList?.toggle('mushaf-focus-mode', next);
+  const btn = document.getElementById('btnFocusToggle');
+  if (btn) {
+    btn.setAttribute('aria-pressed', next ? 'true' : 'false');
+    btn.textContent = next ? 'إنهاء التركيز' : 'تركيز';
+  }
+  if (next && mushafDrawerOpen) closeMushafDrawer();
 }
 
 function isPageOverdue(p) {
@@ -866,8 +1049,14 @@ function toggleTheme() {
   applyTheme();
 }
 
-function switchTab(tab, skipScroll = false) {
-  if (audioState && audioState.playing && !readerPage) stopAudioPlayback();
+function switchTab(tab, skipScroll = false, preserveReturn = false) {
+  if (tab !== 'mushaf') {
+    if (audioState && audioState.playing) stopAudioPlayback();
+    if (mushafFocusMode) toggleFocusMode(false);
+    if (mushafDrawerOpen) closeMushafDrawer();
+  }
+  if (!preserveReturn) readerReturnOrigin = null;
+
   document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
   document.getElementById('tab-' + tab).classList.add('active');
   document.querySelectorAll('.dtab, .mtab').forEach(b => {
@@ -877,10 +1066,12 @@ function switchTab(tab, skipScroll = false) {
     else b.removeAttribute('aria-current');
   });
 
-  const dash = document.getElementById('dashboardHeader');
-  if (dash) dash.style.display = (tab === 'mushaf') ? '' : 'none';
+  syncReaderReturnBar();
 
-  if (tab === 'mushaf') renderMushaf();
+  if (tab === 'mushaf') {
+    renderMushaf();
+    if (!readerPage) openPageReader(resolveInitialMushafPage(state, getLastReadPage()));
+  }
   if (tab === 'review') { renderReview(); syncHintVisibility('review'); }
   if (tab === 'quiz') { syncHintVisibility('quiz'); syncQuizSetupUI(); }
   if (tab === 'mutashabihat') { renderMutLibrary(); renderMyMutashabihat(); }
@@ -889,17 +1080,15 @@ function switchTab(tab, skipScroll = false) {
 }
 
 function openBookmarksView() {
-  const alreadyOnMushaf = document.getElementById('tab-mushaf')?.classList.contains('active');
+  const alreadyOnMushaf = getActiveTabName() === 'mushaf';
   switchTab('mushaf', alreadyOnMushaf);
   setMushafMode('bookmarks');
+  openMushafDrawer();
   const fold = document.getElementById('mushafFiltersFold');
   if (fold) fold.open = true;
   requestAnimationFrame(() => {
-    const target = document.getElementById('bookmarksListContainer');
-    if (target) {
-      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
-    }
+    const listWrap = document.getElementById('mushafDrawerList');
+    if (listWrap) listWrap.scrollTop = 0;
   });
 }
 
@@ -923,53 +1112,32 @@ function renderGlobalStats() {
   const { streak } = getStreakData();
   const streakUnit = streak === 1 ? 'يوم' : streak === 2 ? 'يومان' : (streak >= 3 && streak <= 10) || streak === 0 ? 'أيام' : 'يوماً';
 
-  const lastP = getLastReadPage();
-  const crBtn = document.getElementById('continueReadBtn');
-  if (crBtn) {
-    crBtn.style.display = 'inline-flex';
-    document.getElementById('continueReadLabel').textContent = lastP ? `متابعة القراءة ص ${lastP}` : 'افتح المصحف';
-  }
-
-  // New user: clear 2-step inline onboarding flow (1. Pick memorized -> 2. Start today's review)
-  const isFresh = !isDemoMode && st.memorized === 0;
+  // New user: calm, non-blocking inline onboarding banner above Page 1
+  const isFresh = !isDemoMode && st.memorized === 0 && !onboardingBannerDismissed;
   const showStep2 = !isDemoMode && Boolean(onboardingDoneLabel) && st.memorized > 0;
   const showOnboarding = isFresh || showStep2;
   const onbBox = document.getElementById('heroOnboarding');
-  const mainActions = document.getElementById('heroMainActions');
-  const heroTitle = document.getElementById('heroTitle');
 
-  if (showOnboarding && onbBox) {
-    if (heroTitle) heroTitle.textContent = 'رحلتك مع القرآن';
-    document.getElementById('heroSub').textContent = isFresh
-      ? 'ابدأ في 10 ثوانٍ: اختر مقدار حفظك لنجهّز لك وردك اليومي فوراً.'
-      : '';
-    if (mainActions) mainActions.style.display = 'none';
-    onbBox.style.display = 'block';
-    const s1 = document.getElementById('onbStep1');
-    const s2 = document.getElementById('onbStep2');
-    if (s1) s1.style.display = showStep2 ? 'none' : 'block';
-    if (s2) s2.style.display = showStep2 ? 'block' : 'none';
-    const confirmEl = document.getElementById('onbConfirmText');
-    if (confirmEl && showStep2) {
-      confirmEl.textContent = `تم حفظ «${onboardingDoneLabel}» (${st.memorized} صفحة). وردك اليومي جاهز للبدء.`;
+  if (onbBox) {
+    onbBox.style.display = showOnboarding ? 'block' : 'none';
+    if (showOnboarding) {
+      const s1 = document.getElementById('onbStep1');
+      const s2 = document.getElementById('onbStep2');
+      if (s1) s1.style.display = showStep2 ? 'none' : 'block';
+      if (s2) s2.style.display = showStep2 ? 'block' : 'none';
+      const confirmEl = document.getElementById('onbConfirmText');
+      if (confirmEl && showStep2) {
+        confirmEl.textContent = `تم حفظ «${onboardingDoneLabel}» (${st.memorized} صفحة). وردك اليومي جاهز للبدء.`;
+      }
     }
-  } else {
-    if (onbBox) onbBox.style.display = 'none';
-    if (mainActions) mainActions.style.display = 'flex';
-    if (heroTitle) heroTitle.textContent = dueCount ? 'وردك اليومي جاهز' : 'رحلتك مع القرآن';
-    document.getElementById('heroSub').textContent = dueCount
-      ? `لديك ${dueCount} صفحة جاهزة للمراجعة اليوم.`
-      : 'لا توجد مراجعة مستحقة اليوم. بارك الله في حفظك.';
-    document.getElementById('heroCtaLabel').textContent = dueCount ? 'ابدأ ورد اليوم' : 'اختبر حفظك الآن';
-    document.getElementById('heroCta').onclick = () => switchTab(dueCount ? 'review' : 'quiz');
-    document.getElementById('heroDemoBtn').style.display = 'none';
   }
 
-  // Compact top snapshot + collapsible secondary details (hidden when fresh)
+  // Compact top snapshot + collapsible secondary details inside Drawer (hidden when fresh)
+  const hideStats = !isDemoMode && st.memorized === 0;
   const compactBar = document.getElementById('homeCompactBar');
   const moreFold = document.getElementById('homeProgressDetails');
   if (compactBar) {
-    compactBar.style.display = isFresh ? 'none' : 'block';
+    compactBar.style.display = hideStats ? 'none' : 'block';
     const mEl = document.getElementById('compactMemText');
     const pEl = document.getElementById('compactPctText');
     const sEl = document.getElementById('compactStreakText');
@@ -979,9 +1147,11 @@ function renderGlobalStats() {
     if (sEl) sEl.textContent = `التزام ${streak} ${streakUnit}`;
     if (fEl) fEl.style.width = `${st.score}%`;
   }
-  if (moreFold) moreFold.style.display = isFresh ? 'none' : 'block';
-  document.getElementById('statsGrid').style.display = isFresh ? 'none' : '';
-  document.getElementById('overallBarWrap').style.display = isFresh ? 'none' : '';
+  if (moreFold) moreFold.style.display = hideStats ? 'none' : 'block';
+  const statsGridEl = document.getElementById('statsGrid');
+  const overallWrapEl = document.getElementById('overallBarWrap');
+  if (statsGridEl) statsGridEl.style.display = hideStats ? 'none' : '';
+  if (overallWrapEl) overallWrapEl.style.display = hideStats ? 'none' : '';
 
   // Badges
   const topBm = document.getElementById('topBmCount');
@@ -1045,7 +1215,7 @@ function setMushafMode(mode) {
   document.getElementById('modeBookmarks').classList.toggle('active', mode === 'bookmarks');
   document.getElementById('filterPills').style.display = mode === 'bookmarks' ? 'none' : 'flex';
   document.getElementById('bmFilterPills').style.display = mode === 'bookmarks' ? 'flex' : 'none';
-  document.getElementById('mushafGrid').style.display = mode === 'bookmarks' ? 'none' : 'grid';
+  document.getElementById('mushafGrid').style.display = mode === 'bookmarks' ? 'none' : 'flex';
   document.getElementById('bookmarksListContainer').style.display = mode === 'bookmarks' ? 'block' : 'none';
   renderMushaf();
 }
@@ -1092,7 +1262,7 @@ function updateQuickJumpBar(rawQ) {
   const p = isPureNum ? parseInt(digits, 10) : 0;
   if (p >= 1 && p <= 604) {
     const names = getSurahsForPage(p).map(s => s.name).join(' / ');
-    bar.innerHTML = `<span>انتقال سريع: <b>صفحة ${p}</b> (${escapeHtml(names)})</span><button type="button" class="btn btn-primary btn-sm" onclick="openPageReader(${p})">فتح للقراءة</button>`;
+    bar.innerHTML = `<span>انتقال سريع: <b>صفحة ${p}</b> (${escapeHtml(names)})</span><button type="button" class="btn btn-primary btn-sm" onclick="selectDrawerUnit(${p})">فتح</button>`;
     bar.classList.add('show');
   } else {
     bar.classList.remove('show');
@@ -1100,7 +1270,8 @@ function updateQuickJumpBar(rawQ) {
 }
 
 function renderMushaf() {
-  const rawQ = document.getElementById('searchInput').value;
+  const searchEl = document.getElementById('searchInput');
+  const rawQ = searchEl ? searchEl.value : '';
   updateQuickJumpBar(rawQ);
   if (mushafMode === 'bookmarks') {
     renderBookmarksList();
@@ -1113,6 +1284,8 @@ function renderMushaf() {
   const type = mushafMode === 'surahs' ? 'surah' : 'juz';
   const bmMap = getBookmarksCountMap();
   const container = document.getElementById('mushafGrid');
+  if (!container) return;
+  const curPage = readerPage || resolveInitialMushafPage(state, getLastReadPage());
   let html = '';
 
   list.forEach(item => {
@@ -1136,40 +1309,48 @@ function renderMushaf() {
     const sPct = (st.shaky / st.total * 100).toFixed(1);
     const wPct = (st.weak / st.total * 100).toFixed(1);
     const pctColor = st.score >= 85 ? 'var(--mastered)' : st.score >= 50 ? 'var(--shaky)' : st.score > 0 ? 'var(--weak)' : 'var(--muted)';
-
-    let badges = '';
-    if (st.weak > 0) badges += `<span class="tag tag-w">ضعيف ${st.weak}</span>`;
-    if (st.shaky > 0) badges += `<span class="tag tag-s">تحتاج تثبيت ${st.shaky}</span>`;
-    if (bmInUnit > 0) badges += `<span class="tag tag-b">معلّمة ${bmInUnit}</span>`;
-    if (st.overdue > 0) badges += `<span class="tag tag-o">متأخرة ${st.overdue}</span>`;
-    if (st.mastered === st.total && st.overdue === 0 && bmInUnit === 0) badges += `<span class="tag tag-m">متقن ✓</span>`;
-
     const smart = getSmartPageForUnit(item.start, item.end, bmMap);
-    const isUrgent = smart.reason === 'weak' || smart.reason === 'shaky' || smart.reason === 'bookmark';
-    const readLabel = isUrgent ? `مراجعة ص ${smart.page}` : `قراءة ص ${smart.page}`;
+    const isCurrent = curPage >= item.start && curPage <= item.end;
+    const titlePrefix = mushafMode === 'surahs' ? 'سورة ' : '';
+    const unitDisplayName = `${titlePrefix}${item.name}`;
+    const pageRangeTxt = `ص ${item.start}${item.end > item.start ? '–' + item.end : ''}`;
 
     html += `
-      <div class="surah-card" onclick="openUnitModal('${type}', ${item.id})">
-        <div class="surah-top">
-          <button type="button" class="surah-name">${mushafMode === 'surahs' ? 'سورة ' : ''}${item.name}</button>
-          <span class="surah-num">${item.id}</span>
-        </div>
-        <div class="surah-meta">
-          <span>ص ${item.start}${item.end > item.start ? '–' + item.end : ''} (${st.total})</span>
-          <span class="surah-pct" style="color:${pctColor}">${st.score}%</span>
-        </div>
-        <div class="mini-bar">
+      <div class="mushaf-row ${isCurrent ? 'is-current' : ''}">
+        <button type="button" class="mushaf-row-main" onclick="selectDrawerUnit(${smart.page})">
+          <span class="mushaf-row-num" aria-hidden="true">${item.id}</span>
+          <span class="mushaf-row-info">
+            <span class="mushaf-row-title-line">
+              <span class="mushaf-row-name">${escapeHtml(unitDisplayName)}</span>
+              ${bmInUnit > 0 ? `<span class="mushaf-row-bm-dot" title="${bmInUnit} آية معلّمة" aria-label="${bmInUnit} آية معلّمة"></span>` : ''}
+            </span>
+            <span class="mushaf-row-sub">
+              <span>${pageRangeTxt}</span>
+              ${st.weak > 0 ? `<span style="color:var(--weak);">· ضعيف ${st.weak}</span>` : (st.shaky > 0 ? `<span style="color:var(--shaky);">· تثبيت ${st.shaky}</span>` : '')}
+            </span>
+          </span>
+          <span class="mushaf-row-pct" style="color:${pctColor}">${st.score}%</span>
+        </button>
+        <button type="button" class="mushaf-row-manage" onclick="openUnitModal('${type}', ${item.id})"
+          aria-label="إدارة صفحات ${escapeAttr(unitDisplayName)}" title="إدارة الصفحات والفرشاة">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1" />
+            <rect x="14" y="3" width="7" height="7" rx="1" />
+            <rect x="14" y="14" width="7" height="7" rx="1" />
+            <rect x="3" y="14" width="7" height="7" rx="1" />
+          </svg>
+        </button>
+        <div class="mushaf-row-bar" aria-hidden="true">
           <div class="seg-m" style="width:${mPct}%"></div>
           <div class="seg-s" style="width:${sPct}%"></div>
           <div class="seg-w" style="width:${wPct}%"></div>
         </div>
-        <div class="badge-row">${badges}</div>
-        <button type="button" class="surah-read-btn ${isUrgent ? 'urgent' : ''}" onclick="event.stopPropagation(); openPageReader(${smart.page})">${readLabel}</button>
       </div>
     `;
   });
 
-  container.innerHTML = html || `<div class="empty-state" style="grid-column:1/-1;">لا توجد نتائج مطابقة للبحث أو الفلتر الحالي.</div>`;
+  container.innerHTML = html || `<div class="empty-state">لا توجد نتائج مطابقة للبحث أو الفلتر الحالي.</div>`;
 }
 
 function renderBookmarksList() {
@@ -3215,8 +3396,22 @@ async function loadMutComparePage(pageNum, targetId) {
 async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
   stopAudioPlayback();
   resetListenerSessionState();
+
+  const prevTab = getActiveTabName();
   readerPage = Math.max(1, Math.min(604, Number(pageNum)));
   const currentReqPage = readerPage;
+
+  if (prevTab !== 'mushaf') {
+    readerReturnOrigin = buildReaderReturnOrigin(prevTab);
+    if (document.getElementById('unitModal')?.classList.contains('open')) closeUnitModal();
+    if (document.getElementById('fullMapModal')?.classList.contains('open')) closeFullMapModal();
+    switchTab('mushaf', false, true);
+  } else {
+    if (document.getElementById('unitModal')?.classList.contains('open')) closeUnitModal();
+    if (document.getElementById('fullMapModal')?.classList.contains('open')) closeFullMapModal();
+    if (!isDesktopDrawerMode() && mushafDrawerOpen) closeMushafDrawer();
+  }
+
   if (!isDemoMode) saveLastReadPage(readerPage);
   readerSelectedKey = highlightAyahKey;
   readerActiveTjRule = null;
@@ -3225,19 +3420,21 @@ async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
   readerMutExpanded = false;
   readerTajweedMap = null;
   readerAyahs = [];
-  document.getElementById('readerModal').classList.add('open');
   document.getElementById('ayahEditorContainer').innerHTML = '';
   document.getElementById('tajweedExplainContainer').innerHTML = '';
   applyReaderFontSize();
   syncReaderPaperUI();
   syncReaderHeader();
+  syncReaderReturnBar();
   syncTajweedUI();
   syncAudioBarUI();
   renderReaderMutBar();
+  renderMushaf();
   syncWakeLock();
 
   const sheet = document.getElementById('mushafSheet');
-  sheet.closest('.modal-body').scrollTop = 0;
+  const readerBody = document.getElementById('readerBody');
+  if (readerBody) readerBody.scrollTop = 0;
   sheet.classList.remove('slide-next', 'slide-prev');
   sheet.innerHTML = `<div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.92rem;">جاري تحميل نص صفحة ${readerPage} من المصحف...</div>`;
 
@@ -3271,19 +3468,19 @@ async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
 }
 
 function closePageReader() {
+  if (listenerSession.active) {
+    cancelListenerMode();
+    return;
+  }
+  if (mushafFocusMode) toggleFocusMode(false);
+  if (readerReturnOrigin) {
+    returnFromMushafReader();
+    return;
+  }
   stopAudioPlayback();
-  resetListenerSessionState();
-  closeListenerSummary();
-  document.getElementById('readerModal').classList.remove('open');
-  readerPage = null;
-  readerSelectedKey = null;
-  readerActiveTjRule = null;
-  readerMutExpanded = false;
-  document.getElementById('tajweedExplainContainer').innerHTML = '';
+  closeAyahEditor();
+  closeTajweedExplain();
   syncWakeLock();
-  renderAll();
-  if (activeUnit) renderUnitModal();
-  if (document.getElementById('fullMapModal')?.classList.contains('open')) renderFullMap();
 }
 
 function navigateReaderPage(delta) {
@@ -3295,11 +3492,18 @@ function navigateReaderPage(delta) {
 }
 
 function syncReaderHeader() {
-  const ss = getSurahsForPage(readerPage).map(s => 'سورة ' + s.name).join(' / ');
+  if (!readerPage) return;
+  const surahs = getSurahsForPage(readerPage);
+  const surahText = surahs.length ? ('سورة ' + surahs[0].name + (surahs.length > 1 ? ` +${surahs.length - 1}` : '')) : `صفحة ${readerPage}`;
   const pd = getPage(readerPage);
   const juzNum = (readerAyahs[0]?.juz) || getJuzForPage(readerPage);
-  document.getElementById('readerTitle').textContent = `صفحة ${readerPage}`;
-  document.getElementById('readerSub').textContent = `${ss} · الجزء ${juzNum} · ${statusArabic(pd.status)}`;
+  const titleEl = document.getElementById('readerTitle');
+  if (titleEl) titleEl.textContent = `${surahText} · ص ${readerPage} · ج ${juzNum}`;
+  const subEl = document.getElementById('readerSub');
+  if (subEl) {
+    subEl.textContent = statusArabic(pd.status);
+    subEl.className = `mushaf-status-chip ${pd.status && pd.status !== 'none' ? 'st-' + pd.status : ''}`;
+  }
 
   const maskBtn = document.getElementById('btnMaskToggle');
   if (maskBtn) {
@@ -3605,7 +3809,8 @@ function getListenerCounts(session = listenerSession) {
 
 function resetListenerSessionState() {
   listenerSession = createListenerSessionState(null);
-  document.getElementById('readerModal')?.classList.remove('listener-active');
+  document.getElementById('mushafReaderWorkspace')?.classList.remove('listener-active');
+  document.body?.classList?.remove('listener-fullscreen');
 }
 
 function syncListenerUI() {
@@ -3647,8 +3852,10 @@ function startListenerMode() {
   document.getElementById('ayahEditorContainer').innerHTML = '';
   document.getElementById('tajweedExplainContainer').innerHTML = '';
 
+  if (!isDesktopDrawerMode() && mushafDrawerOpen) closeMushafDrawer();
   listenerSession = createListenerSessionState(readerPage);
-  document.getElementById('readerModal')?.classList.add('listener-active');
+  document.getElementById('mushafReaderWorkspace')?.classList.add('listener-active');
+  document.body?.classList?.add('listener-fullscreen');
   syncListenerUI();
   syncReaderHeader();
   syncTajweedUI();
@@ -3672,7 +3879,7 @@ async function navigateListenerPage(delta) {
     syncListenerUI();
     syncReaderHeader();
     renderReaderSheet();
-    const body = document.querySelector('#readerModal .modal-body');
+    const body = document.getElementById('readerBody');
     if (body) body.scrollTop = 0;
     syncWakeLock();
     haptic(8);
@@ -6697,18 +6904,17 @@ function closeTopLayer() {
   else if (isOpen('tafsirModal')) closeTafsirModal();
   else if (isOpen('guideModal')) closeGuideModal();
   else if (isOpen('shareCardModal')) closeShareCardModal();
-  else if (isOpen('readerModal')) {
-    if (listenerSession.active) {
-      const { total } = getListenerCounts();
-      if (total > 0) openListenerSummary();
-      else cancelListenerMode();
-    } else if (readerActiveTjRule) closeTajweedExplain();
-    else if (readerSelectedKey) closeAyahEditor();
-    else closePageReader();
-  }
   else if (isOpen('fullMapModal')) closeFullMapModal();
   else if (isOpen('unitModal')) closeUnitModal();
   else if (isOpen('quickFillModal')) closeQuickFill();
+  else if (!isDesktopDrawerMode() && mushafDrawerOpen) closeMushafDrawer();
+  else if (listenerSession.active) {
+    const { total } = getListenerCounts();
+    if (total > 0) openListenerSummary();
+    else cancelListenerMode();
+  } else if (readerActiveTjRule) closeTajweedExplain();
+  else if (readerSelectedKey) closeAyahEditor();
+  else if (mushafFocusMode) toggleFocusMode(false);
 }
 
 const MODAL_Z_ORDER = [
@@ -6716,7 +6922,6 @@ const MODAL_Z_ORDER = [
   'tafsirModal',
   'guideModal',
   'shareCardModal',
-  'readerModal',
   'fullMapModal',
   'unitModal',
   'quickFillModal'
@@ -6728,6 +6933,10 @@ function getActiveTopDialog() {
   for (let i = 0; i < MODAL_Z_ORDER.length; i++) {
     const el = document.getElementById(MODAL_Z_ORDER[i]);
     if (el && el.classList.contains('open')) return el;
+  }
+  if (!isDesktopDrawerMode() && mushafDrawerOpen) {
+    const drawer = document.getElementById('mushafDrawer');
+    if (drawer && drawer.classList.contains('open')) return drawer;
   }
   return null;
 }
@@ -6746,21 +6955,36 @@ function getFocusableElements(container) {
 
 function syncLayerInertState() {
   const activeDialog = getActiveTopDialog();
-  const bgTargets = [
+  const isMobileDrawerActive = activeDialog && activeDialog.id === 'mushafDrawer';
+  const outerTargets = [
     document.querySelector('.skip-link'),
     document.getElementById('demoBanner'),
     document.querySelector('header.topbar'),
     document.getElementById('desktopNav'),
-    document.getElementById('mainContent'),
     document.getElementById('mobileNav')
   ].filter(Boolean);
 
-  bgTargets.forEach(el => {
+  outerTargets.forEach(el => {
     const hide = Boolean(activeDialog);
     el.inert = hide;
     if (hide) el.setAttribute('aria-hidden', 'true');
     else el.removeAttribute('aria-hidden');
   });
+
+  const mainEl = document.getElementById('mainContent');
+  const workspaceEl = document.getElementById('mushafReaderWorkspace');
+  if (mainEl) {
+    const hideMain = Boolean(activeDialog) && !isMobileDrawerActive;
+    mainEl.inert = hideMain;
+    if (hideMain) mainEl.setAttribute('aria-hidden', 'true');
+    else mainEl.removeAttribute('aria-hidden');
+  }
+  if (workspaceEl) {
+    const hideWs = Boolean(isMobileDrawerActive);
+    workspaceEl.inert = hideWs;
+    if (hideWs) workspaceEl.setAttribute('aria-hidden', 'true');
+    else workspaceEl.removeAttribute('aria-hidden');
+  }
 
   // Never mark #toast inert; only mark non-topmost open modals inert
   MODAL_Z_ORDER.forEach(id => {
@@ -6876,7 +7100,7 @@ document.addEventListener('keydown', (e) => {
     document.activeElement.click();
     return;
   }
-  if (readerPage && !listenerSession.active && !document.getElementById('tafsirModal')?.classList.contains('open')) {
+  if (getActiveTabName() === 'mushaf' && !getActiveTopDialog() && readerPage && !listenerSession.active) {
     if (e.key === 'ArrowLeft') { e.preventDefault(); navigateReaderPage(1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); navigateReaderPage(-1); }
     else if (e.code === 'Space' && tag !== 'button' && document.activeElement?.getAttribute('role') !== 'button') {
@@ -6886,6 +7110,31 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// RTL Drawer Swipe-Right-to-Close (Mobile/Tablet) & Responsive Resize Sync
+(() => {
+  const drawer = document.getElementById('mushafDrawer');
+  if (drawer && typeof drawer.addEventListener === 'function') {
+    let sx = 0, sy = 0, active = false;
+    drawer.addEventListener('touchstart', (e) => {
+      if (isDesktopDrawerMode() || !mushafDrawerOpen || e.touches.length !== 1) return;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+      active = true;
+    }, { passive: true });
+    drawer.addEventListener('touchend', (e) => {
+      if (!active || !e.changedTouches.length) return;
+      active = false;
+      const dx = e.changedTouches[0].clientX - sx;
+      const dy = e.changedTouches[0].clientY - sy;
+      if (dx > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) closeMushafDrawer();
+    }, { passive: true });
+  }
+  if (typeof window.matchMedia === 'function') {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    if (typeof mq.addEventListener === 'function') mq.addEventListener('change', syncMushafDrawerA11y);
+  }
+})();
+
 // Boot
 purgeOldCaches();
 applyTheme();
@@ -6893,7 +7142,11 @@ syncFeedbackVisibility();
 initQuickFillSelects();
 initReciterSelect();
 updateStorageUsageUI();
+syncMushafDrawerA11y();
 renderAll();
+if (typeof fetch === 'function') {
+  openPageReader(resolveInitialMushafPage(state, getLastReadPage()));
+}
 
 // Non-blocking background hydration of bundled 604-page Mushaf after initial paint
 (() => {

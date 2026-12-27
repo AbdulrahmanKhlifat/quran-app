@@ -149,67 +149,147 @@
 
   <!-- Main Content -->
   <main class="container" id="mainContent">
-    <div id="dashboardHeader">
-      <!-- Compact Top Progress Snapshot (Hidden for new users) -->
-      <section class="home-compact-bar" id="homeCompactBar" style="display:none;">
-        <div class="home-compact-row">
-          <span class="home-compact-stat" id="compactMemText">المحفوظ 0/604</span>
-          <span class="home-compact-sep" aria-hidden="true">·</span>
-          <span class="home-compact-stat is-accent" id="compactPctText">الإتقان 0%</span>
-          <span class="home-compact-sep" aria-hidden="true">·</span>
-          <span class="home-compact-stat" id="compactStreakText">التزام 0 أيام</span>
-        </div>
-        <div class="home-compact-track" aria-hidden="true">
-          <div class="home-compact-fill" id="compactBarFill" style="width:0%"></div>
-        </div>
-      </section>
+    <!-- TAB 1: DIRECT MUSHAF WORKSPACE + RTL INDEX DRAWER -->
+    <section class="view-section active" id="tab-mushaf">
+      <div class="mushaf-shell" id="mushafShell">
+        <div class="mushaf-drawer-backdrop" id="mushafDrawerBackdrop" onclick="closeMushafDrawer()" aria-hidden="true"></div>
 
-      <!-- Hero Welcome / Primary Action Card -->
-      <section class="hero-card" id="heroCard">
-        <svg class="hero-watermark" viewBox="0 0 160 140" fill="none" stroke="currentColor" stroke-width="1.4"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path
-            d="M80 42 C62 34, 34 34, 16 44 L16 112 C34 102, 62 102, 80 110 C98 102, 126 102, 144 112 L144 44 C126 34, 98 34, 80 42 Z" />
-          <line x1="80" y1="42" x2="80" y2="110" />
-          <path d="M28 58 C44 52, 60 52, 70 57" />
-          <path d="M28 72 C44 66, 60 66, 70 71" />
-          <path d="M28 86 C44 80, 60 80, 70 85" />
-          <path d="M90 57 C100 52, 116 52, 132 58" />
-          <path d="M90 71 C100 66, 116 66, 132 72" />
-          <path d="M90 85 C100 80, 116 80, 132 86" />
-          <path d="M12 116 C38 108, 62 110, 80 118 C98 110, 122 108, 148 116" />
-          <path d="M80 18 L80 28 M62 22 L66 30 M98 22 L94 30" />
-        </svg>
-        <div class="hero-content">
-          <div class="hero-eyebrow">
-            <span class="hero-eyebrow-mark" aria-hidden="true"></span>
-            <span>رفيقك في حفظ القرآن</span>
+        <!-- RTL Index Drawer (Off-canvas < 1024px, Collapsible Sidebar >= 1024px) -->
+        <div class="mushaf-drawer" id="mushafDrawer" role="complementary" aria-labelledby="mushafDrawerTitle">
+          <div class="mushaf-drawer-head">
+            <div class="mushaf-drawer-title-row">
+              <h2 id="mushafDrawerTitle">فهرس المصحف</h2>
+              <div class="mushaf-drawer-head-actions">
+                <button type="button" class="btn btn-outline btn-sm" onclick="openFullMapModal()" title="خريطة المصحف 604 صفحة">خريطة 604</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="openQuickFill()">+ محفوظك</button>
+                <button type="button" class="close-btn" id="mushafDrawerCloseBtn" onclick="toggleMushafDrawer(false)" aria-label="إغلاق فهرس المصحف">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="search-wrap">
+              <span class="s-ico" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+              </span>
+              <input type="search" id="searchInput" class="input search-input"
+                aria-label="ابحث بسورة أو رقم صفحة من 1 إلى 604"
+                placeholder="ابحث بسورة أو رقم صفحة (1–604)" oninput="onSearchInput()" />
+            </div>
+
+            <div class="quick-jump-bar" id="quickJumpBar"></div>
+
+            <!-- Compact Progress Snapshot inside Drawer -->
+            <section class="home-compact-bar drawer-progress-bar" id="homeCompactBar" style="display:none;" aria-label="ملخص التقدم">
+              <div class="home-compact-row">
+                <span class="home-compact-stat" id="compactMemText">المحفوظ 0/604</span>
+                <span class="home-compact-sep" aria-hidden="true">·</span>
+                <span class="home-compact-stat is-accent" id="compactPctText">الإتقان 0%</span>
+                <span class="home-compact-sep" aria-hidden="true">·</span>
+                <span class="home-compact-stat" id="compactStreakText">التزام 0 أيام</span>
+              </div>
+              <div class="home-compact-track" aria-hidden="true">
+                <div class="home-compact-fill" id="compactBarFill" style="width:0%"></div>
+              </div>
+            </section>
+
+            <details class="home-more-fold drawer-progress-fold" id="homeProgressDetails" style="display:none;">
+              <summary>
+                <span>تفاصيل التقدّم وخريطة الحفظ</span>
+                <svg class="fold-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </summary>
+              <div class="home-more-body">
+                <section class="stats-grid" id="statsGrid"></section>
+                <section class="overall-bar-wrap" id="overallBarWrap">
+                  <div class="overall-bar-head">
+                    <span class="overall-bar-title">تقدّم إتقان المصحف</span>
+                    <span id="overallPctText">0%</span>
+                  </div>
+                  <div class="seg-bar">
+                    <div class="seg-m" id="segM" style="width:0%"></div>
+                    <div class="seg-s" id="segS" style="width:0%"></div>
+                    <div class="seg-w" id="segW" style="width:0%"></div>
+                  </div>
+                  <div class="overall-bar-foot">
+                    <span class="overall-count-text" id="overallCountText">0 من 604 صفحة متقنة</span>
+                    <button type="button" class="map-inline-link" onclick="openFullMapModal()">
+                      <span>خريطة 604</span>
+                    </button>
+                  </div>
+                  <div class="streak-strip" id="streakStrip"></div>
+                </section>
+              </div>
+            </details>
+
+            <div class="seg-toggle">
+              <button type="button" id="modeSurahs" class="active" onclick="setMushafMode('surahs')">السور (114)</button>
+              <button type="button" id="modeJuzs" onclick="setMushafMode('juzs')">الأجزاء (30)</button>
+              <button type="button" id="modeBookmarks" onclick="setMushafMode('bookmarks')">الآيات المعلّمة</button>
+            </div>
+
+            <details class="mushaf-filter-fold" id="mushafFiltersFold">
+              <summary>
+                <span id="mushafFilterSummary">تصفية النتائج</span>
+                <svg class="fold-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </summary>
+              <div class="mushaf-filter-body">
+                <div class="pills" id="filterPills">
+                  <button type="button" class="pill active" data-f="all" onclick="setFilter('all')">الكل</button>
+                  <button type="button" class="pill" data-f="needsWork" onclick="setFilter('needsWork')">تحتاج تثبيت</button>
+                  <button type="button" class="pill" data-f="bookmarks" onclick="setFilter('bookmarks')">فيها آيات معلّمة</button>
+                  <button type="button" class="pill" data-f="overdue" onclick="setFilter('overdue')">متأخرة المراجعة</button>
+                  <button type="button" class="pill" data-f="mastered" onclick="setFilter('mastered')">متقنة 100%</button>
+                  <button type="button" class="pill" data-f="unmemorized" onclick="setFilter('unmemorized')">غير مكتملة</button>
+                </div>
+
+                <div class="pills" id="bmFilterPills" style="display:none;">
+                  <button type="button" class="pill active" data-bf="all" onclick="setBmFilter('all')">كل العلامات</button>
+                  <button type="button" class="pill" data-bf="forget" onclick="setBmFilter('forget')">نسيان / تردد</button>
+                  <button type="button" class="pill" data-bf="mutashabih" onclick="setBmFilter('mutashabih')">متشابه</button>
+                  <button type="button" class="pill" data-bf="tajweed" onclick="setBmFilter('tajweed')">تشكيل / لحن</button>
+                  <button type="button" class="pill" data-bf="start" onclick="setBmFilter('start')">بداية آية</button>
+                  <button type="button" class="pill" data-bf="general" onclick="setBmFilter('general')">عامة</button>
+                </div>
+              </div>
+            </details>
           </div>
-          <h2 class="hero-title" id="heroTitle">رحلتك مع القرآن</h2>
-          <p class="hero-sub" id="heroSub"></p>
-          <div class="hero-actions" id="heroMainActions">
-            <button type="button" class="btn btn-primary hero-cta" id="heroCta">
-              <span id="heroCtaLabel">ابدأ ورد اليوم</span>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="19" y1="12" x2="5" y2="12" />
-                <polyline points="12 19 5 12 12 5" />
-              </svg>
-            </button>
-            <button type="button" class="btn btn-outline hero-cta" id="heroDemoBtn" style="display:none;" onclick="enterDemoMode()">جرّب بمثال</button>
-            <button type="button" class="hero-secondary-link" id="continueReadBtn" onclick="continueLastRead()">
-              <span id="continueReadLabel">افتح المصحف</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="15 18 9 12 15 6" />
-              </svg>
+
+          <div class="mushaf-drawer-list" id="mushafDrawerList">
+            <div class="mushaf-list" id="mushafGrid"></div>
+            <div id="bookmarksListContainer" style="display:none;"></div>
+          </div>
+        </div>
+
+        <!-- Primary Mushaf Reader Workspace (Single Source of Truth) -->
+        <div class="mushaf-workspace" id="mushafReaderWorkspace">
+          <!-- Cross-Tab Return Chip (shown when arriving from Review / Quiz / Mutashabihat) -->
+          <div class="reader-return-bar" id="readerReturnBar" style="display:none;">
+            <button type="button" class="btn btn-soft btn-sm reader-return-chip" id="readerReturnChip" onclick="returnFromMushafReader()">
+              <span>← العودة</span>
             </button>
           </div>
 
-          <!-- First-30-Seconds 2-Step Inline Onboarding -->
-          <div class="onb-box" id="heroOnboarding" style="display:none;">
+          <!-- Non-Blocking Fresh-User Onboarding Banner (0 memorized pages) -->
+          <div class="onb-banner" id="heroOnboarding" style="display:none;" role="region" aria-label="إعداد سريع للحفظ">
             <div id="onbStep1">
-              <div class="onb-step-label">الخطوة 1 من 2 · اختر مقدار حفظك الحالي</div>
+              <div class="onb-banner-head">
+                <div>
+                  <div class="onb-step-label">أهلاً بك في أتقن · ابدأ في 10 ثوانٍ</div>
+                  <p class="onb-banner-sub">اختر مقدار حفظك لنجهّز لك وردك اليومي، أو ابدأ القراءة مباشرة أدناه.</p>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" onclick="dismissOnboardingBanner()">تخطّي والقراءة الآن</button>
+              </div>
               <div class="onb-chips">
                 <button type="button" class="onb-chip" onclick="onboardingQuickPick(582, 604, 'جزء عمّ')">جزء عمّ</button>
                 <button type="button" class="onb-chip" onclick="onboardingQuickPick(542, 604, 'آخر 3 أجزاء')">آخر 3 أجزاء</button>
@@ -220,132 +300,166 @@
               <button type="button" class="onb-demo-link" onclick="enterDemoMode()">أو جرّب التطبيق بمثال جاهز</button>
             </div>
             <div id="onbStep2" style="display:none;">
-              <div class="onb-step-label">الخطوة 2 من 2 · تم تسجيل محفوظك</div>
+              <div class="onb-step-label">تم تسجيل محفوظك بنجاح</div>
               <p class="onb-confirm" id="onbConfirmText"></p>
               <div class="hero-actions">
-                <button type="button" class="btn btn-primary hero-cta" onclick="onboardingStartReview()">
-                  <span>ابدأ ورد اليوم الآن</span>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <line x1="19" y1="12" x2="5" y2="12" />
-                    <polyline points="12 19 5 12 12 5" />
-                  </svg>
-                </button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="onboardingStartReview()">ابدأ ورد اليوم الآن</button>
                 <button type="button" class="btn btn-outline btn-sm" onclick="openQuickFill()">تعديل المحفوظ</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="dismissOnboardingBanner()">متابعة القراءة</button>
               </div>
             </div>
           </div>
-        </div>
-      </section>
 
-      <!-- Collapsible Secondary Progress Details (Stats, Mastery Breakdown, Weekly Streak, 604 Map) -->
-      <details class="home-more-fold" id="homeProgressDetails">
-        <summary>
-          <span>تفاصيل التقدّم وخريطة الحفظ</span>
-          <svg class="fold-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="6 9 12 15 18 9" />
-          </svg>
-        </summary>
-        <div class="home-more-body">
-          <!-- Unified 4-Column Hairline Stats Bar -->
-          <section class="stats-grid" id="statsGrid"></section>
-
-          <!-- Mastery Progress & Weekly Streak -->
-          <section class="overall-bar-wrap" id="overallBarWrap">
-            <div class="overall-bar-head">
-              <span class="overall-bar-title">تقدّم إتقان المصحف</span>
-              <span id="overallPctText">0%</span>
-            </div>
-            <div class="seg-bar">
-              <div class="seg-m" id="segM" style="width:0%"></div>
-              <div class="seg-s" id="segS" style="width:0%"></div>
-              <div class="seg-w" id="segW" style="width:0%"></div>
-            </div>
-            <div class="overall-bar-foot">
-              <span class="overall-count-text" id="overallCountText">0 من 604 صفحة متقنة</span>
-              <button type="button" class="map-inline-link" onclick="openFullMapModal()">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="3" y="3" width="7" height="7" />
-                  <rect x="14" y="3" width="7" height="7" />
-                  <rect x="14" y="14" width="7" height="7" />
-                  <rect x="3" y="14" width="7" height="7" />
+          <!-- Compact Mushaf Top Bar -->
+          <div class="mushaf-topbar" id="readerNormalHead">
+            <div class="mushaf-topbar-row">
+              <button type="button" class="mushaf-drawer-trigger" id="mushafDrawerTriggerBtn"
+                onclick="toggleMushafDrawer()" aria-controls="mushafDrawer" aria-expanded="false"
+                aria-label="فتح فهرس السور والأجزاء">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round" aria-hidden="true">
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <line x1="3" y1="12" x2="21" y2="12" />
+                  <line x1="3" y1="18" x2="21" y2="18" />
                 </svg>
-                <span>خريطة الحفظ</span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                <span class="mushaf-trigger-text" id="readerTitle">سورة الفاتحة · ص 1 · ج 1</span>
+                <svg class="mushaf-trigger-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="15 18 9 12 15 6" />
+                  <polyline points="6 9 12 15 18 9" />
                 </svg>
               </button>
-            </div>
-            <div class="streak-strip" id="streakStrip"></div>
-          </section>
-        </div>
-      </details>
-    </div>
-
-    <!-- TAB 1: MUSHAF -->
-    <section class="view-section active" id="tab-mushaf">
-      <div class="section-hero section-hero-compact">
-        <div>
-          <h2>مكتبة المصحف</h2>
-        </div>
-        <button type="button" class="btn btn-outline btn-sm" onclick="openQuickFill()">+ حدّد محفوظك</button>
-      </div>
-
-      <div class="filter-panel">
-        <div class="search-wrap">
-            <span class="s-ico" aria-hidden="true">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-            </span>
-            <input type="search" id="searchInput" class="input search-input"
-              aria-label="ابحث بسورة أو رقم صفحة من 1 إلى 604"
-              placeholder="ابحث بسورة أو رقم صفحة (1–604)" oninput="onSearchInput()" />
-        </div>
-
-        <div class="quick-jump-bar" id="quickJumpBar"></div>
-
-        <div class="seg-toggle">
-          <button type="button" id="modeSurahs" class="active" onclick="setMushafMode('surahs')">السور (114)</button>
-          <button type="button" id="modeJuzs" onclick="setMushafMode('juzs')">الأجزاء (30)</button>
-          <button type="button" id="modeBookmarks" onclick="setMushafMode('bookmarks')">الآيات المعلّمة</button>
-        </div>
-
-        <details class="mushaf-filter-fold" id="mushafFiltersFold">
-          <summary>
-            <span id="mushafFilterSummary">تصفية النتائج</span>
-            <svg class="fold-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </summary>
-          <div class="mushaf-filter-body">
-            <div class="pills" id="filterPills">
-              <button type="button" class="pill active" data-f="all" onclick="setFilter('all')">الكل</button>
-              <button type="button" class="pill" data-f="needsWork" onclick="setFilter('needsWork')">تحتاج تثبيت</button>
-              <button type="button" class="pill" data-f="bookmarks" onclick="setFilter('bookmarks')">فيها آيات معلّمة</button>
-              <button type="button" class="pill" data-f="overdue" onclick="setFilter('overdue')">متأخرة المراجعة</button>
-              <button type="button" class="pill" data-f="mastered" onclick="setFilter('mastered')">متقنة 100%</button>
-              <button type="button" class="pill" data-f="unmemorized" onclick="setFilter('unmemorized')">غير مكتملة</button>
+              <div class="mushaf-topbar-right">
+                <span class="mushaf-status-chip" id="readerSub">غير محفوظ</span>
+                <button type="button" class="btn btn-outline btn-sm" id="btnFocusToggle" onclick="toggleFocusMode()" aria-pressed="false" title="وضع القراءة الهادئ بدون تشتيت">تركيز</button>
+              </div>
             </div>
 
-            <div class="pills" id="bmFilterPills" style="display:none;">
-              <button type="button" class="pill active" data-bf="all" onclick="setBmFilter('all')">كل العلامات</button>
-              <button type="button" class="pill" data-bf="forget" onclick="setBmFilter('forget')">نسيان / تردد</button>
-              <button type="button" class="pill" data-bf="mutashabih" onclick="setBmFilter('mutashabih')">متشابه</button>
-              <button type="button" class="pill" data-bf="tajweed" onclick="setBmFilter('tajweed')">تشكيل / لحن</button>
-              <button type="button" class="pill" data-bf="start" onclick="setBmFilter('start')">بداية آية</button>
-              <button type="button" class="pill" data-bf="general" onclick="setBmFilter('general')">عامة</button>
+            <div class="reader-toolbar">
+              <div class="actions-row">
+                <button type="button" class="btn btn-outline btn-sm" id="btnTajweedToggle" onclick="toggleTajweedMode()">تجويد</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnAudioToggle" onclick="toggleAudioBar()">استماع</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnListenerToggle" onclick="startListenerMode()">وضع المُسمّع</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnPaperToggle" style="display:none;" onclick="toggleReaderPaper()" title="تبديل خلفية ورق المصحف">ورق مصحف</button>
+                <div class="font-stepper" title="تغيير حجم خط المصحف">
+                  <button type="button" onclick="adjustReaderFont(1)" aria-label="تكبير الخط">أ+</button>
+                  <button type="button" onclick="adjustReaderFont(-1)" aria-label="تصغير الخط">أ-</button>
+                </div>
+              </div>
             </div>
           </div>
-        </details>
-      </div>
 
-      <div class="items-grid" id="mushafGrid"></div>
-      <div id="bookmarksListContainer" style="display:none;"></div>
+          <!-- Sticky Listener Mode Top Bar (shown only when Listener Mode is active) -->
+          <div class="modal-head listener-topbar" id="listenerTopBar" style="display:none;">
+            <div class="listener-top-meta">
+              <span class="listener-scope-badge" id="listenerScopeBadge" style="display:none;"></span>
+              <div class="listener-counters" id="listenerCounters">
+                <span class="lc-mistake">أخطاء: <b>0</b></span>
+                <span class="lc-sep" aria-hidden="true">·</span>
+                <span class="lc-hesitation">تردد: <b>0</b></span>
+              </div>
+            </div>
+            <div class="listener-top-actions">
+              <div class="font-stepper listener-font-stepper" title="تغيير حجم خط المصحف">
+                <button type="button" onclick="adjustReaderFont(1)" aria-label="تكبير الخط">أ+</button>
+                <button type="button" onclick="adjustReaderFont(-1)" aria-label="تصغير الخط">أ-</button>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" onclick="openListenerSummary()">إنهاء التسميع</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="cancelListenerMode()">إلغاء</button>
+            </div>
+          </div>
+
+          <div class="reader-body" id="readerBody">
+            <div class="listener-helper" id="listenerHelper" style="display:none;">
+              اضغط على الآية مرة للتردد، مرتين للخطأ، وثالثة لإلغاء التحديد.
+            </div>
+
+            <div class="tajweed-bar" id="tajweedBar" style="display:none;">
+              <div class="tajweed-bar-head">
+                <span>اختر حكماً أو أكثر لإبرازه، واضغط على أي حرف ملوّن لشرحه</span>
+                <span id="tajweedStatusNote" style="color:var(--primary);"></span>
+              </div>
+              <div class="tajweed-pills" id="tajweedFilterPills">
+                <button type="button" class="tajweed-pill active" data-tjf="all" aria-pressed="true" onclick="setTajweedFilter('all')">الكل</button>
+                <button type="button" class="tajweed-pill" data-tjf="ghunnah" aria-pressed="false" onclick="setTajweedFilter('ghunnah')"><i
+                    class="tj-dot tj-dot-ghunnah"></i>الغنة والإدغام</button>
+                <button type="button" class="tajweed-pill" data-tjf="ikhafa" aria-pressed="false" onclick="setTajweedFilter('ikhafa')"><i
+                    class="tj-dot tj-dot-ikhafa"></i>الإخفاء والإقلاب</button>
+                <button type="button" class="tajweed-pill" data-tjf="qalqalah" aria-pressed="false" onclick="setTajweedFilter('qalqalah')"><i
+                    class="tj-dot tj-dot-qalqalah"></i>القلقلة</button>
+                <button type="button" class="tajweed-pill" data-tjf="madd" aria-pressed="false" onclick="setTajweedFilter('madd')"><i
+                    class="tj-dot tj-dot-madd"></i>المدود</button>
+              </div>
+            </div>
+
+            <div class="first-hint" id="hint-reader" style="display:none;">
+              <span id="readerHintText">اضغط على أي آية لإخفائها واختبار حفظك، أو لتعليمها وقراءة تفسيرها.</span>
+              <button type="button" class="first-hint-close" onclick="dismissHint('reader')" aria-label="إخفاء التلميح">×</button>
+            </div>
+
+            <div id="readerMutBar"></div>
+
+            <div class="mushaf-sheet" id="mushafSheet" data-tajweed-filter="all">
+              <div class="empty-state">جاري تحميل نص الصفحة...</div>
+            </div>
+          </div>
+
+          <div class="reader-foot" id="readerFoot">
+            <div id="tajweedExplainContainer"></div>
+            <div id="ayahEditorContainer"></div>
+            <div class="reader-audio-mini" id="readerAudioMini" style="display:none;">
+              <button type="button" class="audio-btn primary" id="audioMiniPlayBtn" onclick="toggleAudioPlay()" aria-label="تشغيل أو إيقاف التلاوة" title="تشغيل / إيقاف مؤقت">▶</button>
+              <span class="audio-status" id="audioMiniStatusText">جاهز للتلاوة</span>
+              <button type="button" class="btn btn-outline btn-sm" onclick="expandAudioFromMini()">إظهار المشغّل</button>
+            </div>
+            <div class="reader-audio-bar" id="readerAudioBar" style="display:none;">
+              <div class="audio-row-top">
+                <div class="audio-controls" dir="ltr">
+                  <button type="button" class="audio-btn" onclick="stepAudioAyah(-1)" aria-label="الآية السابقة" title="الآية السابقة">⏮</button>
+                  <button type="button" class="audio-btn primary" id="audioPlayBtn" onclick="toggleAudioPlay()"
+                    aria-label="تشغيل أو إيقاف التلاوة" title="تشغيل / إيقاف مؤقت">▶</button>
+                  <button type="button" class="audio-btn" onclick="stepAudioAyah(1)" aria-label="الآية التالية" title="الآية التالية">⏭</button>
+                  <button type="button" class="audio-btn" onclick="stopAudioPlayback()" aria-label="إيقاف التلاوة" title="إيقاف">■</button>
+                </div>
+                <div class="audio-status" id="audioStatusText">جاهز لتلاوة الصفحة</div>
+              </div>
+              <div class="audio-range-row">
+                <label class="audio-range-field">
+                  <span>من</span>
+                  <select id="audioFromSelect" class="audio-select audio-range-select" onchange="onAudioRangeChange('from')" aria-label="من الآية"></select>
+                </label>
+                <label class="audio-range-field">
+                  <span>إلى</span>
+                  <select id="audioToSelect" class="audio-select audio-range-select" onchange="onAudioRangeChange('to')" aria-label="إلى الآية"></select>
+                </label>
+                <button type="button" class="audio-chip" id="audioRangeRepeatBtn" onclick="cycleAudioRangeRepeat()" title="تكرار النطاق">تكرار: 1×</button>
+              </div>
+              <div class="audio-row-bottom">
+                <select id="reciterSelect" class="audio-select" onchange="changeReciter(this.value)"
+                  aria-label="اختيار القارئ"></select>
+                <button type="button" class="audio-chip" id="audioRepeatBtn" onclick="cycleAudioRepeat()" title="تكرار الآية الواحدة">آية: 1×</button>
+                <button type="button" class="audio-chip" id="audioSpeedBtn" onclick="cycleAudioSpeed()" title="سرعة التلاوة">1x</button>
+              </div>
+            </div>
+            <div class="reader-bottom-stack">
+              <div class="reader-rating-row" id="readerStatusBtns"></div>
+              <div class="reader-bottom-nav">
+                <button type="button" class="btn btn-outline btn-sm" id="readerPrevBottom" aria-label="الصفحة السابقة" onclick="navigateReaderPage(-1)">→ <span class="nav-word">السابقة</span></button>
+                <div class="reader-mask-group">
+                  <button type="button" class="btn btn-soft btn-sm" id="btnMaskToggle" onclick="toggleReaderMask()">إخفاء الآيات</button>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" id="readerNextBottom" aria-label="الصفحة التالية" onclick="navigateReaderPage(1)"><span class="nav-word">التالية</span> ←</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Minimal Multi-Page Bottom Navigation (shown only in Listener Mode) -->
+          <div class="listener-bottom-nav" id="listenerBottomNav" style="display:none;">
+            <button type="button" class="btn btn-outline btn-sm" id="listenerPrevBtn" onclick="navigateListenerPage(-1)" aria-label="الصفحة السابقة">→ <span>الصفحة السابقة</span></button>
+            <span class="listener-page-pill" id="listenerPageIndicator">ص 1</span>
+            <button type="button" class="btn btn-outline btn-sm" id="listenerNextBtn" onclick="navigateListenerPage(1)" aria-label="الصفحة التالية"><span>الصفحة التالية</span> ←</button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- TAB 2: SMART REVIEW -->
@@ -734,150 +848,6 @@
         <div class="pages-grid" id="unitPagesGrid"></div>
 
         <div class="detail-box" id="pageDetailBox" style="display:none;"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Quran Page Reader & Ayah Bookmark Modal -->
-  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="readerTitle" id="readerModal" style="z-index:130;" onclick="if(event.target===this && !listenerSession.active) closePageReader()">
-    <div class="modal">
-      <div class="modal-head" id="readerNormalHead">
-        <div>
-          <h2 id="readerTitle">صفحة 1</h2>
-          <div id="readerSub" style="font-size:0.76rem;color:var(--muted);"></div>
-        </div>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <button type="button" class="close-btn" onclick="closePageReader()" aria-label="إغلاق">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
-              stroke-linecap="round">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- Sticky Listener Mode Top Bar (shown only when Listener Mode is active) -->
-      <div class="modal-head listener-topbar" id="listenerTopBar" style="display:none;">
-        <div class="listener-top-meta">
-          <span class="listener-scope-badge" id="listenerScopeBadge" style="display:none;"></span>
-          <div class="listener-counters" id="listenerCounters">
-            <span class="lc-mistake">أخطاء: <b>0</b></span>
-            <span class="lc-sep" aria-hidden="true">·</span>
-            <span class="lc-hesitation">تردد: <b>0</b></span>
-          </div>
-        </div>
-        <div class="listener-top-actions">
-          <div class="font-stepper listener-font-stepper" title="تغيير حجم خط المصحف">
-            <button type="button" onclick="adjustReaderFont(1)" aria-label="تكبير الخط">أ+</button>
-            <button type="button" onclick="adjustReaderFont(-1)" aria-label="تصغير الخط">أ-</button>
-          </div>
-          <button type="button" class="btn btn-primary btn-sm" onclick="openListenerSummary()">إنهاء التسميع</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="cancelListenerMode()">إلغاء</button>
-        </div>
-      </div>
-
-      <div class="modal-body">
-        <div class="reader-toolbar">
-          <div class="actions-row">
-            <button type="button" class="btn btn-outline btn-sm" id="btnTajweedToggle" onclick="toggleTajweedMode()">تجويد</button>
-            <button type="button" class="btn btn-outline btn-sm" id="btnAudioToggle" onclick="toggleAudioBar()">استماع</button>
-            <button type="button" class="btn btn-outline btn-sm" id="btnListenerToggle" onclick="startListenerMode()">وضع المُسمّع</button>
-            <button type="button" class="btn btn-outline btn-sm" id="btnPaperToggle" style="display:none;" onclick="toggleReaderPaper()" title="تبديل خلفية ورق المصحف">ورق مصحف</button>
-            <div class="font-stepper" title="تغيير حجم خط المصحف">
-              <button type="button" onclick="adjustReaderFont(1)" aria-label="تكبير الخط">أ+</button>
-              <button type="button" onclick="adjustReaderFont(-1)" aria-label="تصغير الخط">أ-</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="listener-helper" id="listenerHelper" style="display:none;">
-          اضغط على الآية مرة للتردد، مرتين للخطأ، وثالثة لإلغاء التحديد.
-        </div>
-
-        <div class="tajweed-bar" id="tajweedBar" style="display:none;">
-          <div class="tajweed-bar-head">
-            <span>اختر حكماً أو أكثر لإبرازه، واضغط على أي حرف ملوّن لشرحه</span>
-            <span id="tajweedStatusNote" style="color:var(--primary);"></span>
-          </div>
-          <div class="tajweed-pills" id="tajweedFilterPills">
-            <button type="button" class="tajweed-pill active" data-tjf="all" aria-pressed="true" onclick="setTajweedFilter('all')">الكل</button>
-            <button type="button" class="tajweed-pill" data-tjf="ghunnah" aria-pressed="false" onclick="setTajweedFilter('ghunnah')"><i
-                class="tj-dot tj-dot-ghunnah"></i>الغنة والإدغام</button>
-            <button type="button" class="tajweed-pill" data-tjf="ikhafa" aria-pressed="false" onclick="setTajweedFilter('ikhafa')"><i
-                class="tj-dot tj-dot-ikhafa"></i>الإخفاء والإقلاب</button>
-            <button type="button" class="tajweed-pill" data-tjf="qalqalah" aria-pressed="false" onclick="setTajweedFilter('qalqalah')"><i
-                class="tj-dot tj-dot-qalqalah"></i>القلقلة</button>
-            <button type="button" class="tajweed-pill" data-tjf="madd" aria-pressed="false" onclick="setTajweedFilter('madd')"><i
-                class="tj-dot tj-dot-madd"></i>المدود</button>
-          </div>
-        </div>
-
-        <div class="first-hint" id="hint-reader" style="display:none;">
-          <span id="readerHintText">اضغط على أي آية لإخفائها واختبار حفظك، أو لتعليمها وقراءة تفسيرها.</span>
-          <button type="button" class="first-hint-close" onclick="dismissHint('reader')" aria-label="إخفاء التلميح">×</button>
-        </div>
-
-        <div id="readerMutBar"></div>
-
-        <div class="mushaf-sheet" id="mushafSheet" data-tajweed-filter="all">
-          <div class="empty-state">جاري تحميل نص الصفحة...</div>
-        </div>
-      </div>
-      <div class="reader-foot">
-        <div id="tajweedExplainContainer"></div>
-        <div id="ayahEditorContainer"></div>
-        <div class="reader-audio-mini" id="readerAudioMini" style="display:none;">
-          <button type="button" class="audio-btn primary" id="audioMiniPlayBtn" onclick="toggleAudioPlay()" aria-label="تشغيل أو إيقاف التلاوة" title="تشغيل / إيقاف مؤقت">▶</button>
-          <span class="audio-status" id="audioMiniStatusText">جاهز للتلاوة</span>
-          <button type="button" class="btn btn-outline btn-sm" onclick="expandAudioFromMini()">إظهار المشغّل</button>
-        </div>
-        <div class="reader-audio-bar" id="readerAudioBar" style="display:none;">
-          <div class="audio-row-top">
-            <div class="audio-controls" dir="ltr">
-              <button type="button" class="audio-btn" onclick="stepAudioAyah(-1)" aria-label="الآية السابقة" title="الآية السابقة">⏮</button>
-              <button type="button" class="audio-btn primary" id="audioPlayBtn" onclick="toggleAudioPlay()"
-                aria-label="تشغيل أو إيقاف التلاوة" title="تشغيل / إيقاف مؤقت">▶</button>
-              <button type="button" class="audio-btn" onclick="stepAudioAyah(1)" aria-label="الآية التالية" title="الآية التالية">⏭</button>
-              <button type="button" class="audio-btn" onclick="stopAudioPlayback()" aria-label="إيقاف التلاوة" title="إيقاف">■</button>
-            </div>
-            <div class="audio-status" id="audioStatusText">جاهز لتلاوة الصفحة</div>
-          </div>
-          <div class="audio-range-row">
-            <label class="audio-range-field">
-              <span>من</span>
-              <select id="audioFromSelect" class="audio-select audio-range-select" onchange="onAudioRangeChange('from')" aria-label="من الآية"></select>
-            </label>
-            <label class="audio-range-field">
-              <span>إلى</span>
-              <select id="audioToSelect" class="audio-select audio-range-select" onchange="onAudioRangeChange('to')" aria-label="إلى الآية"></select>
-            </label>
-            <button type="button" class="audio-chip" id="audioRangeRepeatBtn" onclick="cycleAudioRangeRepeat()" title="تكرار النطاق">تكرار: 1×</button>
-          </div>
-          <div class="audio-row-bottom">
-            <select id="reciterSelect" class="audio-select" onchange="changeReciter(this.value)"
-              aria-label="اختيار القارئ"></select>
-            <button type="button" class="audio-chip" id="audioRepeatBtn" onclick="cycleAudioRepeat()" title="تكرار الآية الواحدة">آية: 1×</button>
-            <button type="button" class="audio-chip" id="audioSpeedBtn" onclick="cycleAudioSpeed()" title="سرعة التلاوة">1x</button>
-          </div>
-        </div>
-        <div class="reader-bottom-stack">
-          <div class="reader-rating-row" id="readerStatusBtns"></div>
-          <div class="reader-bottom-nav">
-            <button type="button" class="btn btn-outline btn-sm" id="readerPrevBottom" aria-label="الصفحة السابقة" onclick="navigateReaderPage(-1)">→ <span class="nav-word">السابقة</span></button>
-            <div class="reader-mask-group">
-              <button type="button" class="btn btn-soft btn-sm" id="btnMaskToggle" onclick="toggleReaderMask()">إخفاء الآيات</button>
-            </div>
-            <button type="button" class="btn btn-outline btn-sm" id="readerNextBottom" aria-label="الصفحة التالية" onclick="navigateReaderPage(1)"><span class="nav-word">التالية</span> ←</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Minimal Multi-Page Bottom Navigation (shown only in Listener Mode) -->
-      <div class="listener-bottom-nav" id="listenerBottomNav" style="display:none;">
-        <button type="button" class="btn btn-outline btn-sm" id="listenerPrevBtn" onclick="navigateListenerPage(-1)" aria-label="الصفحة السابقة">→ <span>الصفحة السابقة</span></button>
-        <span class="listener-page-pill" id="listenerPageIndicator">ص 1</span>
-        <button type="button" class="btn btn-outline btn-sm" id="listenerNextBtn" onclick="navigateListenerPage(1)" aria-label="الصفحة التالية"><span>الصفحة التالية</span> ←</button>
       </div>
     </div>
   </div>
