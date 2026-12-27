@@ -4137,22 +4137,28 @@ body.mushaf-focus-mode #tab-mushaf.active .reader-audio-mini {
 
 /* Upgrade 1: Progressive Passage Reveal Controls */
 .pq-reveal-row {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin-top: 12px;
+  width: 100%;
 }
-.pq-reveal-row .btn-primary {
-  flex: 1 1 auto;
+.pq-reveal-row .btn {
+  width: 100%;
+  min-width: 0;
   min-height: 46px;
+  white-space: normal;
+  text-align: center;
+  padding: 10px 12px;
 }
-.pq-reveal-row .btn-soft {
-  flex: 0 0 auto;
-  min-height: 46px;
-  white-space: nowrap;
-}
-@media (max-width: 390px) {
-  .pq-reveal-row { flex-direction: column; align-items: stretch; }
+@media (min-width: 480px) {
+  .pq-reveal-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .pq-reveal-row .btn-soft {
+    width: auto;
+    padding-inline: 16px;
+  }
 }
 
 /* Upgrade 2: Inline Ayah-to-Ayah Mutashabih Linking Panel inside #ayahEditor */
@@ -4178,14 +4184,18 @@ body.mushaf-focus-mode #tab-mushaf.active .reader-audio-mini {
 .mut-link-results {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  max-height: 190px;
+  gap: 6px;
+  max-height: 240px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .mut-link-suggestion {
   width: 100%;
+  height: auto;
+  min-height: 44px;
+  flex-shrink: 0;
   text-align: right;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border-radius: 9px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -4193,29 +4203,33 @@ body.mushaf-focus-mode #tab-mushaf.active .reader-audio-mini {
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  min-height: 44px;
+  align-items: stretch;
+  gap: 4px;
 }
 .mut-link-suggestion:hover {
   border-color: var(--primary-border);
   background: var(--primary-soft);
 }
 .mut-link-sug-meta {
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 800;
   color: var(--primary);
+  line-height: 1.4;
 }
 [data-theme="dark"] .mut-link-sug-meta {
   color: var(--mastered);
 }
 .mut-link-sug-text {
-  font-family: 'Amiri', serif;
-  font-size: 0.96rem;
-  line-height: 1.6;
+  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-size: 1.02rem;
+  line-height: 1.9;
   color: var(--text);
-  white-space: nowrap;
+  white-space: normal;
   overflow: hidden;
-  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  padding-bottom: 2px;
 }
 .mut-link-manual-row {
   display: flex;

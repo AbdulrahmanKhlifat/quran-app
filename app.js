@@ -6629,8 +6629,10 @@ function renderQuizCard() {
       }
 
       const nextBtnLabel = revealed === 0
-        ? `كشف الآية التالية (1/${pq.ayahCount})`
-        : `كشف الآية التالية (${revealed + 1}/${pq.ayahCount})`;
+        ? (pq.ayahCount <= 1 ? 'كشف الآية' : `كشف الآية الأولى (0/${pq.ayahCount})`)
+        : (revealed === pq.ayahCount - 1
+          ? `كشف الآية الأخيرة (${revealed}/${pq.ayahCount})`
+          : `كشف الآية التالية (${revealed}/${pq.ayahCount})`);
 
       bodyHtml = `
         <div class="pq-card-head">
