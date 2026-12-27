@@ -35,7 +35,9 @@ function defaultState() {
       lastDailyQuoteDate: '',
       dailyQuoteEnabled: true
     },
-    dailyLog: {}
+    dailyLog: {},
+    reviewDeferrals: {},
+    khatmahPlan: null
   };
 }
 
@@ -387,6 +389,123 @@ function daysSince(dateStr) {
   return Math.floor((_cachedDayMs - new Date(dateStr + 'T00:00:00').getTime()) / 86400000);
 }
 
+function dateAddDays(dateStr, deltaDays) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+  const base = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date();
+  base.setDate(base.getDate() + (Number(deltaDays) || 0));
+  return `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
+}
+
+function pruneExpiredDeferrals(deferrals, today = todayStr()) {
+  const out = {};
+  if (!deferrals || typeof deferrals !== 'object') return out;
+  Object.entries(deferrals).forEach(([k, dateVal]) => {
+    const p = Number(k);
+    if (isPageNumber(p) && typeof dateVal === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateVal) && dateVal > today) {
+      out[String(p)] = dateVal;
+    }
+  });
+  return out;
+}
+
+function buildBacklogSpreadPlan(queue, dailyTarget = 10, days = 5, today = todayStr()) {
+  const items = Array.isArray(queue) ? queue : [];
+  const totalDays = Math.max(2, Math.min(14, Math.floor(Number(days) || 5)));
+  const keepToday = Math.max(1, Math.min(items.length, Math.max(1, Number(dailyTarget) || 10)));
+  const deferrals = {};
+  const deferredItems = items.slice(keepToday);
+  const futureDays = totalDays - 1;
+  deferredItems.forEach((entry, idx) => {
+    const p = typeof entry === 'number' ? entry : Number(entry?.p);
+    if (!isPageNumber(p)) return;
+    const dayOffset = 1 + Math.floor((idx * futureDays) / deferredItems.length);
+    deferrals[String(p)] = dateAddDays(today, Math.min(futureDays, dayOffset));
+  });
+  return {
+    keepTodayCount: keepToday,
+    deferredCount: Object.keys(deferrals).length,
+    deferrals
+  };
+}
+
+function createWirdSession(queue, cap = 10) {
+  const pages = (Array.isArray(queue) ? queue : [])
+    .map(x => (typeof x === 'number' ? x : Number(x?.p)))
+    .filter(isPageNumber)
+    .slice(0, Math.max(1, Number(cap) || 10));
+  return {
+    active: pages.length > 0,
+    queue: pages,
+    index: 0,
+    completedCount: 0,
+    total: pages.length
+  };
+}
+
+function advanceWirdSession(session, markCompleted = true) {
+  if (!session || !session.active) return { done: true, nextPage: null };
+  if (markCompleted) session.completedCount = Math.min(session.total, (session.completedCount || 0) + 1);
+  session.index = (session.index || 0) + 1;
+  if (session.index >= session.queue.length) {
+    session.active = false;
+    return { done: true, nextPage: null };
+  }
+  return { done: false, nextPage: session.queue[session.index] };
+}
+
+function calculateKhatmahPace(plan, today = todayStr()) {
+  if (!plan || !plan.startDate || !plan.targetDate) return null;
+  const totalPages = Math.max(1, Math.min(604, Number(plan.totalPages) || 604));
+  const reviewedSet = new Set(Array.isArray(plan.reviewedPages) ? plan.reviewedPages.map(Number).filter(isPageNumber) : []);
+  const reviewedCount = Math.min(totalPages, reviewedSet.size);
+  const remainingPages = Math.max(0, totalPages - reviewedCount);
+
+  const toDayMs = s => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+    return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : Date.UTC(2026, 0, 1);
+  };
+  const startMs = toDayMs(plan.startDate);
+  const targetMs = toDayMs(plan.targetDate);
+  const todayMs = toDayMs(today);
+
+  const totalDays = Math.max(1, Math.round((targetMs - startMs) / 86400000));
+  const daysLeft = Math.max(1, Math.round((targetMs - todayMs) / 86400000));
+  const elapsedDays = Math.max(0, Math.min(totalDays, Math.round((todayMs - startMs) / 86400000)));
+  const pagesPerDay = remainingPages === 0 ? 0 : Math.ceil(remainingPages / daysLeft);
+  const expectedByToday = Math.min(totalPages, Math.round((totalPages * elapsedDays) / totalDays));
+  const delta = reviewedCount - expectedByToday;
+  const pct = Math.min(100, Math.round((reviewedCount / totalPages) * 100));
+
+  let status = 'onTrack';
+  if (remainingPages === 0) status = 'completed';
+  else if (delta >= 2) status = 'ahead';
+  else if (delta <= -2) status = 'behind';
+
+  return {
+    totalPages,
+    reviewedCount,
+    remainingPages,
+    totalDays,
+    elapsedDays,
+    daysLeft,
+    pagesPerDay,
+    expectedByToday,
+    delta,
+    pct,
+    status
+  };
+}
+
+function recordKhatmahPageReview(p) {
+  const plan = state?.khatmahPlan;
+  if (!plan || !isPageNumber(Number(p))) return;
+  if (!Array.isArray(plan.reviewedPages)) plan.reviewedPages = [];
+  const numP = Number(p);
+  if (!plan.reviewedPages.includes(numP)) {
+    plan.reviewedPages.push(numP);
+  }
+}
+
 function loadState() {
   let raw = null;
   try {
@@ -400,7 +519,9 @@ function loadState() {
       pages: parsed.pages || {},
       mutashabihat: Array.isArray(parsed.mutashabihat) ? parsed.mutashabihat : [],
       ayahBookmarks: parsed.ayahBookmarks && typeof parsed.ayahBookmarks === 'object' ? parsed.ayahBookmarks : {},
-      dailyLog: parsed.dailyLog || {}
+      dailyLog: parsed.dailyLog || {},
+      reviewDeferrals: pruneExpiredDeferrals(parsed.reviewDeferrals, todayStr()),
+      khatmahPlan: (parsed.khatmahPlan && typeof parsed.khatmahPlan === 'object') ? parsed.khatmahPlan : null
     };
     repairOldContent(loaded);
     return loaded;
@@ -479,6 +600,20 @@ function sanitizeBackup(data) {
   Object.entries(isObj(data.dailyLog) ? data.dailyLog : {}).forEach(([k, list]) => {
     if (isDay(k) && Array.isArray(list)) out.dailyLog[k] = [...new Set(list.map(Number).filter(isPageNumber))];
   });
+  out.reviewDeferrals = pruneExpiredDeferrals(data.reviewDeferrals, todayStr());
+  if (isObj(data.khatmahPlan) && isDay(data.khatmahPlan.startDate) && isDay(data.khatmahPlan.targetDate)) {
+    out.khatmahPlan = {
+      startDate: data.khatmahPlan.startDate,
+      targetDate: data.khatmahPlan.targetDate,
+      scope: data.khatmahPlan.scope === 'all' ? 'all' : 'memorized',
+      totalPages: Math.max(1, Math.min(604, Number(data.khatmahPlan.totalPages) || 604)),
+      reviewedPages: Array.isArray(data.khatmahPlan.reviewedPages)
+        ? [...new Set(data.khatmahPlan.reviewedPages.map(Number).filter(isPageNumber))]
+        : []
+    };
+  } else {
+    out.khatmahPlan = null;
+  }
   const defaults = defaultState().settings;
   Object.keys(defaults).forEach(k => {
     if (isObj(data.settings) && typeof data.settings[k] === typeof defaults[k]) out.settings[k] = data.settings[k];
@@ -612,6 +747,10 @@ function setPageData(p, patch, logToday = false, skipSave = false) {
       state.dailyLog[t].push(numP);
       if (!skipSave) checkDailyGoalCelebration();
     }
+    recordKhatmahPageReview(numP);
+    if (state.reviewDeferrals && state.reviewDeferrals[key]) {
+      delete state.reviewDeferrals[key];
+    }
   }
   if (!skipSave) saveState();
 }
@@ -629,7 +768,9 @@ function snapshotPage(p) {
   const exists = Object.prototype.hasOwnProperty.call(state.pages, key);
   const t = todayStr();
   const loggedToday = Boolean(state.dailyLog[t] && state.dailyLog[t].includes(Number(p)));
-  return { p: Number(p), data: exists ? { ...state.pages[key] } : null, loggedToday, logDate: t };
+  const khatmahHadPage = Boolean(state.khatmahPlan?.reviewedPages?.includes(Number(p)));
+  const prevDeferral = state.reviewDeferrals?.[key] || '';
+  return { p: Number(p), data: exists ? { ...state.pages[key] } : null, loggedToday, logDate: t, khatmahHadPage, prevDeferral };
 }
 
 function restorePageSnapshot(snap) {
@@ -643,6 +784,14 @@ function restorePageSnapshot(snap) {
   if (!snap.loggedToday && state.dailyLog[snap.logDate]) {
     const idx = state.dailyLog[snap.logDate].indexOf(snap.p);
     if (idx !== -1) state.dailyLog[snap.logDate].splice(idx, 1);
+  }
+  if (!snap.khatmahHadPage && Array.isArray(state.khatmahPlan?.reviewedPages)) {
+    const kIdx = state.khatmahPlan.reviewedPages.indexOf(snap.p);
+    if (kIdx !== -1) state.khatmahPlan.reviewedPages.splice(kIdx, 1);
+  }
+  if (snap.prevDeferral) {
+    if (!state.reviewDeferrals) state.reviewDeferrals = {};
+    state.reviewDeferrals[key] = snap.prevDeferral;
   }
   saveState();
 }
@@ -809,7 +958,7 @@ function syncReaderReturnBar() {
   const bar = document.getElementById('readerReturnBar');
   const chip = document.getElementById('readerReturnChip');
   if (!bar || !chip) return;
-  if (readerReturnOrigin && getActiveTabName() === 'mushaf') {
+  if (readerReturnOrigin && getActiveTabName() === 'mushaf' && !(wirdSession && wirdSession.active)) {
     chip.textContent = `← ${readerReturnOrigin.label}`;
     bar.style.display = 'flex';
   } else {
@@ -967,13 +1116,19 @@ function getUnitStats(start, end) {
   return { total, mastered, shaky, weak, none, overdue, memorized: mastered + shaky + weak, score };
 }
 
-function buildReviewQueue(bmMap = getBookmarksCountMap()) {
+function buildReviewQueue(bmMap = getBookmarksCountMap(), opts = {}) {
   const t = todayStr();
+  const includeDeferred = Boolean(opts?.includeDeferred);
+  const deferrals = state?.reviewDeferrals || {};
   const queue = [];
   for (let p = 1; p <= 604; p++) {
     const pd = getPage(p);
     if (pd.status === 'none') continue;
     if (pd.lastReviewed === t && pd.status !== 'weak') continue;
+    if (!includeDeferred) {
+      const defDate = deferrals[String(p)];
+      if (defDate && defDate > t) continue;
+    }
     const days = daysSince(pd.lastReviewed);
     const bms = bmMap[p] || 0;
     let priority = 0;
@@ -3686,9 +3841,99 @@ function syncReaderHeader() {
   if (pageLbl) pageLbl.textContent = `ص ${readerPage}`;
   if (pb) pb.disabled = readerPage <= 1;
   if (nb) nb.disabled = readerPage >= 604;
+  syncWirdSessionBar();
+}
+
+let wirdSession = { active: false, queue: [], index: 0, completedCount: 0, total: 0 };
+
+function syncWirdSessionBar() {
+  const bar = document.getElementById('wirdSessionBar');
+  if (!bar) return;
+  if (!wirdSession.active || !wirdSession.total) {
+    bar.style.display = 'none';
+    return;
+  }
+  const curNum = Math.min(wirdSession.total, wirdSession.index + 1);
+  const pct = Math.min(100, Math.round((wirdSession.completedCount / wirdSession.total) * 100));
+  const lbl = document.getElementById('wirdSessionLabel');
+  const fill = document.getElementById('wirdSessionFill');
+  if (lbl) lbl.textContent = `جلسة الورد: ${curNum} من ${wirdSession.total}`;
+  if (fill) fill.style.width = `${pct}%`;
+  bar.style.display = 'flex';
+}
+
+function startWirdSession() {
+  const queue = buildReviewQueue();
+  if (!queue.length) return showToast('لا توجد صفحات مستحقة للورد الآن');
+  const target = state.settings.dailyTarget || 10;
+  const doneToday = (state.dailyLog[todayStr()] || []).length;
+  const remainingTarget = doneToday < target ? (target - doneToday) : target;
+  const cap = Math.min(queue.length, Math.max(1, remainingTarget));
+  wirdSession = createWirdSession(queue, cap);
+  haptic(10);
+  openPageReader(wirdSession.queue[0], null, 0);
+  syncWirdSessionBar();
+}
+
+function skipWirdSessionPage() {
+  if (!wirdSession.active) return;
+  haptic(8);
+  const step = advanceWirdSession(wirdSession, false);
+  if (step.done) {
+    endWirdSession(false);
+    showToast(`انتهت جلسة الورد (${wirdSession.completedCount} من ${wirdSession.total})`);
+    return;
+  }
+  openPageReader(step.nextPage, null, 1);
+  syncWirdSessionBar();
+}
+
+function endWirdSession(showMsg = false) {
+  wirdSession.active = false;
+  syncWirdSessionBar();
+  renderGlobalStats();
+  if (showMsg) showToast('تم إنهاء جلسة الورد');
 }
 
 function setReaderPageStatus(st) {
+  if (wirdSession.active && readerPage === wirdSession.queue[wirdSession.index]) {
+    const gradedPage = readerPage;
+    const prevIdx = wirdSession.index;
+    const prevCompleted = wirdSession.completedCount;
+    const snap = snapshotPage(gradedPage);
+    const prevStatus = snap.data ? (snap.data.status || 'none') : 'none';
+    setPageData(gradedPage, {
+      status: st,
+      lastReviewed: todayStr(),
+      prevStatus: prevStatus !== st ? prevStatus : (snap.data?.prevStatus || 'none'),
+      prevLastReviewed: prevStatus !== st ? (snap.data?.lastReviewed || '') : (snap.data?.prevLastReviewed || '')
+    }, true);
+    haptic(10);
+    const step = advanceWirdSession(wirdSession, true);
+    renderGlobalStats();
+    const undoFn = () => {
+      restorePageSnapshot(snap);
+      wirdSession.active = true;
+      wirdSession.index = prevIdx;
+      wirdSession.completedCount = prevCompleted;
+      openPageReader(gradedPage, null, -1);
+      syncWirdSessionBar();
+      renderGlobalStats();
+      showToast(`تم التراجع عن تقييم ص ${gradedPage}`);
+    };
+    if (step.done) {
+      const doneTotal = wirdSession.completedCount;
+      const pWord = doneTotal === 1 ? 'صفحة واحدة' : doneTotal === 2 ? 'صفحتان' : doneTotal <= 10 ? `${doneTotal} صفحات` : `${doneTotal} صفحة`;
+      syncWirdSessionBar();
+      syncReaderHeader();
+      showToast(`ما شاء الله! أتممت جلسة وردك اليوم (${pWord})`, undoFn, 5000);
+    } else {
+      openPageReader(step.nextPage, null, 1);
+      showToast(`ص ${gradedPage}: ${statusArabic(st)} ← التالي ص ${step.nextPage}`, undoFn, 4500);
+    }
+    return;
+  }
+
   const res = applyPageStatusToggle(readerPage, st, true);
   if (!res.changed) return;
   haptic(res.reverted ? 15 : 10);
@@ -5037,15 +5282,293 @@ function updateSettings() {
   renderReview();
 }
 
+function applyBacklogSpread(days) {
+  const queue = buildReviewQueue();
+  const target = state.settings.dailyTarget || 10;
+  if (!queue.length) return;
+  const before = JSON.stringify(state);
+  const plan = buildBacklogSpreadPlan(queue, target, days, todayStr());
+  state.reviewDeferrals = {
+    ...pruneExpiredDeferrals(state.reviewDeferrals, todayStr()),
+    ...plan.deferrals
+  };
+  saveState();
+  renderGlobalStats();
+  renderReview();
+  haptic(12);
+  toastWithUndo(`تم توزيع ${plan.deferredCount} صفحة بهدوء على ${days} أيام — ورد اليوم ${plan.keepTodayCount} صفحات`, before);
+}
+
+function clearReviewDeferrals() {
+  const before = JSON.stringify(state);
+  state.reviewDeferrals = {};
+  saveState();
+  renderGlobalStats();
+  renderReview();
+  toastWithUndo('تم إلغاء التوزيع المؤقت واستعادة جميع الصفحات المستحقة', before);
+}
+
+// ========================
+// TARGET-DATE KHATMAH / REVISION PLANNER («مخطط الختمة»)
+// ========================
+let khatmahEditing = false;
+let khatmahDraftScope = 'memorized';
+
+function renderKhatmahPlanner() {
+  const body = document.getElementById('khatmahPlannerBody');
+  const pill = document.getElementById('khatmahSummaryPill');
+  const fold = document.getElementById('khatmahPlannerFold');
+  if (!body) return;
+
+  const plan = state.khatmahPlan;
+  const memCount = getUnitStats(1, 604).memorized;
+
+  if (plan && !khatmahEditing) {
+    const pace = calculateKhatmahPace(plan, todayStr());
+    if (pace) {
+      const statusTxt = pace.status === 'completed'
+        ? 'أتممت الختمة ما شاء الله ✓'
+        : pace.status === 'ahead'
+          ? `سابق الجدول بـ ${pace.delta} صفحات`
+          : pace.status === 'behind'
+            ? `متأخر بـ ${Math.abs(pace.delta)} صفحات`
+            : 'على المسار الصحيح';
+      const statusCls = pace.status === 'completed' ? 'is-completed'
+        : pace.status === 'ahead' ? 'is-ahead'
+          : pace.status === 'behind' ? 'is-behind' : 'is-ontrack';
+
+      if (pill) {
+        pill.style.display = 'inline-flex';
+        pill.textContent = pace.status === 'completed'
+          ? 'مكتملة ✓'
+          : `${pace.pagesPerDay} ص/يوم · ${statusTxt}`;
+      }
+
+      const dayWord = pace.daysLeft === 1 ? 'يوم واحد' : pace.daysLeft === 2 ? 'يومان' : pace.daysLeft <= 10 ? `${pace.daysLeft} أيام` : `${pace.daysLeft} يوماً`;
+      const currentTarget = state.settings.dailyTarget || 10;
+      const showSyncBtn = pace.pagesPerDay > 0 && pace.pagesPerDay !== currentTarget;
+
+      body.innerHTML = `
+        <div class="khatmah-active-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="khatmah-status-pill ${statusCls}">${statusTxt}</span>
+            <span style="font-size:0.76rem;font-weight:700;color:var(--muted);">الموعد: ${escapeHtml(plan.targetDate)}</span>
+          </div>
+          <div class="seg-bar" style="height:8px;">
+            <div class="seg-m" style="width:${pace.pct}%"></div>
+          </div>
+          <div class="khatmah-stats-row">
+            <div class="khatmah-stat-cell">
+              <div class="khatmah-stat-val">${pace.reviewedCount} / ${pace.totalPages}</div>
+              <div class="khatmah-stat-lbl">صفحة مُراجعة</div>
+            </div>
+            <div class="khatmah-stat-cell">
+              <div class="khatmah-stat-val">${pace.pagesPerDay}</div>
+              <div class="khatmah-stat-lbl">صفحة / يومياً</div>
+            </div>
+            <div class="khatmah-stat-cell">
+              <div class="khatmah-stat-val">${dayWord}</div>
+              <div class="khatmah-stat-lbl">متبقية</div>
+            </div>
+          </div>
+          <div class="actions-row">
+            ${showSyncBtn ? `<button type="button" class="btn btn-primary btn-sm" onclick="syncKhatmahToDailyTarget(${pace.pagesPerDay})">اعتماد (${pace.pagesPerDay}) صفحات كهدف يومي</button>` : ''}
+            <button type="button" class="btn btn-outline btn-sm" onclick="editKhatmahPlan()">تعديل الخطة</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="endKhatmahPlan()">إنهاء الخطة</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+  }
+
+  if (pill) pill.style.display = 'none';
+  const minDate = dateAddDays(todayStr(), 1);
+  const defaultDate = plan?.targetDate && plan.targetDate >= minDate ? plan.targetDate : dateAddDays(todayStr(), 30);
+  khatmahDraftScope = plan?.scope || (memCount > 0 ? 'memorized' : 'all');
+
+  body.innerHTML = `
+    <div class="khatmah-form">
+      <div>
+        <label for="khatmahDateInput" style="font-size:0.8rem;font-weight:700;color:var(--muted);">تاريخ إتمام الختمة أو المراجعة:</label>
+        <input type="date" id="khatmahDateInput" class="input" style="width:100%;margin-top:5px;" min="${minDate}" value="${defaultDate}" onchange="updateKhatmahPreview()" />
+      </div>
+      <div class="khatmah-chips">
+        <button type="button" class="khatmah-chip" onclick="setKhatmahQuickDays(14)">14 يوماً</button>
+        <button type="button" class="khatmah-chip" onclick="setKhatmahQuickDays(30)">30 يوماً</button>
+        <button type="button" class="khatmah-chip" onclick="setKhatmahQuickDays(60)">60 يوماً</button>
+      </div>
+      <div class="khatmah-scope-row">
+        <label class="khatmah-scope-opt">
+          <input type="radio" name="khatmahScope" value="memorized" ${khatmahDraftScope === 'memorized' ? 'checked' : ''} ${memCount === 0 ? 'disabled' : ''} onchange="setKhatmahScope('memorized')" />
+          <span>كل محفوظي الحالي (${memCount} صفحة)</span>
+        </label>
+        <label class="khatmah-scope-opt">
+          <input type="radio" name="khatmahScope" value="all" ${khatmahDraftScope === 'all' ? 'checked' : ''} onchange="setKhatmahScope('all')" />
+          <span>المصحف كاملاً (604 صفحة)</span>
+        </label>
+      </div>
+      <div class="khatmah-preview-box" id="khatmahPreviewBox"></div>
+      <div class="actions-row">
+        <button type="button" class="btn btn-primary" style="flex:1;" onclick="saveKhatmahPlan()">${plan ? 'حفظ تعديل الخطة' : 'ابدأ خطة الختمة'}</button>
+        ${plan ? `<button type="button" class="btn btn-outline" onclick="khatmahEditing=false;renderKhatmahPlanner();">إلغاء</button>` : ''}
+      </div>
+    </div>
+  `;
+  updateKhatmahPreview();
+}
+
+function setKhatmahQuickDays(days) {
+  const inp = document.getElementById('khatmahDateInput');
+  if (inp) inp.value = dateAddDays(todayStr(), days);
+  updateKhatmahPreview();
+}
+
+function setKhatmahScope(scope) {
+  khatmahDraftScope = scope === 'all' ? 'all' : 'memorized';
+  updateKhatmahPreview();
+}
+
+function updateKhatmahPreview() {
+  const box = document.getElementById('khatmahPreviewBox');
+  const inp = document.getElementById('khatmahDateInput');
+  if (!box || !inp) return;
+  const targetDate = inp.value;
+  const memCount = getUnitStats(1, 604).memorized;
+  const totalPages = khatmahDraftScope === 'all' ? 604 : Math.max(1, memCount);
+  const pace = calculateKhatmahPace({
+    startDate: todayStr(),
+    targetDate,
+    scope: khatmahDraftScope,
+    totalPages,
+    reviewedPages: []
+  }, todayStr());
+  if (!pace || targetDate <= todayStr()) {
+    box.textContent = 'اختر تاريخاً مستقبلياً لحساب الورد اليومي المطلوب.';
+    return;
+  }
+  box.textContent = `لإتمام ${totalPages} صفحة خلال ${pace.daysLeft} يوماً تحتاج حوالي ${pace.pagesPerDay} صفحة يومياً.`;
+}
+
+function saveKhatmahPlan() {
+  const inp = document.getElementById('khatmahDateInput');
+  const targetDate = inp?.value || '';
+  const today = todayStr();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate) || targetDate <= today) {
+    return showToast('اختر تاريخاً مستقبلياً صالحاً للختمة');
+  }
+  const memCount = getUnitStats(1, 604).memorized;
+  const scope = (khatmahDraftScope === 'memorized' && memCount > 0) ? 'memorized' : 'all';
+  const totalPages = scope === 'all' ? 604 : memCount;
+  const existingReviewed = (state.khatmahPlan && khatmahEditing && Array.isArray(state.khatmahPlan.reviewedPages))
+    ? state.khatmahPlan.reviewedPages : [];
+  state.khatmahPlan = {
+    startDate: (state.khatmahPlan && khatmahEditing) ? state.khatmahPlan.startDate : today,
+    targetDate,
+    scope,
+    totalPages,
+    reviewedPages: existingReviewed
+  };
+  khatmahEditing = false;
+  saveState();
+  renderKhatmahPlanner();
+  const fold = document.getElementById('khatmahPlannerFold');
+  if (fold) fold.open = false;
+  haptic(12);
+  showToast('تم تفعيل مخطط الختمة بنجاح ✓');
+}
+
+function syncKhatmahToDailyTarget(pagesPerDay) {
+  const n = clampSettingInt(pagesPerDay, 1, 100, 10);
+  state.settings.dailyTarget = n;
+  saveState();
+  renderGlobalStats();
+  renderReview();
+  haptic(10);
+  showToast(`تم اعتماد ${n} صفحات كهدف مراجعة يومي ✓`);
+}
+
+function editKhatmahPlan() {
+  khatmahEditing = true;
+  renderKhatmahPlanner();
+  const fold = document.getElementById('khatmahPlannerFold');
+  if (fold) fold.open = true;
+}
+
+function endKhatmahPlan() {
+  const before = JSON.stringify(state);
+  state.khatmahPlan = null;
+  khatmahEditing = false;
+  saveState();
+  renderKhatmahPlanner();
+  toastWithUndo('تم إنهاء خطة الختمة', before);
+}
+
 function renderReview() {
   document.getElementById('dailyTargetInput').value = state.settings.dailyTarget || 10;
   document.getElementById('staleDaysInput').value = state.settings.staleDays || 30;
 
   const t = todayStr();
+  // Auto-prune expired deferrals silently
+  state.reviewDeferrals = pruneExpiredDeferrals(state.reviewDeferrals, t);
+  const activeDeferralCount = Object.keys(state.reviewDeferrals).length;
+
   const doneToday = (state.dailyLog[t] || []).length;
   const target = state.settings.dailyTarget || 10;
   document.getElementById('reviewDoneBadge').textContent = `أنجزت اليوم: ${doneToday} / ${target} صفحة`;
   document.getElementById('dailyProgressBar').style.width = Math.min(100, Math.round(doneToday / target * 100)) + '%';
+
+  const defNotice = document.getElementById('reviewDeferralNotice');
+  if (defNotice) {
+    defNotice.innerHTML = activeDeferralCount > 0 ? `
+      <div class="deferral-active-row">
+        <span>التوزيع المؤقت نشط (${activeDeferralCount} صفحة موزّعة على الأيام القادمة)</span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="clearReviewDeferrals()">إلغاء التوزيع المؤقت</button>
+      </div>
+    ` : '';
+  }
+
+  renderKhatmahPlanner();
+
+  const mutMap = getMutashabihatCountMap();
+  const queue = buildReviewQueue();
+
+  // Feature 1: Continuous Wird Session CTA
+  const wirdWrap = document.getElementById('reviewWirdStartWrap');
+  if (wirdWrap) {
+    if (queue.length > 0) {
+      const remainingTarget = doneToday < target ? (target - doneToday) : target;
+      const sessionCount = Math.min(queue.length, Math.max(1, remainingTarget));
+      const pWord = sessionCount === 1 ? 'صفحة واحدة' : sessionCount === 2 ? 'صفحتان' : sessionCount <= 10 ? `${sessionCount} صفحات` : `${sessionCount} صفحة`;
+      wirdWrap.innerHTML = `
+        <button type="button" class="btn btn-primary wird-start-cta" id="startWirdSessionBtn" onclick="startWirdSession()">
+          <span>ابدأ جلسة الورد في المصحف (${pWord})</span>
+          <span aria-hidden="true">←</span>
+        </button>
+      `;
+    } else {
+      wirdWrap.innerHTML = '';
+    }
+  }
+
+  // Feature 2: One-Tap Backlog Relief Card (when dueCount > dailyTarget * 1.5)
+  const backlogWrap = document.getElementById('reviewBacklogCard');
+  if (backlogWrap) {
+    if (queue.length > target * 1.5) {
+      backlogWrap.innerHTML = `
+        <div class="backlog-relief-card" role="region" aria-label="توزيع التراكم">
+          <div class="backlog-relief-title">لديك ${queue.length} صفحة مستحقة — هل تريد توزيعها بهدوء على عدة أيام؟</div>
+          <p class="backlog-relief-sub">لا يتغيّر تقييم أي صفحة؛ نُبقي لك ${target} صفحات لليوم ونوزّع البقية تلقائياً.</p>
+          <div class="backlog-relief-actions">
+            <button type="button" class="btn btn-gold btn-sm" onclick="applyBacklogSpread(5)">وزّعها على 5 أيام</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="applyBacklogSpread(7)">وزّعها على 7 أيام</button>
+          </div>
+        </div>
+      `;
+    } else {
+      backlogWrap.innerHTML = '';
+    }
+  }
 
   const gb = document.getElementById('reviewGoalBanner');
   if (gb) {
@@ -5060,8 +5583,6 @@ function renderReview() {
     ` : '';
   }
 
-  const mutMap = getMutashabihatCountMap();
-  const queue = buildReviewQueue();
   const top = queue.slice(0, Math.max(target, 20));
   const container = document.getElementById('reviewQueueList');
 

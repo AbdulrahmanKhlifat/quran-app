@@ -794,3 +794,82 @@ test('Upgrades 1-3: progressive passage reveal, offline ayah search, ayah-to-aya
   assert.equal(q[1].id, 'm1'); // solid personal second
   assert.ok(q.length >= 3);    // supplemented with matching curated library items
 });
+
+test('Feature Batch 1: Wird session progression, Backlog Relief spreading, and Khatmah pacing engine', () => {
+  const { run } = loadApp();
+
+  // 1. Wird session creation & progression
+  const sess = run(`(() => {
+    const s = createWirdSession([{ p: 10 }, { p: 12 }, { p: 15 }, { p: 20 }], 3);
+    const step1 = advanceWirdSession(s, true);
+    const step2 = advanceWirdSession(s, false); // skipped
+    const step3 = advanceWirdSession(s, true);
+    return { total: s.total, completed: s.completedCount, active: s.active, step1, step2, step3 };
+  })()`);
+  assert.equal(sess.total, 3);
+  assert.equal(sess.completed, 2);
+  assert.equal(sess.active, false);
+  assert.deepEqual(sess.step1, { done: false, nextPage: 12 });
+  assert.deepEqual(sess.step2, { done: false, nextPage: 15 });
+  assert.deepEqual(sess.step3, { done: true, nextPage: null });
+
+  // 2. Backlog Relief: 39 overdue pages spread over 5 days -> 10 today + 29 across +1..+4 without mutating statuses
+  const spread = run(`(() => {
+    const old = dateOffsetStr(40);
+    for (let p = 1; p <= 39; p++) {
+      state.pages[String(p)] = { status: p <= 5 ? 'weak' : 'mastered', note: '', lastReviewed: old };
+    }
+    const qBefore = buildReviewQueue();
+    const plan = buildBacklogSpreadPlan(qBefore, 10, 5, todayStr());
+    state.reviewDeferrals = plan.deferrals;
+    const qAfter = buildReviewQueue();
+    const uniqueDates = [...new Set(Object.values(plan.deferrals))].sort();
+    const pruned = pruneExpiredDeferrals({ 1: dateOffsetStr(1), 2: todayStr(), 3: dateAddDays(todayStr(), 2) }, todayStr());
+    return {
+      beforeLen: qBefore.length,
+      afterLen: qAfter.length,
+      keepToday: plan.keepTodayCount,
+      deferred: plan.deferredCount,
+      uniqueDateCount: uniqueDates.length,
+      weakStillFirst: qAfter[0].p <= 5,
+      statusUntouched: state.pages['39'].lastReviewed === old && state.pages['39'].status === 'mastered',
+      prunedKeys: Object.keys(pruned)
+    };
+  })()`);
+  assert.equal(spread.beforeLen, 39);
+  assert.equal(spread.afterLen, 10);
+  assert.equal(spread.keepToday, 10);
+  assert.equal(spread.deferred, 29);
+  assert.equal(spread.uniqueDateCount, 4); // days +1, +2, +3, +4
+  assert.equal(spread.weakStillFirst, true);
+  assert.equal(spread.statusUntouched, true);
+  assert.deepEqual(spread.prunedKeys, ['3']);
+
+  // 3. Khatmah Planner pacing (ahead / onTrack / behind / completed) + automatic tracking & Undo rollback
+  const paceAhead = run(`calculateKhatmahPace({ startDate: '2026-01-01', targetDate: '2026-01-31', scope: 'all', totalPages: 300, reviewedPages: Array.from({length: 120}, (_, i) => i + 1) }, '2026-01-11')`);
+  assert.equal(paceAhead.status, 'ahead');
+  assert.equal(paceAhead.expectedByToday, 100);
+  assert.equal(paceAhead.delta, 20);
+  assert.equal(paceAhead.pagesPerDay, Math.ceil(180 / 20)); // 9
+
+  const paceBehind = run(`calculateKhatmahPace({ startDate: '2026-01-01', targetDate: '2026-01-31', scope: 'all', totalPages: 300, reviewedPages: [1, 2, 3, 4, 5] }, '2026-01-11')`);
+  assert.equal(paceBehind.status, 'behind');
+  assert.equal(paceBehind.pagesPerDay, Math.ceil(295 / 20)); // 15
+
+  const paceDone = run(`calculateKhatmahPace({ startDate: '2026-01-01', targetDate: '2026-01-31', scope: 'memorized', totalPages: 3, reviewedPages: [1, 2, 3] }, '2026-01-05')`);
+  assert.equal(paceDone.status, 'completed');
+  assert.equal(paceDone.pagesPerDay, 0);
+
+  // Automatic tracking in setPageData + rollback via restorePageSnapshot
+  const track = run(`(() => {
+    state.khatmahPlan = { startDate: todayStr(), targetDate: dateAddDays(todayStr(), 10), scope: 'memorized', totalPages: 20, reviewedPages: [] };
+    const snap = snapshotPage(50);
+    setPageData(50, { status: 'mastered', lastReviewed: todayStr() }, true);
+    const afterLog = state.khatmahPlan.reviewedPages.includes(50);
+    restorePageSnapshot(snap);
+    const afterUndo = state.khatmahPlan.reviewedPages.includes(50);
+    return { afterLog, afterUndo };
+  })()`);
+  assert.equal(track.afterLog, true);
+  assert.equal(track.afterUndo, false);
+});

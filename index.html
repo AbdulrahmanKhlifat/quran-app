@@ -446,6 +446,20 @@
               </div>
             </div>
             <div class="reader-bottom-stack">
+              <!-- Slim Continuous Wird Session Bar (anchored cleanly in footer; 0px added above #mushafSheet) -->
+              <div class="wird-session-bar" id="wirdSessionBar" style="display:none;" role="region" aria-label="جلسة الورد المتصلة">
+                <div class="wird-session-top">
+                  <span class="wird-session-label" id="wirdSessionLabel">جلسة الورد: 1 من 10</span>
+                  <div class="wird-session-actions">
+                    <button type="button" class="wird-link-btn" onclick="skipWirdSessionPage()">تخطّي</button>
+                    <span aria-hidden="true" style="color:var(--border-strong);">·</span>
+                    <button type="button" class="wird-link-btn" onclick="endWirdSession(true)">إنهاء</button>
+                  </div>
+                </div>
+                <div class="wird-session-track" aria-hidden="true">
+                  <div class="wird-session-fill" id="wirdSessionFill" style="width:0%"></div>
+                </div>
+              </div>
               <div class="reader-rating-row" id="readerStatusBtns"></div>
               <div class="reader-bottom-nav">
                 <button type="button" class="btn btn-outline btn-sm" id="readerPrevBottom" aria-label="الصفحة السابقة" onclick="navigateReaderPage(-1)">→ <span class="nav-word">السابقة</span></button>
@@ -481,6 +495,9 @@
         <button type="button" class="first-hint-close" onclick="dismissHint('review')" aria-label="إخفاء التلميح">×</button>
       </div>
 
+      <div id="reviewWirdStartWrap"></div>
+      <div id="reviewBacklogCard"></div>
+
       <div class="card">
         <div class="seg-bar" style="height:10px;">
           <div class="seg-m" id="dailyProgressBar" style="width:0%"></div>
@@ -500,8 +517,20 @@
           </div>
         </div>
         <p class="help-text">الترتيب التلقائي: الضعيفة، ثم التي تحتاج تثبيت، ثم الآيات المعلّمة، ثم المتأخرة.</p>
+        <div id="reviewDeferralNotice"></div>
         </details>
       </div>
+
+      <!-- Target-Date Khatmah / Revision Planner (Collapsible) -->
+      <details class="card fold khatmah-fold" id="khatmahPlannerFold">
+        <summary>
+          <span class="khatmah-summary-wrap">
+            <span>مخطط الختمة والمراجعة</span>
+            <span class="khatmah-summary-pill" id="khatmahSummaryPill" style="display:none;"></span>
+          </span>
+        </summary>
+        <div id="khatmahPlannerBody"></div>
+      </details>
 
       <div id="reviewGoalBanner"></div>
       <div id="reviewQueueList"></div>

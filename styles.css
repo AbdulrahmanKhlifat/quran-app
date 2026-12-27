@@ -4399,3 +4399,274 @@ body.mushaf-focus-mode #tab-mushaf.active .reader-audio-mini {
 [data-theme="dark"] .passage-surah-pill {
   color: var(--mastered);
 }
+
+/* ========================
+   FEATURE BATCH 1: WIRD SESSION, BACKLOG RELIEF & KHATMAH PLANNER
+   ======================== */
+.wird-session-bar {
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  border-radius: 10px;
+  padding: 6px 10px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+body.mushaf-focus-mode #wirdSessionBar,
+#mushafReaderWorkspace.listener-active #wirdSessionBar {
+  display: none !important;
+}
+.wird-session-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wird-session-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="dark"] .wird-session-label {
+  color: var(--mastered);
+}
+.wird-session-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wird-link-btn {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 4px 6px;
+  min-height: 32px;
+  cursor: pointer;
+}
+.wird-link-btn:hover {
+  color: var(--text);
+}
+.wird-session-track {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--track);
+  overflow: hidden;
+}
+.wird-session-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--primary);
+  transition: width 200ms var(--ease-out);
+}
+[data-theme="dark"] .wird-session-fill {
+  background: var(--mastered);
+}
+
+/* Tab 2: Continuous Wird CTA */
+.wird-start-cta {
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 12px;
+  font-size: 0.92rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* Tab 2: Calm Backlog Relief Card */
+.backlog-relief-card {
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius);
+  padding: 13px 14px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.backlog-relief-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.5;
+}
+.backlog-relief-sub {
+  font-size: 0.77rem;
+  color: var(--muted);
+  margin: 0;
+}
+.backlog-relief-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.backlog-relief-actions .btn {
+  flex: 1 1 130px;
+  min-height: 44px;
+}
+.deferral-active-row {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+/* Tab 2: Target-Date Khatmah Planner */
+.khatmah-fold {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.khatmah-summary-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.khatmah-summary-pill {
+  font-size: 0.73rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid var(--primary-border);
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="dark"] .khatmah-summary-pill {
+  color: var(--mastered);
+}
+.khatmah-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.khatmah-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.khatmah-chip {
+  flex: 1 1 82px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.khatmah-chip.is-active {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary);
+}
+[data-theme="dark"] .khatmah-chip.is-active {
+  color: var(--mastered);
+}
+.khatmah-scope-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.khatmah-scope-opt {
+  flex: 1 1 140px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+}
+.khatmah-scope-opt input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+}
+.khatmah-preview-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.khatmah-active-box {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.khatmah-stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.khatmah-stat-cell {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 6px;
+  text-align: center;
+}
+.khatmah-stat-val {
+  font-size: 1rem;
+  font-weight: 900;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.khatmah-stat-lbl {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.khatmah-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.khatmah-status-pill.is-ahead,
+.khatmah-status-pill.is-completed {
+  background: var(--mastered-bg);
+  color: var(--mastered);
+  border: 1px solid var(--mastered-border);
+}
+.khatmah-status-pill.is-ontrack {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid var(--primary-border);
+}
+[data-theme="dark"] .khatmah-status-pill.is-ontrack {
+  color: var(--mastered);
+}
+.khatmah-status-pill.is-behind {
+  background: var(--shaky-bg);
+  color: var(--shaky);
+  border: 1px solid var(--shaky-border);
+}
