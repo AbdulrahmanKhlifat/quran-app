@@ -232,24 +232,27 @@ svg { display: block; flex-shrink: 0; }
   min-width: 0;
 }
 .brand > div:last-child { min-width: 0; }
-.brand-icon {
+.brand-logo-img {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
-  background: var(--primary);
-  color: var(--primary-ink);
-  display: grid;
-  place-items: center;
+  border-radius: 9px;
+  object-fit: cover;
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
   flex-shrink: 0;
+  display: block;
 }
 .brand h1 {
   margin: 0;
-  font-size: 1.32rem;
-  font-weight: 900;
-  line-height: 1.15;
+  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-size: 1.62rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--primary);
+}
+[data-theme="dark"] .brand h1 {
   color: var(--text);
 }
-.brand-dot { color: var(--primary); }
 .brand p {
   display: none;
   margin: 0;
@@ -3548,28 +3551,78 @@ tajweed { color: inherit; border-radius: 3px; cursor: pointer; }
   padding: 12px 12px 14px;
 }
 
-/* Mobile Tightening for Tab 1 Workspace */
+/* Mobile Tightening for Tab 1 Workspace (Raise #mushafSheet higher on 360-375px) */
 @media (max-width: 640px) {
+  .topbar {
+    padding: calc(7px + env(safe-area-inset-top, 0px)) 12px 7px;
+  }
+  .brand-logo-img {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+  }
+  .brand h1 {
+    font-size: 1.54rem;
+  }
   .container:has(#tab-mushaf.active) {
-    padding: 8px 8px 16px;
+    padding: 5px 6px 14px;
   }
   .mushaf-workspace {
-    border-radius: 14px;
+    border-radius: 13px;
   }
   .mushaf-topbar {
-    padding: 8px 10px;
-    gap: 7px;
+    padding: 6px 8px;
+    gap: 6px;
   }
   .mushaf-drawer-trigger {
-    padding: 6px 9px;
+    min-height: 38px;
+    padding: 4px 9px;
     font-size: 0.81rem;
     gap: 6px;
+  }
+  .focus-toggle-btn {
+    min-height: 38px;
+    padding: 4px 8px;
+    font-size: 0.74rem;
   }
   .mushaf-status-chip {
     display: none;
   }
+  .reader-toolbar {
+    width: 100%;
+    min-width: 0;
+  }
+  .reader-toolbar .actions-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    gap: 5px;
+    width: 100%;
+    min-width: 0;
+    padding-bottom: 1px;
+  }
+  .reader-toolbar .actions-row::-webkit-scrollbar {
+    display: none;
+  }
+  .reader-toolbar .actions-row > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .reader-toolbar .btn-sm {
+    min-height: 38px;
+    padding: 5px 9px;
+    font-size: 0.74rem;
+  }
+  .reader-toolbar .font-stepper {
+    min-height: 38px;
+  }
+  .reader-toolbar .font-stepper button {
+    min-height: 36px;
+    padding: 4px 8px;
+  }
   .reader-body {
-    padding: 10px 8px 12px;
+    padding: 6px 6px 10px;
   }
   .mushaf-workspace .reader-bottom-stack {
     padding-bottom: 10px;
