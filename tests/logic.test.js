@@ -715,3 +715,30 @@ test('Tab 1 Mushaf redesign: lastReadPage persistence, smart Surah target page, 
   assert.deepEqual(run(`buildReaderReturnOrigin('mutashabihat')`), { tab: 'mutashabihat', label: 'العودة إلى المتشابهات' });
   assert.equal(run(`buildReaderReturnOrigin('mushaf')`), null);
 });
+
+test('Multi-select Quick Fill (collectQuickFillPages) & Daily Quran Quote (getDailyQuoteIndex)', () => {
+  const { run } = loadApp();
+  // Arbitrary Juzs (Juz 1 = 1..21 = 21 pages, Juz 30 = 582..604 = 23 pages => 44 unique sorted pages)
+  const juzPages = run(`collectQuickFillPages('juzs', [30, 1])`);
+  assert.equal(juzPages.length, 44);
+  assert.equal(juzPages[0], 1);
+  assert.equal(juzPages[juzPages.length - 1], 604);
+
+  // Arbitrary Surahs (Al-Fatihah p1, Al-Mulk p562-564, Al-Ikhlas p604, An-Nas p604 -> deduplicates 604)
+  const surahPages = run(`collectQuickFillPages('surahs', [114, 1, 67, 112])`);
+  assert.deepEqual(surahPages, [1, 562, 563, 564, 604]);
+
+  // Empty / invalid IDs
+  assert.deepEqual(run(`collectQuickFillPages('juzs', [])`), []);
+  assert.deepEqual(run(`collectQuickFillPages('surahs', [999, -1])`), []);
+
+  // Curated 22 daily quotes & non-repeating consecutive-day index
+  assert.equal(run(`DAILY_QURAN_QUOTES.length`), 22);
+  const d1 = run(`getDailyQuoteIndex('2026-12-27', 22)`);
+  const d2 = run(`getDailyQuoteIndex('2026-12-28', 22)`);
+  const d3 = run(`getDailyQuoteIndex('2026-12-29', 22)`);
+  assert.ok(d1 >= 0 && d1 < 22);
+  assert.notEqual(d1, d2);
+  assert.notEqual(d2, d3);
+  assert.equal(run(`getDailyQuoteIndex('2026-12-27', 22)`), d1); // deterministic
+});

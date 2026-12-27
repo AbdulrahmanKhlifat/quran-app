@@ -330,12 +330,21 @@
               </button>
               <div class="mushaf-topbar-right">
                 <span class="mushaf-status-chip" id="readerSub">غير محفوظ</span>
-                <button type="button" class="btn btn-outline btn-sm" id="btnFocusToggle" onclick="toggleFocusMode()" aria-pressed="false" title="وضع القراءة الهادئ بدون تشتيت">تركيز</button>
+                <button type="button" class="btn btn-outline btn-sm focus-toggle-btn" id="btnFocusToggle" onclick="toggleFocusMode()" aria-pressed="false" title="ملء الشاشة — وضع القراءة الهادئ بدون تشتيت" aria-label="ملء الشاشة (وضع التركيز)">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="15 3 21 3 21 9" />
+                    <polyline points="9 21 3 21 3 15" />
+                    <line x1="21" y1="3" x2="14" y2="10" />
+                    <line x1="3" y1="21" x2="10" y2="14" />
+                  </svg>
+                  <span id="focusToggleLabel">تركيز</span>
+                </button>
               </div>
             </div>
 
             <div class="reader-toolbar">
               <div class="actions-row">
+                <button type="button" class="btn btn-soft btn-sm" id="btnMaskToggle" onclick="toggleReaderMask()">إخفاء الآيات</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btnTajweedToggle" onclick="toggleTajweedMode()">تجويد</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btnAudioToggle" onclick="toggleAudioBar()">استماع</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btnListenerToggle" onclick="startListenerMode()">وضع المُسمّع</button>
@@ -403,9 +412,11 @@
             </div>
           </div>
 
+          <div class="reader-sheet-backdrop" id="readerSheetBackdrop" onclick="closeReaderSheets()" aria-hidden="true"></div>
+          <div class="reader-bottom-sheet" id="tajweedExplainContainer"></div>
+          <div class="reader-bottom-sheet" id="ayahEditorContainer"></div>
+
           <div class="reader-foot" id="readerFoot">
-            <div id="tajweedExplainContainer"></div>
-            <div id="ayahEditorContainer"></div>
             <div class="reader-audio-mini" id="readerAudioMini" style="display:none;">
               <button type="button" class="audio-btn primary" id="audioMiniPlayBtn" onclick="toggleAudioPlay()" aria-label="تشغيل أو إيقاف التلاوة" title="تشغيل / إيقاف مؤقت">▶</button>
               <span class="audio-status" id="audioMiniStatusText">جاهز للتلاوة</span>
@@ -444,9 +455,7 @@
               <div class="reader-rating-row" id="readerStatusBtns"></div>
               <div class="reader-bottom-nav">
                 <button type="button" class="btn btn-outline btn-sm" id="readerPrevBottom" aria-label="الصفحة السابقة" onclick="navigateReaderPage(-1)">→ <span class="nav-word">السابقة</span></button>
-                <div class="reader-mask-group">
-                  <button type="button" class="btn btn-soft btn-sm" id="btnMaskToggle" onclick="toggleReaderMask()">إخفاء الآيات</button>
-                </div>
+                <span class="reader-bottom-page-pill" id="readerBottomPageLabel">ص 1</span>
                 <button type="button" class="btn btn-outline btn-sm" id="readerNextBottom" aria-label="الصفحة التالية" onclick="navigateReaderPage(1)"><span class="nav-word">التالية</span> ←</button>
               </div>
             </div>
@@ -722,7 +731,14 @@
       <!-- Group 3: Advanced, Sources & Feedback -->
       <div class="card">
         <div class="card-title">خيارات متقدمة والمصادر</div>
-        <details class="fold" id="sourcesCard" style="margin-top:0;">
+        <div class="daily-quote-setting-row">
+          <label class="daily-quote-toggle-lbl" for="dailyQuoteToggle">
+            <input type="checkbox" id="dailyQuoteToggle" checked onchange="toggleDailyQuoteSetting(this.checked)" />
+            <span>عرض أثر قرآني يومي عند الفتح</span>
+          </label>
+          <button type="button" class="btn btn-outline btn-sm" onclick="openDailyQuoteModal(true)">عرض أثر اليوم</button>
+        </div>
+        <details class="fold" id="sourcesCard" style="margin-top:0;border-top:1px solid var(--border);padding-top:12px;">
           <summary>المصادر والحقوق والخصوصية</summary>
           <ul class="sources">
             <li><b>نص القرآن:</b> <a href="https://tanzil.net" target="_blank" rel="noopener">مشروع تنزيل Tanzil.net</a> (رخصة CC BY 3.0، دون أي تعديل على النص)، عبر <a href="https://alquran.cloud" target="_blank" rel="noopener">AlQuran Cloud</a>.</li>
@@ -897,9 +913,9 @@
     </div>
   </div>
 
-  <!-- Quick Fill & Demo Modal -->
+  <!-- Quick Fill & Demo Modal (Multi-Select Juzs & Surahs) -->
   <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="quickFillModalHeading" id="quickFillModal" onclick="if(event.target===this) closeQuickFill()">
-    <div class="modal" style="max-width:580px;">
+    <div class="modal" style="max-width:600px;">
       <div class="modal-head">
         <h2 id="quickFillModalHeading">حدّد محفوظك</h2>
         <button type="button" class="close-btn" onclick="closeQuickFill()" aria-label="إغلاق">
@@ -911,61 +927,85 @@
         </button>
       </div>
       <div class="modal-body">
-        <div style="font-weight:800;font-size:0.9rem;margin-bottom:8px;">كم تحفظ؟ (تُسجَّل متقنة، ثم عدّل ما يحتاج تثبيتاً)</div>
-        <div class="preset-grid">
-          <button type="button" class="preset-card" onclick="applyPresetRange(582, 604, 'جزء عمّ (37 سورة)')">
-            <strong>جزء عمّ كاملاً</strong>
-            <span>سورة النبأ ← الناس (ص 582–604)</span>
-          </button>
-          <button type="button" class="preset-card" onclick="applyPresetRange(542, 604, 'آخر 3 أجزاء')">
-            <strong>آخر 3 أجزاء (28–30)</strong>
-            <span>المجادلة ← الناس (ص 542–604)</span>
-          </button>
-          <button type="button" class="preset-card" onclick="applyPresetRange(502, 604, 'آخر 5 أجزاء')">
-            <strong>آخر 5 أجزاء (26–30)</strong>
-            <span>الأحقاف ← الناس (ص 502–604)</span>
-          </button>
-          <button type="button" class="preset-card" onclick="applyPreset110()">
-            <strong>110 سور (الفاتحة + الأنعام ← الناس)</strong>
-            <span>تترك أول 4 سور طوال لمتابعة الختم</span>
-          </button>
-          <button type="button" class="preset-card" style="grid-column:1/-1;" onclick="applyPresetRange(1, 604, 'المصحف كاملاً')">
-            <strong>المصحف كاملاً (حافظ لكتاب الله)</strong>
-            <span>كل الصفحات (1–604)</span>
-          </button>
+        <button type="button" class="qf-full-mushaf-btn" onclick="applyPresetRange(1, 604, 'المصحف كاملاً')">
+          <div>
+            <strong>حافظ للمصحف كاملاً (604 صفحة)</strong>
+            <span>تسجيل جميع الصفحات كـ متقن بضغطة واحدة</span>
+          </div>
+          <span class="qf-full-arrow" aria-hidden="true">←</span>
+        </button>
+
+        <div class="seg-toggle" style="margin-bottom:10px;">
+          <button type="button" id="qfTabJuzs" class="active" onclick="setQuickFillTab('juzs')">أجزاء محددة (30)</button>
+          <button type="button" id="qfTabSurahs" onclick="setQuickFillTab('surahs')">سور محددة (114) <span id="qfSurahCountBadge"></span></button>
         </div>
 
-        <div class="card" style="margin-bottom:0;">
-          <div style="font-weight:800;margin-bottom:8px;">أو اختر من سورة إلى سورة:</div>
-          <div class="grid-2" style="margin-bottom:8px;">
-            <div>
-              <label for="qfFrom" style="font-size:0.78rem;font-weight:700;color:var(--muted);">من سورة:</label>
-              <select id="qfFrom" class="select" style="width:100%;margin-top:4px;"></select>
-            </div>
-            <div>
-              <label for="qfTo" style="font-size:0.78rem;font-weight:700;color:var(--muted);">إلى سورة:</label>
-              <select id="qfTo" class="select" style="width:100%;margin-top:4px;"></select>
+        <div id="qfJuzsPanel">
+          <div class="qf-panel-bar">
+            <span class="help-text" style="margin:0;">اضغط على الأجزاء التي تحفظها بأي ترتيب:</span>
+            <div class="qf-panel-links">
+              <button type="button" class="qf-link-btn" onclick="selectAllQuickFill('juzs')">تحديد الكل</button>
+              <button type="button" class="qf-link-btn" onclick="clearQuickFillSelection('juzs')">مسح التحديد</button>
             </div>
           </div>
-          <div style="margin-bottom:10px;">
-            <label for="qfStatus" style="font-size:0.78rem;font-weight:700;color:var(--muted);">الحالة المطلوبة:</label>
-            <select id="qfStatus" class="select" style="width:100%;margin-top:4px;">
+          <div class="qf-juz-grid" id="qfJuzsGrid"></div>
+        </div>
+
+        <div id="qfSurahsPanel" style="display:none;">
+          <div class="qf-panel-bar" style="gap:8px;">
+            <input type="search" id="qfSurahSearch" class="input" style="flex:1;min-height:40px;"
+              aria-label="ابحث عن سورة لتحديدها" placeholder="ابحث باسم السورة (مثلاً: البقرة، الكهف، الملك)..."
+              oninput="renderQuickFillSurahs()" />
+            <button type="button" class="qf-link-btn" onclick="clearQuickFillSelection('surahs')">مسح التحديد</button>
+          </div>
+          <div class="qf-surah-list" id="qfSurahsList"></div>
+        </div>
+
+        <div class="qf-apply-box">
+          <div class="qf-status-row">
+            <label for="qfStatus" style="font-size:0.8rem;font-weight:800;color:var(--muted);">الحالة المطلوبة:</label>
+            <select id="qfStatus" class="select" onchange="updateQuickFillSummary()">
               <option value="mastered">متقن</option>
               <option value="shaky">تحتاج تثبيت</option>
               <option value="weak">ضعيف</option>
               <option value="none">غير محفوظ</option>
             </select>
           </div>
-          <button type="button" class="btn btn-primary" style="width:100%;" onclick="applyCustomRange()">تطبيق</button>
+          <div class="qf-summary" id="qfSummaryBox">اختر جزءاً أو سورة واحدة على الأقل للتطبيق.</div>
+          <button type="button" class="btn btn-primary" id="qfApplyBtn" style="width:100%;" disabled onclick="applyMultiQuickFill()">تطبيق التحديد</button>
         </div>
-        <button type="button" class="btn btn-outline btn-sm" style="width:100%;margin-top:12px;" onclick="enterDemoMode(); closeQuickFill();">أو جرّب التطبيق بمثال جاهز</button>
+
+        <button type="button" class="btn btn-outline btn-sm" style="width:100%;margin-top:10px;" onclick="enterDemoMode(); closeQuickFill();">أو جرّب التطبيق بمثال جاهز</button>
       </div>
     </div>
   </div>
 
+  <!-- Daily Quranic Quote Modal («إشراقة اليوم») -->
+  <div class="modal-backdrop daily-quote-backdrop" role="dialog" aria-modal="true" aria-labelledby="dailyQuoteHeading" id="dailyQuoteModal" onclick="if(event.target===this) closeDailyQuoteModal()">
+    <div class="modal daily-quote-modal">
+      <div class="daily-quote-head">
+        <span class="daily-quote-badge" id="dailyQuoteType">حديث شريف</span>
+        <button type="button" class="close-btn" onclick="closeDailyQuoteModal()" aria-label="إغلاق">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="daily-quote-body">
+        <h2 id="dailyQuoteHeading" class="daily-quote-title">إشراقة اليوم</h2>
+        <blockquote class="daily-quote-text" id="dailyQuoteText"></blockquote>
+        <div class="daily-quote-source" id="dailyQuoteSource"></div>
+      </div>
+      <div class="daily-quote-foot">
+        <button type="button" class="btn btn-primary" onclick="closeDailyQuoteModal()">ابدأ القراءة</button>
+        <button type="button" class="btn btn-outline" onclick="cycleDailyQuote()">أثر آخر</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Full 604-Page Pixel Map Modal -->
-  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="fullMapModalHeading" id="fullMapModal" style="z-index:110;"
+  <div class="modal-backdrop full-map-backdrop" role="dialog" aria-modal="true" aria-labelledby="fullMapModalHeading" id="fullMapModal"
     onclick="if(event.target===this) closeFullMapModal()">
     <div class="modal" style="max-width:860px;">
       <div class="modal-head">

@@ -1283,7 +1283,7 @@ svg { display: block; flex-shrink: 0; }
   position: fixed;
   inset: 0;
   background: var(--scrim);
-  z-index: 100;
+  z-index: 150;
   display: none;
   align-items: flex-end;
   justify-content: center;
@@ -1652,8 +1652,14 @@ svg { display: block; flex-shrink: 0; }
   padding: 10px 13px;
   margin: 6px 0;
 }
+.full-map-backdrop {
+  z-index: 155;
+}
+.daily-quote-backdrop {
+  z-index: 165;
+}
 .tafsir-backdrop {
-  z-index: 140;
+  z-index: 170;
 }
 .tafsir-modal {
   max-width: 660px;
@@ -2226,7 +2232,7 @@ body.listener-fullscreen #mushafDrawerBackdrop {
   box-shadow: inset 0 -2.5px 0 #e11d48 !important;
   border-bottom: none !important;
 }
-.listener-summary-backdrop { z-index: 145; }
+.listener-summary-backdrop { z-index: 175; }
 .listener-stat-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3629,4 +3635,484 @@ body.mushaf-focus-mode .container {
 }
 body.mushaf-focus-mode .mushaf-shell {
   display: block;
+}
+
+/* ========================
+   FIX 2: MULTI-SELECT QUICK FILL MODAL
+   ======================== */
+.qf-full-mushaf-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: var(--text);
+  text-align: right;
+  cursor: pointer;
+  min-height: 54px;
+  transition: background-color 140ms, border-color 140ms;
+}
+.qf-full-mushaf-btn strong {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+[data-theme="dark"] .qf-full-mushaf-btn strong {
+  color: var(--mastered);
+}
+.qf-full-mushaf-btn span {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.qf-full-arrow {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--primary);
+  flex-shrink: 0;
+}
+[data-theme="dark"] .qf-full-arrow {
+  color: var(--mastered);
+}
+.qf-panel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.qf-panel-links {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.qf-link-btn {
+  background: transparent;
+  border: none;
+  color: var(--primary);
+  font-size: 0.77rem;
+  font-weight: 800;
+  padding: 6px 4px;
+  min-height: 36px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+[data-theme="dark"] .qf-link-btn {
+  color: var(--mastered);
+}
+.qf-juz-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+@media (min-width: 520px) {
+  .qf-juz-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.qf-juz-btn {
+  min-height: 48px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  transition: background-color 120ms, border-color 120ms, color 120ms;
+}
+.qf-juz-btn strong {
+  font-size: 0.8rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.qf-juz-btn span {
+  font-size: 0.64rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.qf-juz-btn.is-selected {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+.qf-juz-btn.is-selected span {
+  color: var(--primary-ink);
+  opacity: 0.88;
+}
+.qf-surah-list {
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+  margin-bottom: 12px;
+}
+.qf-surah-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.qf-surah-item:last-child {
+  border-bottom: none;
+}
+.qf-surah-item.is-selected {
+  background: var(--primary-soft);
+}
+.qf-surah-item input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+}
+.qf-surah-name {
+  font-weight: 800;
+  color: var(--text);
+  flex: 1;
+  min-width: 0;
+}
+.qf-surah-pages {
+  font-size: 0.74rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.qf-apply-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.qf-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.qf-status-row .select {
+  flex: 1;
+  max-width: 240px;
+}
+.qf-summary {
+  font-size: 0.81rem;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ========================
+   FIX 3: FIXED BOTTOM SHEETS & DOCKED AUDIO BAR
+   ======================== */
+.focus-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.reader-bottom-page-pill {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.reader-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  z-index: 140;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms var(--ease-out);
+}
+.reader-sheet-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.reader-bottom-sheet {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  max-width: 680px;
+  margin-inline: auto;
+  max-height: 58dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  border-top: 1px solid var(--border-strong);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.22);
+  z-index: 145;
+  padding: 0 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  display: none;
+}
+.reader-bottom-sheet.sheet-open {
+  display: block;
+  animation: slideUpModal 190ms var(--ease-out);
+}
+.reader-bottom-sheet .ayah-editor-card,
+.reader-bottom-sheet .tj-explain-card {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin-top: 0;
+}
+.reader-bottom-sheet .ayah-editor-head,
+.reader-bottom-sheet .tj-explain-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  padding: 12px 0 9px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ayah-editor-quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ayah-editor-quick-actions .btn-sm {
+  min-height: 36px;
+}
+
+/* Docked Audio Bar & Mini Pill above Mobile Bottom Nav */
+#tab-mushaf.active .reader-audio-bar,
+#tab-mushaf.active .reader-audio-mini {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: calc(var(--nav-h) + 8px + env(safe-area-inset-bottom, 0px));
+  max-width: 680px;
+  margin-inline: auto;
+  z-index: 95;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+}
+@media (min-width: 860px) {
+  #tab-mushaf.active .reader-audio-bar,
+  #tab-mushaf.active .reader-audio-mini {
+    bottom: 14px;
+  }
+}
+body.mushaf-focus-mode #tab-mushaf.active .reader-audio-bar,
+body.mushaf-focus-mode #tab-mushaf.active .reader-audio-mini {
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ========================
+   FIX 4: CALM 2-STEP PASSAGE QUIZ
+   ======================== */
+.pq-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.pq-progress-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.pq-progress-track {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--track);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.pq-progress-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--primary);
+  transition: width 220ms var(--ease-out);
+}
+.pq-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.pq-reveal-cta {
+  width: 100%;
+  min-height: 48px;
+  font-size: 0.94rem;
+  margin-top: 14px;
+}
+.pq-secondary-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.pq-text-link {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 6px 8px;
+  min-height: 40px;
+  cursor: pointer;
+}
+.pq-text-link:hover {
+  color: var(--text);
+}
+.pq-grade-wrap {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.pq-grade-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--muted);
+  text-align: center;
+  margin-bottom: 8px;
+}
+.pq-grade-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.pq-grade-bar .grade-btn {
+  min-height: 46px;
+  padding: 8px 6px;
+}
+.pq-grade-bar .grade-btn-sub {
+  display: none;
+}
+
+/* ========================
+   FIX 5: DAILY QURANIC QUOTE MODAL («إشراقة اليوم»)
+   ======================== */
+.daily-quote-modal {
+  max-width: 480px;
+  background: var(--surface);
+  border: 1px solid var(--mushaf-border);
+  overflow: hidden;
+}
+.daily-quote-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 6px;
+}
+.daily-quote-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 99px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: var(--gold-soft);
+  color: var(--gold);
+  border: 1px solid var(--gold-border);
+}
+.daily-quote-body {
+  padding: 8px 20px 16px;
+  text-align: center;
+}
+.daily-quote-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+.daily-quote-text {
+  margin: 0;
+  padding: 16px 16px;
+  border-radius: 14px;
+  background: var(--mushaf-paper);
+  border: 1px solid var(--mushaf-border);
+  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-size: 1.38rem;
+  line-height: 2.15;
+  color: var(--text);
+}
+[data-theme="dark"] .daily-quote-text {
+  color: #e8e4d8;
+}
+.daily-quote-source {
+  margin-top: 12px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+[data-theme="dark"] .daily-quote-source {
+  color: var(--mastered);
+}
+.daily-quote-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.daily-quote-foot .btn-primary {
+  flex: 1;
+}
+.daily-quote-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.daily-quote-toggle-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text);
+  min-height: 40px;
+  cursor: pointer;
+}
+.daily-quote-toggle-lbl input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
 }

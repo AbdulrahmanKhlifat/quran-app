@@ -31,7 +31,9 @@ function defaultState() {
       reciter: 'Husary_Muallim_128kbps',
       audioSpeed: 1,
       audioRepeat: 1,
-      lastReadPage: 0
+      lastReadPage: 0,
+      lastDailyQuoteDate: '',
+      dailyQuoteEnabled: true
     },
     dailyLog: {}
   };
@@ -905,7 +907,8 @@ function toggleFocusMode(force) {
   const btn = document.getElementById('btnFocusToggle');
   if (btn) {
     btn.setAttribute('aria-pressed', next ? 'true' : 'false');
-    btn.textContent = next ? 'إنهاء التركيز' : 'تركيز';
+    const lbl = document.getElementById('focusToggleLabel');
+    if (lbl) lbl.textContent = next ? 'إنهاء' : 'تركيز';
   }
   if (next && mushafDrawerOpen) closeMushafDrawer();
 }
@@ -1444,6 +1447,7 @@ function markBookmarkFixed(key) {
 // 6. UNIT MODAL (BRUSH & PAGE DETAILS)
 // ========================
 function openUnitModal(type, id, focusPage = null) {
+  if (!isDesktopDrawerMode() && mushafDrawerOpen) closeMushafDrawer();
   const item = type === 'surah' ? SURAHS.find(s => s.id === id) : JUZS.find(j => j.id === id);
   if (!item) return;
   activeUnit = { type, item };
@@ -3420,8 +3424,11 @@ async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
   readerMutExpanded = false;
   readerTajweedMap = null;
   readerAyahs = [];
-  document.getElementById('ayahEditorContainer').innerHTML = '';
-  document.getElementById('tajweedExplainContainer').innerHTML = '';
+  const ayahBox = document.getElementById('ayahEditorContainer');
+  const tjBox = document.getElementById('tajweedExplainContainer');
+  if (ayahBox) { ayahBox.innerHTML = ''; ayahBox.classList.remove('sheet-open'); }
+  if (tjBox) { tjBox.innerHTML = ''; tjBox.classList.remove('sheet-open'); }
+  document.getElementById('readerSheetBackdrop')?.classList.remove('open');
   applyReaderFontSize();
   syncReaderPaperUI();
   syncReaderHeader();
@@ -3525,6 +3532,8 @@ function syncReaderHeader() {
   document.getElementById('readerStatusBtns').innerHTML = buildRatingButtonsHtml('setReaderPageStatus', '', pd.status);
   const pb = document.getElementById('readerPrevBottom');
   const nb = document.getElementById('readerNextBottom');
+  const pageLbl = document.getElementById('readerBottomPageLabel');
+  if (pageLbl) pageLbl.textContent = `ص ${readerPage}`;
   if (pb) pb.disabled = readerPage <= 1;
   if (nb) nb.disabled = readerPage >= 604;
 }
@@ -3668,10 +3677,26 @@ function doesRuleMatchFilter(ruleKey, filter) {
   return active.has(info.group);
 }
 
+function syncReaderSheetBackdrop() {
+  const ayahOpen = document.getElementById('ayahEditorContainer')?.classList.contains('sheet-open');
+  const tjOpen = document.getElementById('tajweedExplainContainer')?.classList.contains('sheet-open');
+  document.getElementById('readerSheetBackdrop')?.classList.toggle('open', Boolean(ayahOpen || tjOpen));
+}
+
+function closeReaderSheets() {
+  if (readerActiveTjRule) closeTajweedExplain();
+  if (readerSelectedKey) closeAyahEditor();
+  syncReaderSheetBackdrop();
+}
+
 function closeTajweedExplain() {
   readerActiveTjRule = null;
   const box = document.getElementById('tajweedExplainContainer');
-  if (box) box.innerHTML = '';
+  if (box) {
+    box.innerHTML = '';
+    box.classList.remove('sheet-open');
+  }
+  syncReaderSheetBackdrop();
   syncAudioBarUI();
 }
 
@@ -3682,8 +3707,11 @@ function renderTajweedExplain(ayahObj, ruleKey, sampleText) {
   readerActiveTjRule = { key: ayahObj.key, ruleKey };
   // Close bookmark editor so screen stays focused and clean
   readerSelectedKey = null;
-  document.getElementById('ayahEditorContainer').innerHTML = '';
-  syncAudioBarUI();
+  const ayahBox = document.getElementById('ayahEditorContainer');
+  if (ayahBox) {
+    ayahBox.innerHTML = '';
+    ayahBox.classList.remove('sheet-open');
+  }
 
   box.innerHTML = `
     <div class="tj-explain-card">
@@ -3693,7 +3721,7 @@ function renderTajweedExplain(ayahObj, ruleKey, sampleText) {
           <span>${escapeHtml(info.name)}</span>
           ${sampleText ? `<span class="tj-sample" style="color:var(${info.colorVar});">${escapeHtml(sampleText)}</span>` : ''}
         </div>
-        <button type="button" class="btn btn-outline btn-sm" onclick="closeTajweedExplain()">إغلاق</button>
+        <button type="button" class="close-btn" onclick="closeTajweedExplain()" aria-label="إغلاق شرح التجويد">×</button>
       </div>
       <div style="font-size:0.84rem;color:var(--text);margin-bottom:10px;line-height:1.6;">${escapeHtml(info.desc)}</div>
       <div style="font-size:0.74rem;color:var(--muted);margin-bottom:8px;">سورة ${escapeHtml(ayahObj.surahName)} — آية ${ayahObj.ayah}</div>
@@ -3706,6 +3734,10 @@ function renderTajweedExplain(ayahObj, ruleKey, sampleText) {
       </div>
     </div>
   `;
+  box.classList.add('sheet-open');
+  box.scrollTop = 0;
+  syncReaderSheetBackdrop();
+  syncAudioBarUI();
 }
 
 function toggleReaderMask() {
@@ -3849,8 +3881,11 @@ function startListenerMode() {
   readerRevealStage = Object.create(null);
   readerSelectedKey = null;
   readerActiveTjRule = null;
-  document.getElementById('ayahEditorContainer').innerHTML = '';
-  document.getElementById('tajweedExplainContainer').innerHTML = '';
+  const ayahBox = document.getElementById('ayahEditorContainer');
+  const tjBox = document.getElementById('tajweedExplainContainer');
+  if (ayahBox) { ayahBox.innerHTML = ''; ayahBox.classList.remove('sheet-open'); }
+  if (tjBox) { tjBox.innerHTML = ''; tjBox.classList.remove('sheet-open'); }
+  document.getElementById('readerSheetBackdrop')?.classList.remove('open');
 
   if (!isDesktopDrawerMode() && mushafDrawerOpen) closeMushafDrawer();
   listenerSession = createListenerSessionState(readerPage);
@@ -4278,15 +4313,17 @@ function renderAyahEditor(ayahObj, existing) {
   box.innerHTML = `
     <div class="ayah-editor-card">
       <div class="ayah-editor-head">
-        <div style="font-weight:800;font-size:0.92rem;">سورة ${escapeHtml(ayahObj.surahName)} — آية ${ayahObj.ayah}</div>
-        <button type="button" class="btn btn-outline btn-sm" onclick="closeAyahEditor()">إغلاق</button>
+        <div style="font-weight:800;font-size:0.92rem;min-width:0;">سورة ${escapeHtml(ayahObj.surahName)} · آية ${ayahObj.ayah}</div>
+        <div class="ayah-editor-quick-actions">
+          <button type="button" class="btn btn-gold btn-sm" onclick="showTafsir('${escapeAttr(ayahObj.key)}', ${Number(ayahObj.surah)}, ${Number(ayahObj.ayah)})">التفسير</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="playSingleAyah(${ayahObj.surah}, ${ayahObj.ayah}, '${escapeAttr(ayahObj.key)}', true)">▶ سماع</button>
+          <button type="button" class="close-btn" onclick="closeAyahEditor()" aria-label="إغلاق تفاصيل الآية">×</button>
+        </div>
       </div>
       <div class="ayah-audio-row">
-        <button type="button" class="btn btn-soft btn-sm" onclick="playSingleAyah(${ayahObj.surah}, ${ayahObj.ayah}, '${escapeAttr(ayahObj.key)}', true)">▶ سماع</button>
         <select id="ayahReciterSelect" class="audio-select ayah-reciter-select" aria-label="اختيار القارئ" onchange="changeReciter(this.value)">${buildReciterOptionsHtml()}</select>
       </div>
-      <div class="ayah-quote">${escapeHtml(ayahObj.text)} <span class="ayah-end">﴿${ayahObj.ayah}﴾</span></div>
-      <button type="button" class="btn btn-gold btn-sm" style="margin-top:8px;" onclick="showTafsir('${escapeAttr(ayahObj.key)}', ${Number(ayahObj.surah)}, ${Number(ayahObj.ayah)})">تفسير السعدي</button>
+      <div class="ayah-quote">${escapeHtml(ayahObj.text)} <span class="ayah-end">﴿${toArabicIndic(ayahObj.ayah)}﴾</span></div>
       <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-top:8px;">سبب التحديد:</div>
       <div class="reason-chips">${chipsHtml}</div>
       ${tjChipsHtml}
@@ -4298,7 +4335,9 @@ function renderAyahEditor(ayahObj, existing) {
       </div>
     </div>
   `;
-  // The editor opens in the footer: collapse audio bar to mini-pill and keep the chosen ayah visible
+  box.classList.add('sheet-open');
+  box.scrollTop = 0;
+  syncReaderSheetBackdrop();
   syncAudioBarUI();
   document.querySelector('#mushafSheet .active-ayah')?.scrollIntoView({ block: 'nearest' });
 }
@@ -4422,24 +4461,42 @@ function rehideReaderAyah(key) {
 
 function closeAyahEditor() {
   readerSelectedKey = null;
-  document.getElementById('ayahEditorContainer').innerHTML = '';
+  const box = document.getElementById('ayahEditorContainer');
+  if (box) {
+    box.innerHTML = '';
+    box.classList.remove('sheet-open');
+  }
+  syncReaderSheetBackdrop();
   syncAudioBarUI();
   renderReaderSheet();
 }
 
 // ========================
-// 8. QUICK FILL MODAL
+// 8. QUICK FILL MODAL (MULTI-SELECT JUZS & SURAHS)
 // ========================
-function initQuickFillSelects() {
-  const opts = SURAHS.map(s => `<option value="${s.id}">${s.id}. ${s.name}</option>`).join('');
-  document.getElementById('qfFrom').innerHTML = opts;
-  document.getElementById('qfTo').innerHTML = opts;
-  document.getElementById('qfFrom').value = '6';
-  document.getElementById('qfTo').value = '114';
+let qfActiveTab = 'juzs';
+let qfSelectedJuzs = new Set();
+let qfSelectedSurahs = new Set();
 
+function collectQuickFillPages(mode, selectedIds) {
+  const pages = new Set();
+  const list = mode === 'juzs' ? JUZS : SURAHS;
+  const ids = selectedIds instanceof Set ? [...selectedIds] : (Array.isArray(selectedIds) ? selectedIds : []);
+  ids.forEach(rawId => {
+    const id = Number(rawId);
+    const unit = list.find(u => u.id === id);
+    if (!unit) return;
+    for (let p = unit.start; p <= unit.end; p++) pages.add(p);
+  });
+  return [...pages].sort((a, b) => a - b);
+}
+
+function initQuickFillSelects() {
   const mf = document.getElementById('mutSurahFilter');
-  mf.innerHTML = `<option value="all">كل السور</option>` +
-    SURAHS.map(s => `<option value="${s.id}">${s.id}. ${s.name}</option>`).join('');
+  if (mf) {
+    mf.innerHTML = `<option value="all">كل السور</option>` +
+      SURAHS.map(s => `<option value="${s.id}">${s.id}. ${s.name}</option>`).join('');
+  }
 
   const qs = document.getElementById('quizSurahSelect');
   if (qs) {
@@ -4453,8 +4510,154 @@ function initQuickFillSelects() {
   }
 }
 
-function openQuickFill() { document.getElementById('quickFillModal').classList.add('open'); }
+function setQuickFillTab(tab) {
+  qfActiveTab = tab === 'surahs' ? 'surahs' : 'juzs';
+  document.getElementById('qfTabJuzs')?.classList.toggle('active', qfActiveTab === 'juzs');
+  document.getElementById('qfTabSurahs')?.classList.toggle('active', qfActiveTab === 'surahs');
+  const jPanel = document.getElementById('qfJuzsPanel');
+  const sPanel = document.getElementById('qfSurahsPanel');
+  if (jPanel) jPanel.style.display = qfActiveTab === 'juzs' ? 'block' : 'none';
+  if (sPanel) sPanel.style.display = qfActiveTab === 'surahs' ? 'block' : 'none';
+  if (qfActiveTab === 'juzs') renderQuickFillJuzs();
+  else renderQuickFillSurahs();
+  updateQuickFillSummary();
+}
+
+function renderQuickFillJuzs() {
+  const grid = document.getElementById('qfJuzsGrid');
+  if (!grid) return;
+  grid.innerHTML = JUZS.map(j => {
+    const sel = qfSelectedJuzs.has(j.id);
+    return `
+      <button type="button" class="qf-juz-btn ${sel ? 'is-selected' : ''}" aria-pressed="${sel ? 'true' : 'false'}"
+        onclick="toggleQuickFillId('juzs', ${j.id})">
+        <strong>ج ${j.id}</strong>
+        <span>${j.start}–${j.end}</span>
+      </button>
+    `;
+  }).join('');
+}
+
+function renderQuickFillSurahs() {
+  const listEl = document.getElementById('qfSurahsList');
+  if (!listEl) return;
+  const q = normalizeAr((document.getElementById('qfSurahSearch')?.value || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  const qNum = parseInt(q, 10);
+  const filtered = SURAHS.filter(s => {
+    if (!q) return true;
+    return normalizeAr(s.name).includes(q) || (!isNaN(qNum) && s.id === qNum);
+  });
+  listEl.innerHTML = filtered.map(s => {
+    const sel = qfSelectedSurahs.has(s.id);
+    const range = s.end > s.start ? `ص ${s.start}–${s.end}` : `ص ${s.start}`;
+    return `
+      <label class="qf-surah-item ${sel ? 'is-selected' : ''}">
+        <input type="checkbox" ${sel ? 'checked' : ''} onchange="toggleQuickFillId('surahs', ${s.id})" />
+        <span class="qf-surah-name">${s.id}. سورة ${escapeHtml(s.name)}</span>
+        <span class="qf-surah-pages">${range}</span>
+      </label>
+    `;
+  }).join('') || `<div class="empty-state" style="padding:18px;">لا توجد سورة مطابقة للبحث.</div>`;
+}
+
+function toggleQuickFillId(mode, id) {
+  const set = mode === 'juzs' ? qfSelectedJuzs : qfSelectedSurahs;
+  if (set.has(id)) set.delete(id);
+  else set.add(id);
+  if (mode === 'juzs') renderQuickFillJuzs();
+  else renderQuickFillSurahs();
+  updateQuickFillSummary();
+}
+
+function selectAllQuickFill(mode) {
+  if (mode === 'juzs') {
+    JUZS.forEach(j => qfSelectedJuzs.add(j.id));
+    renderQuickFillJuzs();
+  } else {
+    SURAHS.forEach(s => qfSelectedSurahs.add(s.id));
+    renderQuickFillSurahs();
+  }
+  updateQuickFillSummary();
+}
+
+function clearQuickFillSelection(mode) {
+  if (mode === 'juzs') {
+    qfSelectedJuzs.clear();
+    renderQuickFillJuzs();
+  } else {
+    qfSelectedSurahs.clear();
+    renderQuickFillSurahs();
+  }
+  updateQuickFillSummary();
+}
+
+function updateQuickFillSummary() {
+  const badge = document.getElementById('qfSurahCountBadge');
+  if (badge) badge.textContent = qfSelectedSurahs.size > 0 ? `(${qfSelectedSurahs.size})` : '';
+  const box = document.getElementById('qfSummaryBox');
+  const btn = document.getElementById('qfApplyBtn');
+  if (!box || !btn) return;
+  const activeSet = qfActiveTab === 'juzs' ? qfSelectedJuzs : qfSelectedSurahs;
+  const pages = collectQuickFillPages(qfActiveTab, activeSet);
+  const st = document.getElementById('qfStatus')?.value || 'mastered';
+  if (!pages.length) {
+    box.textContent = qfActiveTab === 'juzs'
+      ? 'اختر جزءاً واحداً على الأقل للتطبيق.'
+      : 'اختر سورة واحدة على الأقل للتطبيق.';
+    btn.disabled = true;
+    return;
+  }
+  const unitCount = activeSet.size;
+  const unitWord = qfActiveTab === 'juzs'
+    ? (unitCount === 1 ? 'جزء واحد' : unitCount === 2 ? 'جزءان' : unitCount <= 10 ? `${unitCount} أجزاء` : `${unitCount} جزءاً`)
+    : (unitCount === 1 ? 'سورة واحدة' : unitCount === 2 ? 'سورتان' : unitCount <= 10 ? `${unitCount} سور` : `${unitCount} سورة`);
+  const pageWord = pages.length === 1 ? 'صفحة واحدة' : pages.length === 2 ? 'صفحتان' : pages.length <= 10 ? `${pages.length} صفحات` : `${pages.length} صفحة`;
+  box.textContent = `المحدد: ${unitWord} (${pageWord}) → سيتم حفظها كـ «${statusArabic(st)}»`;
+  btn.disabled = false;
+}
+
+function openQuickFill() {
+  if (!isDesktopDrawerMode() && mushafDrawerOpen) closeMushafDrawer();
+  qfSelectedJuzs.clear();
+  qfSelectedSurahs.clear();
+  const sInput = document.getElementById('qfSurahSearch');
+  if (sInput) sInput.value = '';
+  setQuickFillTab('juzs');
+  document.getElementById('quickFillModal').classList.add('open');
+}
 function closeQuickFill() { document.getElementById('quickFillModal').classList.remove('open'); }
+
+function applyMultiQuickFill() {
+  const activeSet = qfActiveTab === 'juzs' ? qfSelectedJuzs : qfSelectedSurahs;
+  const pages = collectQuickFillPages(qfActiveTab, activeSet);
+  if (!pages.length) return;
+  const before = JSON.stringify(state);
+  const wasFresh = !isDemoMode && getUnitStats(1, 604).memorized === 0;
+  const st = document.getElementById('qfStatus')?.value || 'mastered';
+  const revDate = (st === 'none' || wasFresh) ? '' : todayStr();
+  pages.forEach(p => {
+    const cur = getPage(p);
+    const patch = { status: st, lastReviewed: revDate };
+    if (cur.status !== st) {
+      patch.prevStatus = cur.status || 'none';
+      patch.prevLastReviewed = cur.lastReviewed || '';
+    }
+    setPageData(p, patch, false, true);
+  });
+  saveState();
+  const unitCount = activeSet.size;
+  const label = qfActiveTab === 'juzs'
+    ? (unitCount === 1 ? JUZS.find(j => j.id === [...activeSet][0])?.name || 'جزء واحد' : `${unitCount} أجزاء`)
+    : (unitCount === 1 ? `سورة ${SURAHS.find(s => s.id === [...activeSet][0])?.name || ''}` : `${unitCount} سور`);
+  if (wasFresh && st !== 'none') {
+    onboardingDoneLabel = label;
+    onboardingFirstPage = pages[0];
+  }
+  closeQuickFill();
+  renderAll();
+  if (readerPage) syncReaderHeader();
+  toastWithUndo(`تم تحديث ${label} (${pages.length} صفحة) إلى «${statusArabic(st)}»`, before);
+}
 
 function applyPresetRange(startP, endP, label) {
   const before = JSON.stringify(state);
@@ -5741,9 +5944,10 @@ function renderQuizCard() {
   }
 
   if (quizState.mode === 'passage') {
+    const pctDone = Math.round(((quizState.index + 1) / Math.max(1, quizState.pages.length)) * 100);
     let bodyHtml = '';
     if (quizState.ayahLoading) {
-      bodyHtml = `<div class="empty-state">جاري تجهيز مقطع التسميع من صفحة ${p}...</div>`;
+      bodyHtml = `<div class="empty-state">جاري تجهيز مقطع التسميع...</div>`;
     } else if (quizState.ayahError || !quizState.passageQ) {
       bodyHtml = `
         <div class="empty-state">
@@ -5758,10 +5962,33 @@ function renderQuizCard() {
       const pq = quizState.passageQ;
       const firstAyah = pq.passageAyahs[0];
       const revealed = quizState.revealedCount || 0;
-      const isFullyRevealed = revealed >= pq.ayahCount;
+      const isRevealed = revealed > 0;
+      const pageMeta = pq.crossesPage ? `ص ${pq.startPage} ← ص ${pq.endPage}` : `ص ${pq.startPage}`;
 
-      let revealedHtml = '';
-      if (revealed > 0) {
+      if (!isRevealed) {
+        // Step 1 — Calm Recall Phase (Before Reveal)
+        bodyHtml = `
+          <div class="pq-card-head">
+            ${quizShowSurah
+              ? `<span class="passage-surah-pill">سورة ${escapeHtml(firstAyah.surahName)}</span>`
+              : `<span class="passage-surah-pill" style="opacity:0.78;">السورة مخفية</span>`}
+            <button type="button" class="pq-text-link" onclick="setQuizShowSurah(!quizShowSurah)">${quizShowSurah ? 'إخفاء السورة' : 'إظهار السورة'}</button>
+          </div>
+
+          <div class="passage-prompt-box">
+            <div class="passage-opening">${escapeHtml(pq.opening.opening)}<span class="passage-dots">...</span></div>
+          </div>
+
+          <button type="button" class="btn btn-primary pq-reveal-cta" onclick="revealFullPassage()">كشف المقطع للمراجعة</button>
+
+          <div class="pq-secondary-links">
+            <button type="button" class="pq-text-link" onclick="skipQuizQuestion()">تخطّي السؤال</button>
+            <span aria-hidden="true" style="color:var(--border-strong);">·</span>
+            <button type="button" class="pq-text-link" onclick="openPageReader(${pq.startPage}, '${escapeAttr(firstAyah.key)}')">فتح في المصحف</button>
+          </div>
+        `;
+      } else {
+        // Step 2 — Review & Grade Phase (After Reveal)
         const shown = pq.passageAyahs.slice(0, revealed);
         let prevPage = pq.startPage;
         let prevSurah = firstAyah.surah;
@@ -5775,74 +6002,44 @@ function renderQuizCard() {
             prefix += `<span class="passage-surah-chip">سورة ${escapeHtml(a.surahName)}</span>`;
             prevSurah = a.surah;
           }
-          return `${prefix}${escapeHtml(a.text)} <span class="ayah-end">﴿${a.ayah}﴾</span>`;
+          return `${prefix}${escapeHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`;
         }).join(' ');
-        revealedHtml = `<div class="passage-reveal-box">${partsHtml}</div>`;
-      }
 
-      const ayahWord = pq.ayahCount === 1 ? 'آية واحدة' : pq.ayahCount === 2 ? 'آيتان' : `${pq.ayahCount} آيات`;
-      const pageMeta = pq.crossesPage ? `ص ${pq.startPage} ← ص ${pq.endPage}` : `ص ${pq.startPage}`;
-
-      const hideLocation = !quizShowSurah && revealed === 0;
-      const openBtnText = hideLocation ? 'فتح الصفحة' : `فتح ص ${pq.startPage}`;
-      const gradePromptText = hideLocation
-        ? 'قيّم تسميعك:'
-        : (pq.crossesPage ? `قيّم تسميعك (ص ${p} — بداية المقطع ${pageMeta}):` : `قيّم تسميعك (ص ${p}):`);
-
-      bodyHtml = `
-        <div class="passage-surah-row">
-          ${quizShowSurah
-            ? `<span class="passage-surah-pill">سورة ${escapeHtml(firstAyah.surahName)}</span>`
-            : `<span class="passage-surah-pill" style="opacity:0.75;">اسم السورة مخفي</span>`}
-          <button type="button" class="btn btn-outline btn-sm" onclick="setQuizShowSurah(!quizShowSurah)">${quizShowSurah ? 'إخفاء اسم السورة' : 'إظهار اسم السورة'}</button>
-        </div>
-
-        <div class="passage-prompt-box">
-          <div class="passage-opening">${escapeHtml(pq.opening.opening)}<span class="passage-dots">...</span></div>
-        </div>
-
-        <div class="passage-cue">
-          أكمل التسميع (~نصف صفحة · ${ayahWord})${isFullyRevealed ? ` · <b>${pageMeta}</b>` : ''}
-        </div>
-
-        ${revealedHtml}
-
-        ${!isFullyRevealed ? `
-          <div class="passage-controls">
-            <button type="button" class="btn btn-gold" onclick="revealNextPassageAyah()">
-              ${revealed === 0 ? 'أظهر الآية الأولى' : `أظهر الآية التالية (${revealed}/${pq.ayahCount})`}
-            </button>
-            <button type="button" class="btn btn-soft" onclick="revealFullPassage()">إظهار المقطع كاملاً</button>
+        bodyHtml = `
+          <div class="pq-card-head">
+            <span class="passage-surah-pill">سورة ${escapeHtml(firstAyah.surahName)} · ${pageMeta}</span>
+            <button type="button" class="btn btn-soft btn-sm" onclick="playSingleAyah(${firstAyah.surah}, ${firstAyah.ayah}, '${escapeAttr(firstAyah.key)}', false)">▶ سماع</button>
           </div>
-        ` : ''}
 
-        <div class="actions-row" style="justify-content:center;margin-top:10px;">
-          ${revealed >= 1 ? `<button type="button" class="btn btn-outline btn-sm" onclick="playSingleAyah(${firstAyah.surah}, ${firstAyah.ayah}, '${escapeAttr(firstAyah.key)}', false)">▶ سماع الآية الأولى</button>` : ''}
-          <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${pq.startPage}, '${escapeAttr(firstAyah.key)}')">${openBtnText}</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="loadPassageQuizQuestion(true)">بداية أخرى</button>
-        </div>
-      `;
+          <div class="passage-reveal-box">${partsHtml}</div>
+
+          <div class="pq-grade-wrap">
+            <div class="pq-grade-title">كيف كان تسميعك؟</div>
+            <div class="pq-grade-bar">
+              ${buildRatingButtonsHtml('gradeQuiz', '', '')}
+            </div>
+          </div>
+
+          <div class="pq-secondary-links">
+            <button type="button" class="pq-text-link" onclick="skipQuizQuestion()">تخطّي دون تقييم</button>
+            <span aria-hidden="true" style="color:var(--border-strong);">·</span>
+            <button type="button" class="pq-text-link" onclick="openPageReader(${pq.startPage}, '${escapeAttr(firstAyah.key)}')">فتح ص ${pq.startPage} في المصحف</button>
+          </div>
+        `;
+      }
     }
-
-    const passageGradeLabel = (!quizShowSurah && (quizState.revealedCount || 0) === 0)
-      ? 'قيّم تسميعك:'
-      : (quizState.passageQ?.crossesPage
-        ? `قيّم تسميعك (ص ${p} — بداية المقطع ص ${quizState.passageQ.startPage} ← ص ${quizState.passageQ.endPage}):`
-        : `قيّم تسميعك (ص ${p}):`);
 
     stage.innerHTML = `
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;color:var(--muted);font-weight:700;">
-          <span>أكمل من بداية الآية · ${quizState.index + 1} من ${quizState.pages.length}</span>
+        <div class="pq-topbar">
+          <span class="pq-progress-label">سؤال ${quizState.index + 1} من ${quizState.pages.length}</span>
           <button type="button" class="btn btn-outline btn-sm" onclick="resetQuiz()">إنهاء</button>
         </div>
-        <div class="quiz-card" style="padding:16px 13px;">
+        <div class="pq-progress-track" aria-hidden="true">
+          <div class="pq-progress-fill" style="width:${pctDone}%"></div>
+        </div>
+        <div class="quiz-card" style="padding:14px 12px;">
           ${bodyHtml}
-          <div style="font-size:0.82rem;font-weight:700;margin-top:16px;">${passageGradeLabel}</div>
-          <div class="quiz-grade-row">
-            ${buildRatingButtonsHtml('gradeQuiz', '', '')}
-          </div>
-          <button type="button" class="btn btn-outline quiz-next-btn" onclick="skipQuizQuestion()">سؤال جديد دون تغيير التقييم ←</button>
         </div>
       </div>
     `;
@@ -6530,6 +6727,7 @@ if ('serviceWorker' in navigator) {
 // 15. FULL 604 MAP, SHAREABLE ACHIEVEMENT CARD, SWIPE & KEYBOARD SHORTCUTS
 // ========================
 function openFullMapModal() {
+  if (!isDesktopDrawerMode() && mushafDrawerOpen) closeMushafDrawer();
   fullMapSelectedPage = null;
   document.getElementById('fullMapModal').classList.add('open');
   renderFullMap();
@@ -6896,12 +7094,88 @@ function closeGuideModal() {
   document.getElementById('guideModal').classList.remove('open');
 }
 
+// ========================
+// 16. DAILY QURANIC QUOTE («إشراقة اليوم»)
+// ========================
+let currentDailyQuoteIdx = 0;
+
+function getDailyQuoteIndex(dateStr, total = (typeof DAILY_QURAN_QUOTES !== 'undefined' ? DAILY_QURAN_QUOTES.length : 22)) {
+  const n = Math.max(1, Number(total) || 1);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+  if (!m) return 0;
+  const utcDay = Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000);
+  return ((utcDay % n) + n) % n;
+}
+
+function renderDailyQuoteContent(idx) {
+  if (typeof DAILY_QURAN_QUOTES === 'undefined' || !DAILY_QURAN_QUOTES.length) return;
+  const safeIdx = ((idx % DAILY_QURAN_QUOTES.length) + DAILY_QURAN_QUOTES.length) % DAILY_QURAN_QUOTES.length;
+  currentDailyQuoteIdx = safeIdx;
+  const q = DAILY_QURAN_QUOTES[safeIdx];
+  const typeEl = document.getElementById('dailyQuoteType');
+  const textEl = document.getElementById('dailyQuoteText');
+  const srcEl = document.getElementById('dailyQuoteSource');
+  if (typeEl) typeEl.textContent = q.type;
+  if (textEl) textEl.textContent = `«${q.text}»`;
+  if (srcEl) srcEl.textContent = `— ${q.source}`;
+}
+
+function openDailyQuoteModal(manual = false) {
+  if (typeof DAILY_QURAN_QUOTES === 'undefined' || !DAILY_QURAN_QUOTES.length) return;
+  const today = todayStr();
+  const idx = getDailyQuoteIndex(today, DAILY_QURAN_QUOTES.length);
+  renderDailyQuoteContent(idx);
+  if (!manual && !isDemoMode && state?.settings) {
+    state.settings.lastDailyQuoteDate = today;
+    saveState();
+  }
+  document.getElementById('dailyQuoteModal')?.classList.add('open');
+}
+
+function cycleDailyQuote() {
+  if (typeof DAILY_QURAN_QUOTES === 'undefined' || !DAILY_QURAN_QUOTES.length) return;
+  renderDailyQuoteContent(currentDailyQuoteIdx + 1);
+  haptic(6);
+}
+
+function closeDailyQuoteModal() {
+  const today = todayStr();
+  if (!isDemoMode && state?.settings && state.settings.lastDailyQuoteDate !== today) {
+    state.settings.lastDailyQuoteDate = today;
+    saveState();
+  }
+  document.getElementById('dailyQuoteModal')?.classList.remove('open');
+}
+
+function syncDailyQuoteSettingUI() {
+  const cb = document.getElementById('dailyQuoteToggle');
+  if (cb) cb.checked = state?.settings?.dailyQuoteEnabled !== false;
+}
+
+function toggleDailyQuoteSetting(enabled) {
+  if (!state?.settings) return;
+  state.settings.dailyQuoteEnabled = Boolean(enabled);
+  saveState();
+  showToast(enabled ? 'تم تفعيل إشراقة اليوم عند الفتح' : 'تم إيقاف إشراقة اليوم التلقائية');
+}
+
+function maybeShowDailyQuoteOnBoot() {
+  if (isDemoMode || !state?.settings) return;
+  if (state.settings.dailyQuoteEnabled === false) return;
+  const today = todayStr();
+  if (state.settings.lastDailyQuoteDate === today) return;
+  if (getUnitStats(1, 604).memorized === 0) return; // Don't interrupt brand-new 0-page onboarding
+  if (getActiveTopDialog()) return;
+  openDailyQuoteModal(false);
+}
+
 function closeTopLayer() {
   const installDlg = document.getElementById('installHelp');
   if (installDlg && !installDlg.hidden) { closeInstallHelp(); return; }
   const isOpen = id => document.getElementById(id)?.classList.contains('open');
   if (isOpen('listenerSummaryModal')) closeListenerSummary();
   else if (isOpen('tafsirModal')) closeTafsirModal();
+  else if (isOpen('dailyQuoteModal')) closeDailyQuoteModal();
   else if (isOpen('guideModal')) closeGuideModal();
   else if (isOpen('shareCardModal')) closeShareCardModal();
   else if (isOpen('fullMapModal')) closeFullMapModal();
@@ -6920,6 +7194,7 @@ function closeTopLayer() {
 const MODAL_Z_ORDER = [
   'listenerSummaryModal',
   'tafsirModal',
+  'dailyQuoteModal',
   'guideModal',
   'shareCardModal',
   'fullMapModal',
@@ -7142,10 +7417,12 @@ syncFeedbackVisibility();
 initQuickFillSelects();
 initReciterSelect();
 updateStorageUsageUI();
+syncDailyQuoteSettingUI();
 syncMushafDrawerA11y();
 renderAll();
 if (typeof fetch === 'function') {
   openPageReader(resolveInitialMushafPage(state, getLastReadPage()));
+  setTimeout(maybeShowDailyQuoteOnBoot, 450);
 }
 
 // Non-blocking background hydration of bundled 604-page Mushaf after initial paint
