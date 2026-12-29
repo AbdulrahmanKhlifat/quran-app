@@ -478,20 +478,21 @@
                 <div class="wird-session-top">
                   <span class="wird-session-label" id="wirdSessionLabel">جلسة الورد: 1 من 10</span>
                   <div class="wird-session-actions">
-                    <button type="button" class="wird-link-btn" onclick="skipWirdSessionPage()">تخطّي</button>
-                    <span aria-hidden="true" style="color:var(--border-strong);">·</span>
                     <button type="button" class="wird-link-btn" onclick="endWirdSession(true)">إنهاء</button>
                   </div>
                 </div>
                 <div class="wird-session-track" aria-hidden="true">
                   <div class="wird-session-fill" id="wirdSessionFill" style="width:0%"></div>
                 </div>
+                <div class="wird-chips-strip" id="wirdChipsStrip" role="group" aria-label="صفحات جلسة الورد"></div>
+                <div id="wirdDriftBanner" style="display:none;"></div>
               </div>
+              <div class="wird-grade-prompt" id="wirdGradePrompt" style="display:none;"></div>
               <div class="reader-rating-row" id="readerStatusBtns"></div>
-              <div class="reader-bottom-nav">
-                <button type="button" class="btn btn-outline btn-sm" id="readerPrevBottom" aria-label="الصفحة السابقة" onclick="navigateReaderPage(-1)">→ <span class="nav-word">السابقة</span></button>
+              <div class="reader-bottom-nav" id="readerBottomNav">
+                <button type="button" class="btn btn-outline btn-sm" id="readerPrevBottom" aria-label="الصفحة السابقة" onclick="navigateWirdOrMushaf(-1)">→ <span class="nav-word">السابقة</span></button>
                 <span class="reader-bottom-page-pill" id="readerBottomPageLabel">ص 1</span>
-                <button type="button" class="btn btn-outline btn-sm" id="readerNextBottom" aria-label="الصفحة التالية" onclick="navigateReaderPage(1)"><span class="nav-word">التالية</span> ←</button>
+                <button type="button" class="btn btn-outline btn-sm" id="readerNextBottom" aria-label="الصفحة التالية" onclick="navigateWirdOrMushaf(1)"><span class="nav-word">التالية</span> ←</button>
               </div>
             </div>
           </div>

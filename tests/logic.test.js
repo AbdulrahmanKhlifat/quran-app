@@ -925,3 +925,66 @@ test('Feature Batch 2: Hizb/Quarter formatting, Ayah Endings split, Tahfiz loop 
   assert.ok(swSrc.includes("AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1'"));
   assert.ok(swSrc.includes('k !== AUDIO_OFFLINE_CACHE'));
 });
+
+test('Wird Session UX upgrade: middle-card start, non-consecutive queue nav, and re-confirming same grade without toggling off', () => {
+  const { run } = loadApp();
+
+  // 1. Starting from middle card 425 in non-consecutive queue [420, 425, 530, 531]
+  const s = run(`createWirdSession([{ p: 420 }, { p: 425 }, { p: 530 }, { p: 531 }], 10, 425)`);
+  assert.deepEqual(s.queue, [420, 425, 530, 531]);
+  assert.equal(s.index, 1);
+  assert.equal(s.active, true);
+
+  // 2. Forward/backward queue navigation across non-consecutive pages
+  const nav = run(`(() => {
+    const sess = createWirdSession([420, 425, 530, 531], 10, 425);
+    const back = stepWirdQueueNav(sess, -1); // -> 420
+    const fwd1 = stepWirdQueueNav(sess, 1);  // -> 425
+    const fwd2 = stepWirdQueueNav(sess, 1);  // -> 530
+    const fwd3 = stepWirdQueueNav(sess, 1);  // -> 531
+    const end = stepWirdQueueNav(sess, 1);   // -> finished
+    return { back, fwd1, fwd2, fwd3, end };
+  })()`);
+  assert.equal(nav.back.page, 420);
+  assert.equal(nav.fwd1.page, 425);
+  assert.equal(nav.fwd2.page, 530);
+  assert.equal(nav.fwd3.page, 531);
+  assert.equal(nav.end.finished, true);
+
+  // 3. Re-tapping already-active status (shaky -> shaky) during Wird session confirms review, never toggles to none, advances to next uncompleted page, and Undo reverts cleanly
+  const reconfirm = run(`(() => {
+    const oldDate = dateOffsetStr(5);
+    state.pages['420'] = { status: 'shaky', note: '', lastReviewed: oldDate };
+    state.pages['425'] = { status: 'shaky', note: '', lastReviewed: oldDate, toggledOn: todayStr(), prevStatus: 'none' };
+    state.pages['530'] = { status: 'weak', note: '', lastReviewed: oldDate };
+    state.pages['531'] = { status: 'shaky', note: '', lastReviewed: oldDate };
+    wirdSession = createWirdSession([420, 425, 530, 531], 10, 425);
+    readerPage = 425;
+    setReaderPageStatus('shaky');
+    const afterGrade = {
+      status425: getPage(425).status,
+      reviewedToday425: getPage(425).lastReviewed === todayStr(),
+      loggedToday425: (state.dailyLog[todayStr()] || []).includes(425),
+      completedPages: [...wirdSession.completedPages],
+      nextIndex: wirdSession.index,
+      nextPage: wirdSession.queue[wirdSession.index]
+    };
+    runToastUndo();
+    const afterUndo = {
+      status425: getPage(425).status,
+      oldDateRestored: getPage(425).lastReviewed === oldDate,
+      completedPages: [...wirdSession.completedPages],
+      index: wirdSession.index
+    };
+    return { afterGrade, afterUndo };
+  })()`);
+  assert.equal(reconfirm.afterGrade.status425, 'shaky');
+  assert.equal(reconfirm.afterGrade.reviewedToday425, true);
+  assert.equal(reconfirm.afterGrade.loggedToday425, true);
+  assert.deepEqual(reconfirm.afterGrade.completedPages, [425]);
+  assert.equal(reconfirm.afterGrade.nextPage, 530);
+  assert.equal(reconfirm.afterUndo.status425, 'shaky');
+  assert.equal(reconfirm.afterUndo.oldDateRestored, true);
+  assert.deepEqual(reconfirm.afterUndo.completedPages, []);
+  assert.equal(reconfirm.afterUndo.index, 1);
+});

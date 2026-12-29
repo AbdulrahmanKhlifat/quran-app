@@ -4850,3 +4850,89 @@ body.mushaf-focus-mode #wirdSessionBar,
   color: #3cc490;
   border-bottom-color: #3cc490;
 }
+
+/* ========================
+   WIRD SESSION QUEUE NAVIGATION, CHIPS & GRADE PROMPT
+   ======================== */
+.wird-chips-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 0 1px;
+}
+.wird-chips-strip::-webkit-scrollbar {
+  display: none;
+}
+.wird-chip {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms, border-color 140ms, color 140ms;
+}
+.wird-chip.is-done {
+  background: var(--mastered-bg);
+  border-color: var(--mastered-border);
+  color: var(--mastered);
+}
+.wird-chip.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+.wird-drift-btn {
+  width: 100%;
+  min-height: 34px;
+  margin-top: 2px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-border);
+  color: var(--gold);
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+}
+.wird-grade-prompt {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+body.mushaf-focus-mode #wirdGradePrompt,
+#mushafReaderWorkspace.listener-active #wirdGradePrompt {
+  display: none !important;
+}
+.reader-bottom-nav.is-wird-mode {
+  gap: 6px;
+}
+.reader-bottom-nav.is-wird-mode .btn-sm {
+  min-height: 40px;
+  padding: 6px 8px;
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+@media (max-width: 390px) {
+  .reader-bottom-nav.is-wird-mode .btn-sm {
+    padding: 6px 6px;
+    font-size: 0.71rem;
+  }
+  .reader-bottom-nav.is-wird-mode .reader-bottom-page-pill {
+    padding: 4px 7px;
+    font-size: 0.72rem;
+  }
+}

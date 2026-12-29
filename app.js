@@ -437,23 +437,81 @@ function buildBacklogSpreadPlan(queue, dailyTarget = 10, days = 5, today = today
   };
 }
 
-function createWirdSession(queue, cap = 10) {
-  const pages = (Array.isArray(queue) ? queue : [])
-    .map(x => (typeof x === 'number' ? x : Number(x?.p)))
-    .filter(isPageNumber)
-    .slice(0, Math.max(1, Number(cap) || 10));
+function createWirdSession(queue, cap = 10, startPage = null) {
+  const seen = new Set();
+  const allPages = [];
+  (Array.isArray(queue) ? queue : []).forEach(x => {
+    const p = typeof x === 'number' ? x : Number(x?.p);
+    if (isPageNumber(p) && !seen.has(p)) {
+      seen.add(p);
+      allPages.push(p);
+    }
+  });
+  const limit = Math.max(1, Number(cap) || 10);
+  const pages = allPages.slice(0, limit);
+  const sp = Number(startPage);
+  let startIdx = 0;
+  if (isPageNumber(sp)) {
+    const inPages = pages.indexOf(sp);
+    if (inPages !== -1) {
+      startIdx = inPages;
+    } else if (allPages.includes(sp)) {
+      pages.push(sp);
+      startIdx = pages.length - 1;
+    } else {
+      pages.unshift(sp);
+      startIdx = 0;
+    }
+  }
   return {
     active: pages.length > 0,
     queue: pages,
-    index: 0,
+    index: startIdx,
+    completedPages: [],
     completedCount: 0,
     total: pages.length
   };
 }
 
+function findNextUncompletedWirdIndex(session, fromIndex = session?.index ?? 0) {
+  if (!session || !Array.isArray(session.queue) || !session.queue.length) return -1;
+  const done = new Set(Array.isArray(session.completedPages) ? session.completedPages : []);
+  const n = session.queue.length;
+  const start = Math.max(0, Math.min(n - 1, Number(fromIndex) || 0));
+  for (let i = start + 1; i < n; i++) {
+    if (!done.has(session.queue[i])) return i;
+  }
+  for (let i = 0; i < start; i++) {
+    if (!done.has(session.queue[i])) return i;
+  }
+  return -1;
+}
+
+function stepWirdQueueNav(session, delta) {
+  if (!session || !session.active || !session.queue?.length) {
+    return { moved: false, finished: false, page: null };
+  }
+  const nextIdx = (session.index || 0) + (Number(delta) || 0);
+  if (delta > 0 && nextIdx >= session.queue.length) {
+    return { moved: false, finished: true, page: null };
+  }
+  if (nextIdx < 0) {
+    return { moved: false, finished: false, page: session.queue[0] };
+  }
+  session.index = nextIdx;
+  return { moved: true, finished: false, page: session.queue[nextIdx] };
+}
+
 function advanceWirdSession(session, markCompleted = true) {
   if (!session || !session.active) return { done: true, nextPage: null };
-  if (markCompleted) session.completedCount = Math.min(session.total, (session.completedCount || 0) + 1);
+  if (!Array.isArray(session.completedPages)) session.completedPages = [];
+  const curP = session.queue[session.index];
+  if (markCompleted) {
+    if (isPageNumber(curP) && !session.completedPages.includes(curP)) {
+      session.completedPages.push(curP);
+    }
+    session.completedCount = Math.min(session.total, (session.completedCount || 0) + 1);
+  }
   session.index = (session.index || 0) + 1;
   if (session.index >= session.queue.length) {
     session.active = false;
@@ -4300,48 +4358,183 @@ function syncReaderHeader() {
   syncWirdSessionBar();
 }
 
-let wirdSession = { active: false, queue: [], index: 0, completedCount: 0, total: 0 };
+let wirdSession = { active: false, queue: [], index: 0, completedPages: [], completedCount: 0, total: 0 };
 
 function syncWirdSessionBar() {
   const bar = document.getElementById('wirdSessionBar');
+  const promptEl = document.getElementById('wirdGradePrompt');
+  const navRow = document.getElementById('readerBottomNav');
+  const pb = document.getElementById('readerPrevBottom');
+  const nb = document.getElementById('readerNextBottom');
+  const pageLbl = document.getElementById('readerBottomPageLabel');
+
   if (!bar) return;
   if (!wirdSession.active || !wirdSession.total) {
     bar.style.display = 'none';
+    if (promptEl) promptEl.style.display = 'none';
+    if (navRow) navRow.classList.remove('is-wird-mode');
+    if (pb) {
+      pb.innerHTML = '→ <span class="nav-word">السابقة</span>';
+      pb.setAttribute('aria-label', 'الصفحة السابقة');
+      pb.disabled = !readerPage || readerPage <= 1;
+    }
+    if (nb) {
+      nb.innerHTML = '<span class="nav-word">التالية</span> ←';
+      nb.setAttribute('aria-label', 'الصفحة التالية');
+      nb.disabled = !readerPage || readerPage >= 604;
+      nb.classList.remove('btn-primary');
+      nb.classList.add('btn-outline');
+    }
+    if (pageLbl && readerPage) pageLbl.textContent = `ص ${readerPage}`;
     return;
   }
+
+  // If the user landed directly on another page inside the Wird queue, sync index cleanly
+  const idxInQueue = wirdSession.queue.indexOf(readerPage);
+  if (idxInQueue !== -1 && idxInQueue !== wirdSession.index) {
+    wirdSession.index = idxInQueue;
+  }
+
+  const expectedPage = wirdSession.queue[wirdSession.index];
+  const isOnQueuePage = readerPage === expectedPage;
+  const doneSet = new Set(wirdSession.completedPages || []);
   const curNum = Math.min(wirdSession.total, wirdSession.index + 1);
-  const pct = Math.min(100, Math.round((wirdSession.completedCount / wirdSession.total) * 100));
+  const pct = Math.min(100, Math.round((doneSet.size / Math.max(1, wirdSession.total)) * 100));
+
   const lbl = document.getElementById('wirdSessionLabel');
   const fill = document.getElementById('wirdSessionFill');
   if (lbl) lbl.textContent = `جلسة الورد: ${curNum} من ${wirdSession.total}`;
   if (fill) fill.style.width = `${pct}%`;
+
+  // Render horizontal clickable page chips
+  const chipsEl = document.getElementById('wirdChipsStrip');
+  if (chipsEl) {
+    chipsEl.innerHTML = wirdSession.queue.map((p, i) => {
+      const isAct = i === wirdSession.index && isOnQueuePage;
+      const isDone = doneSet.has(p);
+      return `<button type="button" class="wird-chip ${isAct ? 'is-active' : (isDone ? 'is-done' : '')}" aria-current="${isAct ? 'true' : 'false'}" onclick="jumpToWirdIndex(${i})">${p}${isDone ? ' ✓' : ''}</button>`;
+    }).join('');
+    requestAnimationFrame(() => {
+      const actChip = chipsEl.querySelector('.wird-chip.is-active');
+      if (actChip && typeof actChip.scrollIntoView === 'function') {
+        actChip.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
+    });
+  }
+
+  // Off-queue drift pill (when user swipes to peek at an adjacent Mushaf page)
+  const driftEl = document.getElementById('wirdDriftBanner');
+  if (driftEl) {
+    if (!isOnQueuePage && isPageNumber(expectedPage)) {
+      driftEl.style.display = 'block';
+      driftEl.innerHTML = `<button type="button" class="wird-drift-btn" id="wirdReturnToQueueBtn" onclick="returnToCurrentWirdPage()">العودة إلى صفحة الورد (ص ${expectedPage})</button>`;
+    } else {
+      driftEl.style.display = 'none';
+      driftEl.innerHTML = '';
+    }
+  }
+
+  // Micro-label above grading buttons
+  if (promptEl) {
+    if (isOnQueuePage) {
+      const nextUncompIdx = findNextUncompletedWirdIndex(wirdSession, wirdSession.index);
+      promptEl.textContent = nextUncompIdx !== -1
+        ? `قيّم للانتقال التلقائي إلى ص ${wirdSession.queue[nextUncompIdx]}:`
+        : 'قيّم لإتمام جلسة الورد:';
+      promptEl.style.display = 'block';
+    } else {
+      promptEl.style.display = 'none';
+    }
+  }
+
+  // Switch bottom navigation row into Dedicated Wird Queue Mode
+  if (navRow) navRow.classList.add('is-wird-mode');
+  const prevP = wirdSession.index > 0 ? wirdSession.queue[wirdSession.index - 1] : null;
+  const nextP = wirdSession.index + 1 < wirdSession.queue.length ? wirdSession.queue[wirdSession.index + 1] : null;
+  if (pb) {
+    pb.disabled = !prevP;
+    pb.innerHTML = prevP ? `→ السابقة (ص ${prevP})` : '→ السابقة';
+    pb.setAttribute('aria-label', prevP ? `الصفحة السابقة بالورد ص ${prevP}` : 'لا توجد صفحة سابقة بالورد');
+  }
+  if (pageLbl) {
+    pageLbl.textContent = isOnQueuePage
+      ? `ص ${expectedPage} (${curNum}/${wirdSession.total})`
+      : `ص ${readerPage} (خارج الورد)`;
+  }
+  if (nb) {
+    nb.disabled = false;
+    if (nextP) {
+      nb.innerHTML = `التالية بالورد (ص ${nextP}) ←`;
+      nb.setAttribute('aria-label', `الصفحة التالية بالورد ص ${nextP}`);
+      nb.classList.remove('btn-primary');
+      nb.classList.add('btn-outline');
+    } else {
+      nb.innerHTML = 'إنهاء الورد ✓';
+      nb.setAttribute('aria-label', 'إنهاء جلسة الورد');
+      nb.classList.remove('btn-outline');
+      nb.classList.add('btn-primary');
+    }
+  }
+
   bar.style.display = 'flex';
 }
 
-function startWirdSession() {
+function startWirdSession(startPage = null) {
   const queue = buildReviewQueue();
-  if (!queue.length) return showToast('لا توجد صفحات مستحقة للورد الآن');
+  if (!queue.length && !isPageNumber(Number(startPage))) {
+    return showToast('لا توجد صفحات مستحقة للورد الآن');
+  }
   const target = state.settings.dailyTarget || 10;
   const doneToday = (state.dailyLog[todayStr()] || []).length;
   const remainingTarget = doneToday < target ? (target - doneToday) : target;
-  const cap = Math.min(queue.length, Math.max(1, remainingTarget));
-  wirdSession = createWirdSession(queue, cap);
+  const cap = Math.min(Math.max(queue.length, 1), Math.max(1, remainingTarget));
+  wirdSession = createWirdSession(queue, cap, startPage);
+  if (!wirdSession.active) return showToast('لا توجد صفحات مستحقة للورد الآن');
   haptic(10);
-  openPageReader(wirdSession.queue[0], null, 0);
+  openPageReader(wirdSession.queue[wirdSession.index], null, 0);
   syncWirdSessionBar();
 }
 
-function skipWirdSessionPage() {
+function jumpToWirdIndex(idx) {
   if (!wirdSession.active) return;
-  haptic(8);
-  const step = advanceWirdSession(wirdSession, false);
-  if (step.done) {
-    endWirdSession(false);
-    showToast(`انتهت جلسة الورد (${wirdSession.completedCount} من ${wirdSession.total})`);
+  const safe = Math.max(0, Math.min(wirdSession.queue.length - 1, Number(idx) || 0));
+  const dir = safe === wirdSession.index ? 0 : (safe > wirdSession.index ? 1 : -1);
+  wirdSession.index = safe;
+  haptic(6);
+  openPageReader(wirdSession.queue[safe], null, dir);
+  syncWirdSessionBar();
+}
+
+function returnToCurrentWirdPage() {
+  if (!wirdSession.active) return;
+  const targetP = wirdSession.queue[wirdSession.index];
+  if (!isPageNumber(targetP)) return;
+  haptic(6);
+  openPageReader(targetP, null, 0);
+  syncWirdSessionBar();
+}
+
+function navigateWirdOrMushaf(delta) {
+  if (wirdSession.active && wirdSession.queue.length) {
+    const step = stepWirdQueueNav(wirdSession, delta);
+    if (step.finished) {
+      const doneN = (wirdSession.completedPages || []).length;
+      endWirdSession(false);
+      showToast(doneN > 0 ? `تم إنهاء جلسة الورد (${doneN} من ${wirdSession.total})` : 'تم إنهاء جلسة الورد');
+      return;
+    }
+    if (step.moved && isPageNumber(step.page)) {
+      haptic(8);
+      openPageReader(step.page, null, delta);
+      syncWirdSessionBar();
+    }
     return;
   }
-  openPageReader(step.nextPage, null, 1);
-  syncWirdSessionBar();
+  navigateReaderPage(delta);
+}
+
+function skipWirdSessionPage() {
+  navigateWirdOrMushaf(1);
 }
 
 function endWirdSession(showMsg = false) {
@@ -4352,12 +4545,16 @@ function endWirdSession(showMsg = false) {
 }
 
 function setReaderPageStatus(st) {
-  if (wirdSession.active && readerPage === wirdSession.queue[wirdSession.index]) {
+  if (wirdSession.active && wirdSession.queue.includes(readerPage)) {
     const gradedPage = readerPage;
-    const prevIdx = wirdSession.index;
-    const prevCompleted = wirdSession.completedCount;
+    const prevIdx = wirdSession.queue.indexOf(gradedPage);
+    wirdSession.index = prevIdx;
+    const prevCompletedPages = [...(wirdSession.completedPages || [])];
+    const prevCompletedCount = wirdSession.completedCount || 0;
     const snap = snapshotPage(gradedPage);
     const prevStatus = snap.data ? (snap.data.status || 'none') : 'none';
+
+    // Always confirm today's review even when re-tapping an already-active status (never toggle to 'none')
     setPageData(gradedPage, {
       status: st,
       lastReviewed: todayStr(),
@@ -4365,27 +4562,40 @@ function setReaderPageStatus(st) {
       prevLastReviewed: prevStatus !== st ? (snap.data?.lastReviewed || '') : (snap.data?.prevLastReviewed || '')
     }, true);
     haptic(10);
-    const step = advanceWirdSession(wirdSession, true);
+
+    if (!Array.isArray(wirdSession.completedPages)) wirdSession.completedPages = [];
+    if (!wirdSession.completedPages.includes(gradedPage)) {
+      wirdSession.completedPages.push(gradedPage);
+    }
+    wirdSession.completedCount = wirdSession.completedPages.length;
+
+    const nextIdx = findNextUncompletedWirdIndex(wirdSession, prevIdx);
     renderGlobalStats();
+
     const undoFn = () => {
       restorePageSnapshot(snap);
       wirdSession.active = true;
       wirdSession.index = prevIdx;
-      wirdSession.completedCount = prevCompleted;
+      wirdSession.completedPages = prevCompletedPages;
+      wirdSession.completedCount = prevCompletedCount;
       openPageReader(gradedPage, null, -1);
       syncWirdSessionBar();
       renderGlobalStats();
       showToast(`تم التراجع عن تقييم ص ${gradedPage}`);
     };
-    if (step.done) {
+
+    if (nextIdx === -1) {
       const doneTotal = wirdSession.completedCount;
+      wirdSession.active = false;
       const pWord = doneTotal === 1 ? 'صفحة واحدة' : doneTotal === 2 ? 'صفحتان' : doneTotal <= 10 ? `${doneTotal} صفحات` : `${doneTotal} صفحة`;
       syncWirdSessionBar();
       syncReaderHeader();
       showToast(`ما شاء الله! أتممت جلسة وردك اليوم (${pWord})`, undoFn, 5000);
     } else {
-      openPageReader(step.nextPage, null, 1);
-      showToast(`ص ${gradedPage}: ${statusArabic(st)} ← التالي ص ${step.nextPage}`, undoFn, 4500);
+      wirdSession.index = nextIdx;
+      const nextP = wirdSession.queue[nextIdx];
+      openPageReader(nextP, null, 1);
+      showToast(`ص ${gradedPage}: ${statusArabic(st)} ← التالي ص ${nextP}`, undoFn, 4500);
     }
     return;
   }
@@ -6065,7 +6275,7 @@ function renderReview() {
             <b>${pageLabel(p)}</b>
             <span class="tag ${pd.status==='weak'?'tag-w':pd.status==='shaky'?'tag-s':bms?'tag-b':'tag-o'}">${reason}</span>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" onclick="openPageReader(${p})">اقرأ الصفحة</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="startWirdSession(${p})">اقرأ الصفحة</button>
         </div>
         ${pd.note ? `<div style="font-size:0.8rem;color:var(--muted);">ملاحظة: ${escapeHtml(pd.note)}</div>` : ''}
         ${mutCount ? `<div style="font-size:0.78rem;color:var(--primary);font-weight:700;">مرتبطة بـ ${mutCount} متشابه</div>` : ''}
