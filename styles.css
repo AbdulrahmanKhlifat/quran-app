@@ -5081,6 +5081,20 @@ body.mushaf-focus-mode #wirdGradePrompt,
   gap: 6px;
   flex-shrink: 0;
 }
+.mhud-install-pill {
+  padding: 0 10px;
+  min-height: 44px;
+  gap: 4px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--primary);
+  border-color: var(--primary-border);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+[data-theme="dark"] .mhud-install-pill {
+  color: var(--mastered);
+}
 
 @media (max-width: 1023px) {
   body.tab-mushaf-active:not(.listener-fullscreen) {
@@ -5139,7 +5153,7 @@ body.mushaf-focus-mode #wirdGradePrompt,
     align-items: center;
     gap: 6px;
     pointer-events: none;
-    transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+    transition: opacity 220ms ease, transform 220ms ease;
   }
   body.tab-mushaf-active.has-demo-banner:not(.listener-fullscreen) .mhud-top {
     top: calc(46px + env(safe-area-inset-top, 0px));
@@ -5247,6 +5261,14 @@ body.mushaf-focus-mode #wirdGradePrompt,
     line-height: var(--reader-lh, 2.02);
     text-align: justify;
     text-align-last: center;
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  body.tab-mushaf-active:not(.listener-fullscreen) #mushafSheet .ayah-end {
+    padding: 1px 2px;
+    border-radius: 6px;
+    cursor: pointer;
   }
   body.tab-mushaf-active.mushaf-manual-zoom:not(.listener-fullscreen) #mushafSheet {
     margin-block: 0;
@@ -5277,7 +5299,7 @@ body.mushaf-focus-mode #wirdGradePrompt,
     justify-content: space-between;
     gap: 6px;
     pointer-events: none;
-    transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+    transition: opacity 220ms ease, transform 220ms ease;
   }
   body.tab-mushaf-active.mobile-tray-expanded:not(.listener-fullscreen) .mhud-location-strip {
     opacity: 0;
@@ -5450,7 +5472,7 @@ body.mushaf-focus-mode #wirdGradePrompt,
     border: 1px solid var(--border-strong);
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
     z-index: 100;
-    transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+    transition: opacity 220ms ease, transform 220ms ease;
   }
   body.tab-mushaf-active:not(.listener-fullscreen) .mobile-nav .mtab {
     font-size: 0.66rem;
@@ -5475,34 +5497,22 @@ body.mushaf-focus-mode #wirdGradePrompt,
     top: calc(96px + env(safe-area-inset-top, 0px));
   }
 
-  /* Zen / Focus Mode on Mobile Tab 1: fade all floating chrome smoothly, show quiet corner restore pill */
+  /* Tap-to-Toggle Floating HUD (Immersive Reading): smooth 220ms slide/fade, 0px Mushaf reflow */
   body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) .mhud-top,
-  body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) .mhud-location-strip,
-  body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) #readerFoot,
-  body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) .mobile-nav,
   body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) .reader-return-bar {
     opacity: 0 !important;
     pointer-events: none !important;
-    transform: translateY(-8px);
+    transform: translateY(-120%);
   }
   body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) .mhud-location-strip,
+  body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) #readerFoot,
   body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) .mobile-nav {
-    transform: translateY(14px);
-  }
-  body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) #readerBody {
-    padding-top: calc(16px + env(safe-area-inset-top, 0px));
-    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transform: translateY(120%);
   }
   body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) .mhud-pill.zen-exit-btn {
-    display: inline-flex;
-    position: fixed;
-    top: calc(10px + env(safe-area-inset-top, 0px));
-    inset-inline-end: 10px;
-    z-index: 120;
-    padding: 0 12px;
-    min-height: 44px;
-    opacity: 0.88;
-    font-size: 0.74rem;
+    display: none !important;
   }
 }
 
@@ -5511,7 +5521,19 @@ body.mushaf-focus-mode #wirdGradePrompt,
   body.tab-mushaf-active:not(.listener-fullscreen) .mhud-top {
     left: 8px;
     right: 8px;
-    gap: 5px;
+    gap: 4px;
+  }
+  body.tab-mushaf-active:not(.listener-fullscreen) .mhud-top-left {
+    gap: 4px;
+  }
+  body.tab-mushaf-active:not(.listener-fullscreen) .mhud-search-pill {
+    padding: 0 9px;
+    gap: 4px;
+    font-size: 0.74rem;
+  }
+  body.tab-mushaf-active:not(.listener-fullscreen) .mhud-install-pill {
+    padding: 0 8px;
+    font-size: 0.72rem;
   }
   body.tab-mushaf-active:not(.listener-fullscreen) .mhud-location-strip {
     left: 8px;

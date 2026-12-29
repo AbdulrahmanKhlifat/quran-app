@@ -1092,3 +1092,25 @@ test('Mutashabihat Radar integration: memorized-scope filtering, exact next-ayah
   assert.ok(swSrc.includes('./data/mutashabihat-radar.json'));
   assert.ok(swSrc.includes('k !== AUDIO_OFFLINE_CACHE'));
 });
+
+test('Tab 1 mobile install pill visibility & Tap-to-Toggle HUD one-time hint logic', () => {
+  const { run, store } = loadApp();
+
+  // 1. Mobile install pill only shows when NOT standalone AND (beforeinstallprompt OR iOS Safari)
+  assert.equal(run('shouldShowMobileInstallPill(true, true, true)'), false);
+  assert.equal(run('shouldShowMobileInstallPill(false, false, false)'), false);
+  assert.equal(run('shouldShowMobileInstallPill(false, true, false)'), true);
+  assert.equal(run('shouldShowMobileInstallPill(false, false, true)'), true);
+
+  // 2. First screen-tap HUD hide persists one-time hint flag
+  const hudFlow = run(`(() => {
+    toggleFocusMode(true, true);
+    const hidden1 = mushafFocusMode;
+    toggleFocusMode(false, true);
+    const hidden2 = mushafFocusMode;
+    return { hidden1, hidden2 };
+  })()`);
+  assert.equal(hudFlow.hidden1, true);
+  assert.equal(hudFlow.hidden2, false);
+  assert.equal(store['atqin_hud_tap_hint_seen'], '1');
+});

@@ -1130,7 +1130,11 @@ function scrollCurrentRowIntoView() {
   });
 }
 
+const HUD_TAP_HINT_KEY = 'atqin_hud_tap_hint_seen';
+let _readerSuppressClickUntil = 0;
+
 function openMushafDrawer(focusTargetId = 'mushafDrawerCloseBtn') {
+  if (mushafFocusMode) toggleFocusMode(false);
   if (readerToolsOpen) closeReaderToolsSheet();
   if (isDesktopDrawerMode()) {
     desktopSidebarCollapsed = false;
@@ -1190,7 +1194,7 @@ function selectDrawerUnit(pageNum) {
   openPageReader(pageNum);
 }
 
-function toggleFocusMode(force) {
+function toggleFocusMode(force, fromCanvasTap = false) {
   const next = typeof force === 'boolean' ? force : !mushafFocusMode;
   mushafFocusMode = next;
   document.body?.classList?.toggle('mushaf-focus-mode', next);
@@ -1206,9 +1210,33 @@ function toggleFocusMode(force) {
     if (mushafDrawerOpen) closeMushafDrawer();
     if (readerToolsOpen) closeReaderToolsSheet();
     if (readerMobileTray) closeMobileReaderTray();
+    if (fromCanvasTap && !isDesktopDrawerMode()) {
+      try {
+        if (!localStorage.getItem(HUD_TAP_HINT_KEY)) {
+          localStorage.setItem(HUD_TAP_HINT_KEY, '1');
+          showToast('اضغط مطوّلاً على الآية أو على رقمها ﴿١﴾ للتفسير والعلامات', null, 3800);
+        }
+      } catch {}
+    }
   }
   syncMobileFloatingHud();
-  fitMushafToViewport(true);
+  if (typeof syncLayerInertState === 'function') syncLayerInertState();
+  // Desktop may reflow freely; mobile keeps Mushaf text rock-steady with ZERO vertical jump
+  if (isDesktopDrawerMode()) fitMushafToViewport(true);
+}
+
+function handleMobileMushafCanvasTap() {
+  if (isDesktopDrawerMode() || listenerSession.active || getActiveTopDialog()) return false;
+  if (readerSelectedKey || readerActiveTjRule || readerToolsOpen) {
+    closeReaderSheets();
+    return true;
+  }
+  if (readerMobileTray) {
+    closeMobileReaderTray();
+    return true;
+  }
+  toggleFocusMode(undefined, true);
+  return true;
 }
 
 function isPageOverdue(p) {
@@ -4160,8 +4188,7 @@ function fitMushafToViewport(forceRecalc = false) {
   const flags = [
     tajweedOn ? 'tj' : '',
     mutOn ? (readerMutExpanded ? 'mutX' : 'mut') : '',
-    isDemoMode ? 'demo' : '',
-    mushafFocusMode ? 'zen' : ''
+    isDemoMode ? 'demo' : ''
   ].filter(Boolean).join(',');
   const cacheKey = makeMushafFitCacheKey(readerPage, vw, vh, flags);
 
@@ -4193,11 +4220,11 @@ function fitMushafToViewport(forceRecalc = false) {
 
   const bodyRect = body.getBoundingClientRect();
   let safeBottomLimit = bodyRect.bottom - padBottom;
+  const locEl = document.getElementById('mushafFloatingLocation');
+  const navEl = document.getElementById('mobileNav');
+  const locRect = locEl ? locEl.getBoundingClientRect() : null;
+  const navRect = navEl ? navEl.getBoundingClientRect() : null;
   if (!mushafFocusMode) {
-    const locEl = document.getElementById('mushafFloatingLocation');
-    const navEl = document.getElementById('mobileNav');
-    const locRect = locEl ? locEl.getBoundingClientRect() : null;
-    const navRect = navEl ? navEl.getBoundingClientRect() : null;
     if (locRect && locRect.height > 0 && locRect.top > 100) {
       safeBottomLimit = Math.min(safeBottomLimit, locRect.top - 4);
     } else if (navRect && navRect.height > 0 && navRect.top > 100) {
@@ -5771,7 +5798,8 @@ function renderReaderSheet() {
   fitMushafToViewport();
 }
 
-function handleReaderAyahClick(key, ev) {
+function handleReaderAyahClick(key, ev, fromKeyboard = false) {
+  if (!fromKeyboard && Date.now() < _readerSuppressClickUntil) return;
   if (listenerSession.active) {
     const ayahObj = readerAyahs.find(a => a.key === key);
     if (!ayahObj) return;
@@ -5825,6 +5853,21 @@ function handleReaderAyahClick(key, ev) {
       return;
     }
   }
+  // Mobile (< 1024px) Normal Reading Mode:
+  // - Tap directly on ayah marker ﴿١﴾ -> opens #ayahEditor immediately
+  // - Keyboard Enter/Space -> opens #ayahEditor immediately
+  // - Tap anywhere else on verse text -> overlay-first dismiss or smooth Tap-to-Toggle HUD
+  const tappedMarker = Boolean(ev?.target?.closest?.('.ayah-end'));
+  if (!isDesktopDrawerMode() && !fromKeyboard && !readerMaskMode && !tappedMarker) {
+    const selText = typeof window !== 'undefined' && typeof window.getSelection === 'function'
+      ? String(window.getSelection() || '').trim()
+      : '';
+    if (selText) return;
+    ev?.stopPropagation?.();
+    handleMobileMushafCanvasTap();
+    return;
+  }
+  if (tappedMarker) ev?.stopPropagation?.();
   selectReaderAyah(key);
 }
 
@@ -9902,15 +9945,27 @@ function installHelpText() {
   return 'ابحث في قائمة المتصفح أو شريط العنوان عن خيار تثبيت التطبيق.';
 }
 
+function shouldShowMobileInstallPill(standalone, hasDeferredPrompt, isIosSafari) {
+  if (standalone) return false;
+  return Boolean(hasDeferredPrompt || isIosSafari);
+}
+
 function setInstallButton(visible) {
+  const standalone = isStandalone();
+  const showGeneric = Boolean(visible && !standalone);
   const btn = document.getElementById('pwaInstallBtn');
   if (btn) {
-    btn.style.display = visible ? 'inline-flex' : 'none';
+    btn.style.display = showGeneric ? 'inline-flex' : 'none';
     btn.classList.remove('btn-primary');
     btn.classList.add('btn-outline');
   }
   const toolsBtn = document.getElementById('toolsInstallBtn');
-  if (toolsBtn) toolsBtn.style.display = visible ? 'inline-flex' : 'none';
+  if (toolsBtn) toolsBtn.style.display = showGeneric ? 'inline-flex' : 'none';
+  const mobilePill = document.getElementById('mobileInstallPillBtn');
+  if (mobilePill) {
+    const showPill = Boolean(visible) && shouldShowMobileInstallPill(standalone, Boolean(deferredInstallPrompt), isIOS && !isInApp);
+    mobilePill.style.display = showPill ? 'inline-flex' : 'none';
+  }
 }
 
 let installHelpOpener = null;
@@ -9955,6 +10010,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 // Not proof that an icon was created (a browser can fire this for a shortcut the launcher drops)
 window.addEventListener('appinstalled', () => {
   deferredInstallPrompt = null;
+  setInstallButton(false);
   showInstallHelp('ابحث عن أيقونة «أتقن» في جهازك. إن لم تظهر خلال دقيقة فافتح الرابط في Chrome وثبّته منه.');
 });
 
@@ -9965,8 +10021,11 @@ async function runNativeInstall() {
   closeInstallHelp();
   try {
     await event.prompt();
-    await event.userChoice;
+    const choice = await event.userChoice;
+    if (choice && choice.outcome === 'accepted') setInstallButton(false);
+    else setInstallButton(!isStandalone());
   } catch (e) {
+    setInstallButton(!isStandalone());
     showInstallHelp();
   }
 }
@@ -10336,26 +10395,112 @@ function shareAchievementCard() {
   }, 'image/png');
 }
 
-// Passive Touch Swipe inside Reader Sheet (RTL Mushaf: drag left-to-right = Next page, right-to-left = Prev page)
-(function initReaderSwipe() {
+// Mobile Mushaf Gestures: Horizontal RTL Swipe + Long-Press (~400ms) Ayah Editor + Canvas Tap-to-Toggle HUD
+(function initReaderGestures() {
+  const body = document.getElementById('readerBody');
   const sheet = document.getElementById('mushafSheet');
-  if (!sheet) return;
-  let startX = 0, startY = 0, tracking = false;
-  sheet.addEventListener('touchstart', (e) => {
-    if (!readerPage || listenerSession.active || e.touches.length !== 1) return;
-    startX = e.touches[0].clientX;
-    startY = e.touches[0].clientY;
-    tracking = true;
-  }, { passive: true });
-  sheet.addEventListener('touchend', (e) => {
-    if (!tracking || !readerPage || listenerSession.active || !e.changedTouches.length) return;
-    tracking = false;
-    const dx = e.changedTouches[0].clientX - startX;
-    const dy = e.changedTouches[0].clientY - startY;
-    if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.6) {
-      navigateReaderPage(dx > 0 ? 1 : -1);
+  if (!body || !sheet) return;
+  let startX = 0, startY = 0, tracking = false, moved = false, longPressTimer = null;
+
+  function clearLongPress() {
+    if (longPressTimer) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
     }
+  }
+
+  function startGesture(clientX, clientY, target) {
+    if (!readerPage || listenerSession.active) return;
+    startX = clientX;
+    startY = clientY;
+    tracking = true;
+    moved = false;
+    clearLongPress();
+
+    // Long-press (~400ms) on any ayah in normal mobile mode opens #ayahEditor
+    if (!isDesktopDrawerMode() && !readerMaskMode && !getActiveTopDialog()) {
+      const ayahEl = target?.closest?.('.ayah-span');
+      const key = ayahEl?.dataset?.key;
+      if (key && !target.closest('.ayah-end')) {
+        longPressTimer = setTimeout(() => {
+          longPressTimer = null;
+          if (!tracking || moved) return;
+          _readerSuppressClickUntil = Date.now() + 500;
+          haptic(12);
+          selectReaderAyah(key);
+        }, 400);
+      }
+    }
+  }
+
+  function moveGesture(clientX, clientY) {
+    if (!tracking) return;
+    const dx = clientX - startX;
+    const dy = clientY - startY;
+    if (Math.hypot(dx, dy) > 10) {
+      moved = true;
+      clearLongPress();
+    }
+  }
+
+  function endGesture(clientX, clientY, isTouch) {
+    if (!tracking) return;
+    tracking = false;
+    clearLongPress();
+    const dx = clientX - startX;
+    const dy = clientY - startY;
+    if (isTouch && readerPage && !listenerSession.active && Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+      _readerSuppressClickUntil = Date.now() + 450;
+      navigateReaderPage(dx > 0 ? 1 : -1);
+      return;
+    }
+    if (moved) {
+      _readerSuppressClickUntil = Date.now() + 250;
+    }
+  }
+
+  body.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) { clearLongPress(); tracking = false; return; }
+    startGesture(e.touches[0].clientX, e.touches[0].clientY, e.target);
   }, { passive: true });
+  body.addEventListener('touchmove', (e) => {
+    if (!tracking || e.touches.length !== 1) return;
+    moveGesture(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  body.addEventListener('touchend', (e) => {
+    if (!e.changedTouches.length) return;
+    endGesture(e.changedTouches[0].clientX, e.changedTouches[0].clientY, true);
+  }, { passive: true });
+  body.addEventListener('touchcancel', () => { tracking = false; clearLongPress(); }, { passive: true });
+
+  // Pointer/mouse long-press support for desktop DevTools mobile emulation & touchscreens
+  body.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || isDesktopDrawerMode()) return;
+    startGesture(e.clientX, e.clientY, e.target);
+  });
+  body.addEventListener('mousemove', (e) => {
+    if (!tracking || isDesktopDrawerMode()) return;
+    moveGesture(e.clientX, e.clientY);
+  });
+  body.addEventListener('mouseup', (e) => {
+    if (!tracking || isDesktopDrawerMode()) return;
+    endGesture(e.clientX, e.clientY, false);
+  });
+
+  // Suppress native browser text-selection callout during mobile long-press
+  sheet.addEventListener('contextmenu', (e) => {
+    if (!isDesktopDrawerMode() && !listenerSession.active) e.preventDefault();
+  });
+
+  // Tapping parchment margin outside .ayah-span on mobile also toggles HUD / dismisses open tray
+  body.addEventListener('click', (e) => {
+    if (isDesktopDrawerMode() || listenerSession.active || getActiveTopDialog()) return;
+    if (Date.now() < _readerSuppressClickUntil) return;
+    if (e.target.closest('.ayah-span, button, a, input, select, .tajweed-bar, .reader-mut-bar, .first-hint')) return;
+    const selText = typeof window.getSelection === 'function' ? String(window.getSelection() || '').trim() : '';
+    if (selText) return;
+    handleMobileMushafCanvasTap();
+  });
 })();
 
 function openGuideModal() {
@@ -10555,6 +10700,22 @@ function syncLayerInertState() {
     }
   }
 
+  const mobileHudHidden = Boolean(!activeDialog && !isDesktopDrawerMode() && mushafFocusMode && getActiveTabName() === 'mushaf' && !listenerSession.active);
+  ['mushafFloatingTop', 'mushafFloatingLocation'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const hideHud = Boolean(isMobileDrawerActive || isReaderToolsActive || mobileHudHidden);
+    el.inert = hideHud;
+    if (hideHud) el.setAttribute('aria-hidden', 'true');
+    else el.removeAttribute('aria-hidden');
+  });
+  const mNav = document.getElementById('mobileNav');
+  if (mNav && !activeDialog) {
+    mNav.inert = mobileHudHidden;
+    if (mobileHudHidden) mNav.setAttribute('aria-hidden', 'true');
+    else mNav.removeAttribute('aria-hidden');
+  }
+
   // Never mark #toast inert; only mark non-topmost open modals inert
   MODAL_Z_ORDER.forEach(id => {
     const m = document.getElementById(id);
@@ -10599,6 +10760,15 @@ function syncLayerInertState() {
   });
 
   const observer = new MutationObserver(() => {
+    const anyModalOpen = layers.some(l => l.classList.contains('open'));
+    if (anyModalOpen && mushafFocusMode) {
+      mushafFocusMode = false;
+      document.body?.classList?.remove('mushaf-focus-mode');
+      document.getElementById('btnFocusToggle')?.setAttribute('aria-pressed', 'false');
+      document.getElementById('mobileZenBtn')?.setAttribute('aria-pressed', 'false');
+      const lbl = document.getElementById('focusToggleLabel');
+      if (lbl) lbl.textContent = 'تركيز';
+    }
     syncLayerInertState();
     layers.forEach(l => {
       const open = l.classList.contains('open');
@@ -10666,12 +10836,17 @@ document.addEventListener('keydown', (e) => {
   }
   if ((e.key === 'Enter' || e.code === 'Space') && document.activeElement?.classList.contains('ayah-span')) {
     e.preventDefault();
-    document.activeElement.click();
+    const k = document.activeElement.dataset?.key;
+    if (k) handleReaderAyahClick(k, e, true);
     return;
   }
   if (getActiveTabName() === 'mushaf' && !getActiveTopDialog() && readerPage && !listenerSession.active) {
     if (e.key === 'ArrowLeft') { e.preventDefault(); navigateReaderPage(1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); navigateReaderPage(-1); }
+    else if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      toggleFocusMode();
+    }
     else if (e.code === 'Space' && tag !== 'button' && document.activeElement?.getAttribute('role') !== 'button') {
       e.preventDefault();
       toggleReaderMask();
