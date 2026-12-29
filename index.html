@@ -406,6 +406,8 @@
               <div class="actions-row">
                 <button type="button" class="btn btn-soft btn-sm" id="btnMaskToggle" onclick="toggleReaderMask()">إخفاء الآيات</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btnTajweedToggle" onclick="toggleTajweedMode()">تجويد</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnRadarToggle" aria-pressed="false" onclick="toggleRadarLayer()">رادار المتشابهات</button>
+                <button type="button" class="btn btn-soft btn-sm" id="btnRadarScopeDesktop" style="display:none;" onclick="cycleRadarScope()" title="تبديل نطاق رادار المتشابهات">ضمن محفوظي</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btnAudioToggle" onclick="toggleAudioBar()">استماع</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btnListenerToggle" onclick="startListenerMode()">وضع المُسمّع</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btnPaperToggle" style="display:none;" onclick="toggleReaderPaper()" title="تبديل خلفية ورق المصحف">ورق مصحف</button>
@@ -489,10 +491,18 @@
             </div>
             <div class="reader-tools-body">
               <div class="reader-tools-section-lbl">أوضاع الحفظ والمراجعة</div>
-              <div class="reader-tools-grid">
+              <div class="reader-tools-grid reader-tools-grid-2">
                 <button type="button" class="btn btn-soft btn-sm" id="toolsMaskBtn" onclick="toggleReaderMask(); closeReaderToolsSheet();">إخفاء الآيات</button>
                 <button type="button" class="btn btn-outline btn-sm" id="toolsTajweedBtn" onclick="toggleTajweedMode(); closeReaderToolsSheet();">تجويد</button>
+                <button type="button" class="btn btn-outline btn-sm" id="toolsRadarBtn" aria-pressed="false" onclick="toggleRadarLayer()">رادار المتشابهات</button>
                 <button type="button" class="btn btn-outline btn-sm" id="toolsListenerBtn" onclick="closeReaderToolsSheet(); startListenerMode();">وضع المُسمّع</button>
+              </div>
+              <div class="radar-scope-bar" id="toolsRadarScopeRow" style="display:none;">
+                <span class="radar-scope-lbl">نطاق الرادار:</span>
+                <div class="radar-scope-pills" role="group" aria-label="نطاق رادار المتشابهات">
+                  <button type="button" class="pill" id="toolsRadarScopeMem" onclick="setRadarScope('memorized')">ضمن محفوظي</button>
+                  <button type="button" class="pill" id="toolsRadarScopeAll" onclick="setRadarScope('all')">المصحف كاملاً</button>
+                </div>
               </div>
 
               <div class="reader-tools-section-lbl">حجم الخط وملاءمة الشاشة</div>
@@ -774,6 +784,10 @@
             <input type="checkbox" id="quizShowSurahToggle" checked onchange="setQuizShowSurah(this.checked)" />
             <span>إظهار اسم السورة مع السؤال</span>
           </label>
+          <label class="quiz-opt-row" id="quizIncludeRadarRow" style="display:none;">
+            <input type="checkbox" id="quizIncludeRadarToggle" checked onchange="setQuizIncludeRadar(this.checked)" />
+            <span>شامل رادار محفوظي التلقائي</span>
+          </label>
         </div>
 
         <div id="quizCleanupNotice" style="display:none;"></div>
@@ -794,12 +808,43 @@
       </div>
 
       <div class="subtabs">
-        <button type="button" class="subtab active" id="mSubLib" onclick="setMutSub('lib')">المكتبة الجاهزة (30)</button>
+        <button type="button" class="subtab active" id="mSubRadar" onclick="setMutSub('radar')">رادار المتشابهات</button>
+        <button type="button" class="subtab" id="mSubLib" onclick="setMutSub('lib')">المكتبة (30)</button>
         <button type="button" class="subtab" id="mSubMy" onclick="setMutSub('my')">متشابهاتي</button>
       </div>
 
-      <!-- Library (Default first view for beginners) -->
-      <div id="mut-lib">
+      <!-- Offline Mutashabihat Radar Sub-View -->
+      <div id="mut-radar">
+        <div class="card radar-tab-controls">
+          <div class="radar-tab-top">
+            <div>
+              <div class="card-title" style="margin:0;">رادار المتشابهات الذكي</div>
+              <p class="help-text" id="radarTabCount" style="margin:2px 0 0;">جاري تجهيز الرادار أوفلاين...</p>
+            </div>
+            <div class="radar-scope-pills" role="group" aria-label="نطاق رادار المتشابهات">
+              <button type="button" class="pill active" id="radarTabScopeMem" onclick="setRadarScope('memorized')">ضمن محفوظي</button>
+              <button type="button" class="pill" id="radarTabScopeAll" onclick="setRadarScope('all')">المصحف كاملاً</button>
+            </div>
+          </div>
+          <div class="radar-tab-filter-row">
+            <input type="search" id="radarTabSearch" class="input" style="flex:1;min-width:160px;"
+              aria-label="ابحث في رادار المتشابهات بسورة أو كلمة"
+              placeholder="ابحث بسورة أو كلمة من الآية..."
+              oninput="onRadarTabSearchInput()" />
+          </div>
+          <div class="pills" id="radarTabTypePills" role="group" aria-label="تصفية نوع التشابه">
+            <button type="button" class="pill active" data-rt="all" onclick="setRadarTabType('all')">الكل</button>
+            <button type="button" class="pill" data-rt="diff" onclick="setRadarTabType('diff')">اختلاف لفظي</button>
+            <button type="button" class="pill" data-rt="opening" onclick="setRadarTabType('opening')">بدايات</button>
+            <button type="button" class="pill" data-rt="exact" onclick="setRadarTabType('exact')">تطابق تام</button>
+          </div>
+        </div>
+        <div id="radarTabList"></div>
+        <div id="radarTabMoreWrap" style="text-align:center;margin-top:10px;"></div>
+      </div>
+
+      <!-- Library -->
+      <div id="mut-lib" style="display:none;">
         <div class="card">
           <div class="card-title">أشهر 30 متشابهاً قرآنياً</div>
           <p class="help-text">اضغط «+ إضافة» لحفظ أي متشابه في قائمتك الشخصية ومراجعته أثناء القراءة.</p>
@@ -1354,6 +1399,35 @@
     </div>
   </div>
 
+  <!-- Mutashabihat Radar Grapheme Diff Comparison Sheet Modal -->
+  <div class="modal-backdrop radar-diff-backdrop" role="dialog" aria-modal="true" aria-labelledby="radarDiffTitle"
+    id="radarDiffModal" onclick="if(event.target===this) closeRadarDiffModal()">
+    <div class="modal radar-diff-modal">
+      <div class="modal-head radar-diff-head">
+        <div style="min-width:0;flex:1;">
+          <div class="radar-diff-title-row">
+            <h2 id="radarDiffTitle">مقارنة الفوارق</h2>
+            <span class="radar-type-badge" id="radarDiffTypeBadge">اختلاف لفظي</span>
+          </div>
+          <div class="radar-diff-sub-row">
+            <span class="tafsir-modal-sub" id="radarDiffSub"></span>
+            <div class="radar-scope-pills radar-modal-scope" role="group" aria-label="تغيير نطاق المقارنة">
+              <button type="button" class="pill" id="radarModalScopeMem" onclick="setRadarScope('memorized')">ضمن محفوظي</button>
+              <button type="button" class="pill" id="radarModalScopeAll" onclick="setRadarScope('all')">الكل</button>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="close-btn" id="radarDiffCloseBtn" onclick="closeRadarDiffModal()" aria-label="إغلاق مقارنة الفوارق">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body radar-diff-body" id="radarDiffBody"></div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status"></div>
 
   <div id="installHelp" class="install-help" role="dialog" aria-modal="true" aria-label="تثبيت التطبيق" hidden>
@@ -1365,6 +1439,7 @@
   </div>
 
   <script src="data.js"></script>
+  <script src="scripts/mutashabihat-core.js"></script>
   <script src="app.js"></script>
 </body>
 

@@ -1,12 +1,14 @@
-const CACHE_NAME = 'atqin-cache-v37';
+const CACHE_NAME = 'atqin-cache-v38';
 const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './data.js',
+  './scripts/mutashabihat-core.js',
   './app.js',
   './data/mushaf-uthmani-604.json',
+  './data/mutashabihat-radar.json',
   './manifest.json',
   './icon.png',
   './icon-192.png',
@@ -24,7 +26,7 @@ function isCoreShellRequest(req, url) {
   if (req.mode === 'navigate') return true;
   const p = url.pathname;
   return p.endsWith('/') ||
-    /\/(index\.html|styles\.css|app\.js|data\.js|manifest\.json)$/i.test(p);
+    /\/(index\.html|styles\.css|app\.js|data\.js|mutashabihat-core\.js|manifest\.json)$/i.test(p);
 }
 
 self.addEventListener('install', (event) => {

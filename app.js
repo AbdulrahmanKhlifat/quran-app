@@ -9,6 +9,7 @@ const HINTS_STORAGE_KEY = 'atqin_hints_v1';
 // ضع رابط نموذج الملاحظات هنا (Google Form أو Tally) — سطر واحد يحدّث جميع أزرار الملاحظات في التطبيق
 const FEEDBACK_URL = 'https://forms.gle/REPLACE_WITH_YOUR_FORM_ID';
 const BUNDLED_MUSHAF_URL = './data/mushaf-uthmani-604.json';
+const RADAR_DATA_URL = './data/mutashabihat-radar.json';
 const QURAN_CACHE_MAX = 65;
 const TAJWEED_CACHE_MAX = 40;
 const TAJWEED_CACHE_MS = 7 * 86400000; // Quran Foundation terms: keep their content one week at most
@@ -28,6 +29,9 @@ function defaultState() {
       readerPaper: 'auto',
       readerFontSize: 1.56,
       readerAutoFit: true,
+      radarLayerEnabled: false,
+      radarScope: 'memorized',
+      quizIncludeRadar: true,
       tajweedFilter: 'all',
       reciter: 'Husary_Muallim_128kbps',
       audioSpeed: 1,
@@ -74,6 +78,13 @@ let readerMobileTray = null; // null | 'audio' | 'grade' | 'wird'
 let readerToolsOpen = false;
 let readerToolsOpener = null;
 let lastAutoFittedFontRem = 1.38;
+
+// Mutashabihat Radar offline graph & UI state
+let radarGraphData = null;
+let radarLoadPromise = null;
+let radarModalState = { open: false, ayahKey: '', twinIdx: 0, links: [] };
+let radarTabState = { type: 'all', query: '', limit: 25 };
+let _radarTabSearchTimer = null;
 
 // Unified shared audio engine (single persistent <audio> + bounded Blob lookahead prefetch)
 const AUDIO_RANGE_REPEATS = [1, 2, 3, 5, 0]; // 0 = continuous repeat
@@ -1061,10 +1072,14 @@ function syncReaderReturnBar() {
 
 function returnFromMushafReader() {
   if (!readerReturnOrigin) return;
-  const target = readerReturnOrigin.tab;
+  const origin = readerReturnOrigin;
   readerReturnOrigin = null;
   syncReaderReturnBar();
-  switchTab(target, true);
+  if (origin.type === 'page' && isPageNumber(origin.page)) {
+    openPageReader(origin.page, origin.ayahKey || null, 0);
+    return;
+  }
+  if (origin.tab) switchTab(origin.tab, true);
 }
 
 function isDesktopDrawerMode() {
@@ -1375,7 +1390,14 @@ function switchTab(tab, skipScroll = false, preserveReturn = false) {
   }
   if (tab === 'review') { renderReview(); syncHintVisibility('review'); }
   if (tab === 'quiz') { syncHintVisibility('quiz'); syncQuizSetupUI(); }
-  if (tab === 'mutashabihat') { renderMutLibrary(); renderMyMutashabihat(); }
+  if (tab === 'mutashabihat') {
+    const activeSub = document.getElementById('mSubMy')?.classList.contains('active')
+      ? 'my'
+      : (document.getElementById('mSubLib')?.classList.contains('active') ? 'lib' : 'radar');
+    if (activeSub === 'radar') renderRadarTab(false);
+    else if (activeSub === 'lib') renderMutLibrary();
+    else renderMyMutashabihat();
+  }
   if (tab === 'backup') { refreshReportPreview(); renderOfflineAudioManager(); }
   if (!skipScroll) window.scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -4432,11 +4454,12 @@ function syncMobileFloatingHud() {
   }
   const toolsDot = document.getElementById('mobileToolsActiveDot');
   if (toolsDot) {
-    toolsDot.classList.toggle('is-on', Boolean(readerMaskMode || readerTajweedMode || state.settings.readerAutoFit === false));
+    toolsDot.classList.toggle('is-on', Boolean(readerMaskMode || readerTajweedMode || state.settings.radarLayerEnabled || state.settings.readerAutoFit === false));
   }
   const zenBtn = document.getElementById('mobileZenBtn');
   if (zenBtn) zenBtn.setAttribute('aria-pressed', mushafFocusMode ? 'true' : 'false');
   syncReaderToolsSheetUI();
+  syncRadarUI();
 }
 
 function normalizeQuranSearch(str, keepDaggerAsAlif = true) {
@@ -5703,6 +5726,9 @@ function renderReaderSheet() {
   let html = '';
   let lastSurah = null;
 
+  const radarLayerOn = Boolean(state.settings.radarLayerEnabled && !readerMaskMode && !listenerSession.active && radarGraphData);
+  const effectiveRadarScope = radarLayerOn ? resolveEffectiveRadarScope(state.settings, state.pages) : 'all';
+
   readerAyahs.forEach(a => {
     if (a.ayah === 1 && a.surah !== lastSurah) {
       html += `<div class="surah-banner">سورة ${escapeHtml(a.surahName)}</div>`;
@@ -5721,6 +5747,10 @@ function renderReaderSheet() {
     const isRibbon = !listenerSession.active && state.readingRibbon && state.readingRibbon.ayahKey === a.key;
     const ribbonClass = isRibbon ? 'has-reading-ribbon' : '';
     const ribbonMark = isRibbon ? '<span class="ribbon-inline-mark" title="وصلتُ هنا" aria-label="فاصل وصلتُ هنا">🔖</span>' : '';
+    const radarLinks = radarLayerOn ? getAyahRadarLinks(a.key, radarGraphData, state.pages, effectiveRadarScope) : [];
+    const hasRadar = radarLinks.length > 0;
+    const radarClass = hasRadar ? 'has-radar-link' : '';
+    const radarDot = hasRadar ? '<span class="radar-end-dot" aria-hidden="true"></span>' : '';
     const stage = (readerMaskMode && !listenerSession.active) ? (readerRevealStage[a.key] || 0) : 2;
     const ayahNumAr = toArabicIndic(a.ayah);
 
@@ -5733,7 +5763,7 @@ function renderReaderSheet() {
       const innerHtml = (!listenerSession.active && readerTajweedMode && !readerMaskMode && readerTajweedMap && readerTajweedMap[a.key])
         ? readerTajweedMap[a.key]
         : escapeHtml(a.text);
-      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${listenerClass} ${activeClass} ${playClass}" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${ribbonMark}${innerHtml}<span class="ayah-end">﴿${ayahNumAr}﴾</span></span> `;
+      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${radarClass} ${listenerClass} ${activeClass} ${playClass}" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${ribbonMark}${innerHtml}<span class="ayah-end">﴿${ayahNumAr}﴾${radarDot}</span></span> `;
     }
   });
 
@@ -5782,6 +5812,17 @@ function handleReaderAyahClick(key, ev) {
           return;
         }
       }
+    }
+  }
+  // When Radar Layer is ON, tapping a Radar-flagged ayah opens Grapheme Diff Sheet directly
+  if (state.settings.radarLayerEnabled && !readerMaskMode && !listenerSession.active && radarGraphData) {
+    const effScope = resolveEffectiveRadarScope(state.settings, state.pages);
+    const links = getAyahRadarLinks(key, radarGraphData, state.pages, effScope);
+    if (links.length) {
+      ev?.stopPropagation?.();
+      haptic(8);
+      openRadarDiffModal(key);
+      return;
     }
   }
   selectReaderAyah(key);
@@ -5967,6 +6008,7 @@ function renderAyahEditor(ayahObj, existing) {
       <div class="ayah-audio-row">
         <select id="ayahReciterSelect" class="audio-select ayah-reciter-select" aria-label="اختيار القارئ" onchange="changeReciter(this.value)">${buildReciterOptionsHtml()}</select>
       </div>
+      <div id="ayahEditorRadarSlot"></div>
       <div class="ayah-quote">${escapeHtml(ayahObj.text)} <span class="ayah-end">﴿${toArabicIndic(ayahObj.ayah)}﴾</span></div>
       <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-top:8px;">سبب التحديد:</div>
       <div class="reason-chips">${chipsHtml}</div>
@@ -5987,6 +6029,7 @@ function renderAyahEditor(ayahObj, existing) {
   }
   syncReaderSheetBackdrop();
   syncAudioBarUI();
+  populateAyahEditorRadarSlot(ayahObj.key);
   document.querySelector('#mushafSheet .active-ayah')?.scrollIntoView({ block: 'nearest' });
 }
 
@@ -6850,6 +6893,10 @@ function syncQuizSetupUI() {
 
   if (optWrap) optWrap.style.display = isCleanup ? 'none' : 'block';
   if (surahRow) surahRow.style.display = (isPassage || isBridges || isEndings) ? 'flex' : 'none';
+  const radarQuizRow = document.getElementById('quizIncludeRadarRow');
+  const radarQuizChk = document.getElementById('quizIncludeRadarToggle');
+  if (radarQuizRow) radarQuizRow.style.display = isMut ? 'flex' : 'none';
+  if (radarQuizChk) radarQuizChk.checked = state.settings.quizIncludeRadar !== false;
 
   if (countLbl) {
     countLbl.textContent = isPassage
@@ -6875,7 +6922,15 @@ function syncQuizSetupUI() {
             : 'يعرض رقم الصفحة واسم السورة لتسمّعها من ذاكرتك ثم تقيّم إتقانك (يعمل أوفلاين).';
 
   const bmCount = getBookmarksArray().length;
-  const mutPreviewPool = isMut ? buildMutashabihatQuizQueue(state.mutashabihat, MUTASHABIHAT_LIBRARY, state.pages, null, 20) : [];
+  const includeRadar = state.settings.quizIncludeRadar !== false;
+  const hasAnyMemPages = Object.values(state.pages || {}).some(v => v && v.status && v.status !== 'none');
+  const radarExtras = (isMut && includeRadar && radarGraphData)
+    ? buildRadarQuizEntries(radarGraphData, state.pages, null, 20)
+    : [];
+  const mutPreviewPool = isMut
+    ? buildMutashabihatQuizQueue(state.mutashabihat, MUTASHABIHAT_LIBRARY, state.pages, null, 20, radarExtras)
+    : [];
+  const mutHasPotentialRadar = Boolean(isMut && includeRadar && hasAnyMemPages && !radarGraphData);
   if (noticeEl) {
     if (isCleanup && bmCount === 0) {
       noticeEl.style.display = 'block';
@@ -6885,7 +6940,7 @@ function syncQuizSetupUI() {
           <div class="help-text">الآيات التي تعلّمها أثناء القراءة، أو في <b>«وضع المُسمّع»</b>، أو في <b>«جسور الصفحات»</b> ستظهر هنا لتثبيتها وتصفيتها.</div>
         </div>
       `;
-    } else if (isMut && mutPreviewPool.length === 0) {
+    } else if (isMut && mutPreviewPool.length === 0 && !mutHasPotentialRadar) {
       noticeEl.style.display = 'block';
       noticeEl.innerHTML = `
         <div class="empty-state" style="padding:14px 8px;">
@@ -6914,8 +6969,9 @@ function syncQuizSetupUI() {
       startBtn.textContent = bmCount > 0 ? `ابدأ جلسة تنظيف الأخطاء (${w})` : 'لا توجد آيات للتنظيف بعد';
       startBtn.disabled = bmCount === 0;
     } else if (isMut) {
-      startBtn.textContent = mutPreviewPool.length > 0 ? 'ابدأ اختبار المتشابهات' : 'أضف متشابهات أولاً';
-      startBtn.disabled = mutPreviewPool.length === 0;
+      const canStartMut = mutPreviewPool.length > 0 || mutHasPotentialRadar;
+      startBtn.textContent = canStartMut ? 'ابدأ اختبار المتشابهات' : 'أضف متشابهات أولاً';
+      startBtn.disabled = !canStartMut;
     } else {
       startBtn.textContent = isBridges ? 'ابدأ جسور الصفحات' : 'ابدأ الاختبار الآن';
       startBtn.disabled = false;
@@ -7243,7 +7299,7 @@ function graduateCleanupAyah(removeFlag) {
   loadCleanupQuestion();
 }
 
-function buildMutashabihatQuizQueue(personalList = [], libraryList = [], pagesMap = {}, scopeSet = null, count = 10) {
+function buildMutashabihatQuizQueue(personalList = [], libraryList = [], pagesMap = {}, scopeSet = null, count = 10, radarEntries = []) {
   const rankMap = { confused: 0, review: 1, undefined: 2, '': 2, solid: 3 };
   const inScope = (p1, p2) => !scopeSet || scopeSet.has(p1) || scopeSet.has(p2);
   const isMem = p => {
@@ -7302,6 +7358,30 @@ function buildMutashabihatQuizQueue(personalList = [], libraryList = [], pagesMa
       streak: 0
     });
   });
+
+  // Supplement with high-signal offline Radar pairs (diff & exact traps) when enabled
+  if (Array.isArray(radarEntries) && radarEntries.length) {
+    radarEntries.forEach(r => {
+      if (!r || !isPageNumber(r.p1) || !isPageNumber(r.p2) || !inScope(r.p1, r.p2)) return;
+      const sig = pairSig(r.p1, r.p2, r.ayah1Key, r.ayah2Key);
+      if (seenPairs.has(sig)) return;
+      seenPairs.add(sig);
+      queue.push({
+        id: r.id || `radar_${r.ayah1Key}_${r.ayah2Key}`,
+        source: 'radar',
+        p1: Number(r.p1),
+        p2: Number(r.p2),
+        ayah1Key: r.ayah1Key || '',
+        ayah2Key: r.ayah2Key || '',
+        radarType: r.radarType || 'diff',
+        spanA: r.spanA || null,
+        spanB: r.spanB || null,
+        note: r.note || '',
+        masteryStatus: '',
+        streak: 0
+      });
+    });
+  }
 
   return queue.slice(0, Math.max(1, Number(count) || 10));
 }
@@ -7618,7 +7698,17 @@ function revealFullPassage() {
   renderQuizCard();
 }
 
-function startMutashabihatQuiz(count = 5, scope = 'weighted') {
+function setQuizIncludeRadar(enabled) {
+  state.settings.quizIncludeRadar = Boolean(enabled);
+  saveState();
+  if (state.settings.quizIncludeRadar && !radarGraphData) {
+    loadMutashabihatRadar().then(() => syncQuizSetupUI());
+  } else {
+    syncQuizSetupUI();
+  }
+}
+
+async function startMutashabihatQuiz(count = 5, scope = 'weighted') {
   let scopeSet = null;
   if (scope === 'surah' || scope === 'juz') {
     const unitId = parseInt(document.getElementById(scope === 'surah' ? 'quizSurahSelect' : 'quizJuzSelect').value, 10);
@@ -7627,7 +7717,15 @@ function startMutashabihatQuiz(count = 5, scope = 'weighted') {
     scopeSet = new Set();
     for (let p = unit.start; p <= unit.end; p++) scopeSet.add(p);
   }
-  const queue = buildMutashabihatQuizQueue(state.mutashabihat, MUTASHABIHAT_LIBRARY, state.pages, scopeSet, count);
+  const includeRadar = state.settings.quizIncludeRadar !== false;
+  let radarExtras = [];
+  if (includeRadar) {
+    await loadMutashabihatRadar();
+    if (radarGraphData) {
+      radarExtras = buildRadarQuizEntries(radarGraphData, state.pages, scopeSet, Math.max(25, count * 3));
+    }
+  }
+  const queue = buildMutashabihatQuizQueue(state.mutashabihat, MUTASHABIHAT_LIBRARY, state.pages, scopeSet, count, radarExtras);
   if (!queue.length) {
     syncQuizSetupUI();
     return showToast('لا توجد متشابهات مطابقة للنطاق الحالي');
@@ -7720,21 +7818,27 @@ function gradeMutQuiz(level) {
       saveState();
     }
   } else if (level === 'confused') {
-    // Save confused library pair into personal mutashabihat so it resurfaces
+    // Save confused library/radar pair into personal mutashabihat so it resurfaces
     const exists = state.mutashabihat.some(m =>
-      (m.p1 === item.p1 && m.p2 === item.p2) || (m.p1 === item.p2 && m.p2 === item.p1)
+      (item.ayah1Key && item.ayah2Key && ((m.ayah1Key === item.ayah1Key && m.ayah2Key === item.ayah2Key) || (m.ayah1Key === item.ayah2Key && m.ayah2Key === item.ayah1Key))) ||
+      (!item.ayah1Key && ((m.p1 === item.p1 && m.p2 === item.p2) || (m.p1 === item.p2 && m.p2 === item.p1)))
     );
     if (!exists) {
-      state.mutashabihat.unshift({
+      const rec = {
         id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         p1: Math.min(item.p1, item.p2),
         p2: Math.max(item.p1, item.p2),
-        note: item.note,
+        note: item.note || `${formatMutAyahLabel(item.p1, item.ayah1Key)} ⇄ ${formatMutAyahLabel(item.p2, item.ayah2Key)}`,
         createdAt: todayStr(),
         masteryStatus: 'confused',
         lastTested: todayStr(),
         streak: 0
-      });
+      };
+      if (item.ayah1Key && item.ayah2Key) {
+        rec.ayah1Key = item.p1 <= item.p2 ? item.ayah1Key : item.ayah2Key;
+        rec.ayah2Key = item.p1 <= item.p2 ? item.ayah2Key : item.ayah1Key;
+      }
+      state.mutashabihat.unshift(rec);
       saveState();
     }
   }
@@ -8122,10 +8226,11 @@ function renderQuizCard() {
       const item = mq.item;
       if (!quizState.mutRevealed) {
         // Step 1 — Recall & Distinguish
+        const srcLbl = item.source === 'personal' ? 'من متشابهاتي' : (item.source === 'radar' ? 'من رادار محفوظك' : 'من المكتبة');
         bodyHtml = `
           <div class="pq-card-head">
             <span class="passage-surah-pill">سورة ${escapeHtml(mq.s1Name)}</span>
-            <span class="tag tag-b" style="font-size:0.74rem;">${item.source === 'personal' ? 'من متشابهاتي' : 'من المكتبة'}</span>
+            <span class="tag tag-b" style="font-size:0.74rem;">${srcLbl}</span>
           </div>
           <div class="mutq-cue">ميّز موضع <b>سورة ${escapeHtml(mq.s1Name)}</b> عن <b>سورة ${escapeHtml(mq.s2Name)}</b></div>
           <div class="passage-prompt-box">
@@ -8139,23 +8244,42 @@ function renderQuizCard() {
           </div>
         `;
       } else {
-        // Step 2 — Side-by-Side Comparison & Grading
-        const v1Html = mq.a1
-          ? `${escapeHtml(mq.a1.text)} <span class="ayah-end">﴿${toArabicIndic(mq.a1.ayah)}﴾</span>`
-          : mq.p1Snippet.map(a => `${escapeHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ');
-        const v2Html = mq.a2
-          ? `${escapeHtml(mq.a2.text)} <span class="ayah-end">﴿${toArabicIndic(mq.a2.ayah)}﴾</span>`
-          : mq.p2Snippet.map(a => `${escapeHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ');
+        // Step 2 — Side-by-Side Grapheme Diff Comparison & Grading
+        let v1Html = '';
+        let v2Html = '';
+        let nextCue1 = '';
+        let nextCue2 = '';
+        let isExactPair = item.radarType === 'exact';
+        if (mq.a1 && mq.a2 && getRadarCore()) {
+          const diffRendered = renderRadarDiffPairHtml(mq.a1.text, mq.a2.text, item.spanA, item.spanB, mq.a1.surah, mq.a1.ayah, mq.a2.surah, mq.a2.ayah);
+          v1Html = `${diffRendered.htmlA} <span class="ayah-end">﴿${toArabicIndic(mq.a1.ayah)}﴾</span>`;
+          v2Html = `${diffRendered.htmlB} <span class="ayah-end">﴿${toArabicIndic(mq.a2.ayah)}﴾</span>`;
+          if (diffRendered.isExact) isExactPair = true;
+          if (isExactPair) {
+            nextCue1 = getNextAyahContinuation(mq.a1.key, null, 5);
+            nextCue2 = getNextAyahContinuation(mq.a2.key, null, 5);
+          }
+        } else {
+          v1Html = mq.a1
+            ? `${escapeHtml(mq.a1.text)} <span class="ayah-end">﴿${toArabicIndic(mq.a1.ayah)}﴾</span>`
+            : mq.p1Snippet.map(a => `${escapeHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ');
+          v2Html = mq.a2
+            ? `${escapeHtml(mq.a2.text)} <span class="ayah-end">﴿${toArabicIndic(mq.a2.ayah)}﴾</span>`
+            : mq.p2Snippet.map(a => `${escapeHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ');
+        }
 
         bodyHtml = `
+          ${isExactPair ? `<div class="radar-exact-banner" style="margin-bottom:8px;">تطابق تام في اللفظ — ميّزهما بما يأتي بعد كل آية</div>` : ''}
           <div class="mutq-compare-stack">
             <div class="mutq-verse-card">
               <div class="mutq-verse-badge">${escapeHtml(formatMutAyahLabel(item.p1, item.ayah1Key))}</div>
               <div class="mutq-verse-text">${v1Html}</div>
+              ${nextCue1 ? `<div class="radar-next-ayah-cue">ما بعدها: <span class="radar-next-text">${escapeHtml(nextCue1)}</span></div>` : ''}
             </div>
             <div class="mutq-verse-card">
               <div class="mutq-verse-badge">${escapeHtml(formatMutAyahLabel(item.p2, item.ayah2Key))}</div>
               <div class="mutq-verse-text">${v2Html}</div>
+              ${nextCue2 ? `<div class="radar-next-ayah-cue">ما بعدها: <span class="radar-next-text">${escapeHtml(nextCue2)}</span></div>` : ''}
             </div>
           </div>
           ${item.note ? `<div class="mutq-note-box"><strong>الفرق / الضابط:</strong> ${escapeHtml(item.note)}</div>` : ''}
@@ -8757,20 +8881,647 @@ document.getElementById('quizModeGrid')?.addEventListener('keydown', (e) => {
 });
 
 // ========================
-// 11. MUTASHABIHAT
+// 11. MUTASHABIHAT & OFFLINE RADAR («رادار المتشابهات»)
 // ========================
+const RADAR_TYPE_LABELS = {
+  diff: 'اختلاف لفظي',
+  opening: 'تشابه بداية',
+  exact: 'تطابق تام'
+};
+
+function getRadarCore() {
+  return (typeof globalThis !== 'undefined' && globalThis.MutashabihatCore)
+    ? globalThis.MutashabihatCore
+    : (typeof window !== 'undefined' ? window.MutashabihatCore : null);
+}
+
+function hasAnyMemorizedPages(pagesMap = state?.pages) {
+  return Object.values(pagesMap || {}).some(v => v && v.status && v.status !== 'none');
+}
+
+function resolveEffectiveRadarScope(settings = state?.settings, pagesMap = state?.pages) {
+  const pref = settings?.radarScope || 'memorized';
+  if (pref === 'all') return 'all';
+  return hasAnyMemorizedPages(pagesMap) ? 'memorized' : 'all';
+}
+
+function isPageMemorizedIn(pagesMap, pageNum) {
+  const st = pagesMap?.[String(pageNum)]?.status || pagesMap?.[Number(pageNum)]?.status;
+  return Boolean(st && st !== 'none');
+}
+
+function getAyahRadarLinks(ayahKey, radarData = radarGraphData, pagesMap = state?.pages, scope = 'all', byKeyMap = null) {
+  const core = getRadarCore();
+  if (!core || !radarData?.graph || !ayahKey) return [];
+  const rawList = radarData.graph[String(ayahKey)];
+  if (!Array.isArray(rawList) || !rawList.length) return [];
+  const decoded = core.decodeRadarLinks(rawList);
+  const lookup = byKeyMap || getOfflineAyahSearchIndex().byKey;
+  const enriched = [];
+  for (let i = 0; i < decoded.length; i++) {
+    const ln = decoded[i];
+    const targetRec = lookup && typeof lookup.get === 'function' ? lookup.get(ln.targetKey) : null;
+    const targetPage = targetRec ? Number(targetRec.page) : 0;
+    const isMemorized = targetPage ? isPageMemorizedIn(pagesMap, targetPage) : false;
+    if (scope === 'memorized' && !isMemorized) continue;
+    enriched.push({ ...ln, targetPage, isMemorized, targetRec });
+  }
+  enriched.sort((a, b) => (Number(b.isMemorized) - Number(a.isMemorized)) || (b.score - a.score));
+  return enriched;
+}
+
+function getNextAyahContinuation(ayahKey, byKeyMap = null, maxWords = 5) {
+  if (!ayahKey || !/^\d+:\d+$/.test(String(ayahKey))) return '';
+  const [s, a] = String(ayahKey).split(':').map(Number);
+  const nextKey = `${s}:${a + 1}`;
+  const lookup = byKeyMap || getOfflineAyahSearchIndex().byKey;
+  const rec = lookup && typeof lookup.get === 'function' ? lookup.get(nextKey) : null;
+  if (!rec || !rec.text) return '(نهاية السورة)';
+  const core = getRadarCore();
+  const words = core
+    ? core.tokenizeAyah(rec.text, rec.surah, rec.ayah).rawWords
+    : String(rec.text).trim().split(/\s+/);
+  if (!words.length) return '(نهاية السورة)';
+  const slice = words.slice(0, maxWords).join(' ');
+  return words.length > maxWords ? `${slice}…` : slice;
+}
+
+function renderGraphemeSpansHtml(spans, diffClass) {
+  return (spans || []).map(s => {
+    const esc = escapeHtml(s.text);
+    return s.diff ? `<span class="${diffClass}">${esc}</span>` : esc;
+  }).join('');
+}
+
+function renderRadarDiffPairHtml(rawTextA, rawTextB, spanA = null, spanB = null, surahA = 0, ayahA = 0, surahB = 0, ayahB = 0) {
+  const core = getRadarCore();
+  if (!core) {
+    return { htmlA: escapeHtml(rawTextA), htmlB: escapeHtml(rawTextB), isExact: false, diffCount: 0 };
+  }
+  const tokA = core.tokenizeAyah(rawTextA, surahA, ayahA);
+  const tokB = core.tokenizeAyah(rawTextB, surahB, ayahB);
+  let wordsA = tokA.rawWords;
+  let wordsB = tokB.rawWords;
+  let leadEllipsisA = false, trailEllipsisA = false;
+  let leadEllipsisB = false, trailEllipsisB = false;
+
+  // Focus very long ayahs (> 28 words) cleanly around the matched span with context
+  if (Array.isArray(spanA) && wordsA.length > 28) {
+    const s = Math.max(0, Number(spanA[0]) - 2);
+    const e = Math.min(wordsA.length - 1, Number(spanA[1]) + 2);
+    leadEllipsisA = s > 0;
+    trailEllipsisA = e < wordsA.length - 1;
+    wordsA = wordsA.slice(s, e + 1);
+  }
+  if (Array.isArray(spanB) && wordsB.length > 28) {
+    const s = Math.max(0, Number(spanB[0]) - 2);
+    const e = Math.min(wordsB.length - 1, Number(spanB[1]) + 2);
+    leadEllipsisB = s > 0;
+    trailEllipsisB = e < wordsB.length - 1;
+    wordsB = wordsB.slice(s, e + 1);
+  }
+
+  const diff = core.computeAyahDiff(wordsA, wordsB);
+  const partsA = [];
+  const partsB = [];
+  for (let i = 0; i < diff.ops.length; i++) {
+    const op = diff.ops[i];
+    if (op.op === 'eq') {
+      partsA.push(escapeHtml(op.rawA));
+      partsB.push(escapeHtml(op.rawB));
+    } else if (op.op === 'sub') {
+      if (op.letterDiff) {
+        partsA.push(renderGraphemeSpansHtml(op.letterDiff.a, 'rd-char-diff'));
+        partsB.push(renderGraphemeSpansHtml(op.letterDiff.b, 'rd-char-diff-b'));
+      } else {
+        partsA.push(`<span class="rd-word-a">${escapeHtml(op.rawA)}</span>`);
+        partsB.push(`<span class="rd-word-b">${escapeHtml(op.rawB)}</span>`);
+      }
+    } else if (op.op === 'del') {
+      partsA.push(`<span class="rd-word-a">${escapeHtml(op.rawA)}</span>`);
+    } else if (op.op === 'ins') {
+      partsB.push(`<span class="rd-word-b">${escapeHtml(op.rawB)}</span>`);
+    }
+  }
+
+  const diffCount = diff.stats.subCount + diff.stats.delCount + diff.stats.insCount;
+  const isExact = diffCount === 0 && tokA.normWords.join(' ') === tokB.normWords.join(' ');
+  return {
+    htmlA: `${leadEllipsisA ? '… ' : ''}${partsA.join(' ')}${trailEllipsisA ? ' …' : ''}`,
+    htmlB: `${leadEllipsisB ? '… ' : ''}${partsB.join(' ')}${trailEllipsisB ? ' …' : ''}`,
+    isExact,
+    diffCount
+  };
+}
+
+function buildRadarQuizEntries(radarData = radarGraphData, pagesMap = state?.pages, scopeSet = null, limit = 30, byKeyMap = null) {
+  const core = getRadarCore();
+  if (!core || !radarData?.graph) return [];
+  const lookup = byKeyMap || getOfflineAyahSearchIndex().byKey;
+  if (!lookup || typeof lookup.get !== 'function' || lookup.size === 0) return [];
+  const hasAnyMem = hasAnyMemorizedPages(pagesMap);
+  const seen = new Set();
+  const list = [];
+
+  for (const [kA, rawLinks] of Object.entries(radarData.graph)) {
+    const recA = lookup.get(kA);
+    if (!recA) continue;
+    const pA = Number(recA.page);
+    if (scopeSet ? !scopeSet.has(pA) : (hasAnyMem && !isPageMemorizedIn(pagesMap, pA))) continue;
+
+    const links = core.decodeRadarLinks(rawLinks);
+    for (let i = 0; i < links.length; i++) {
+      const ln = links[i];
+      if (ln.type === 'opening' && ln.score < 72) continue;
+      if (ln.score < 64) continue;
+      const recB = lookup.get(ln.targetKey);
+      if (!recB) continue;
+      const pB = Number(recB.page);
+      if (!scopeSet && hasAnyMem && !isPageMemorizedIn(pagesMap, pB)) continue;
+      const sig = kA < ln.targetKey ? `${kA}|${ln.targetKey}` : `${ln.targetKey}|${kA}`;
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+      list.push({
+        id: `radar_${sig}`,
+        source: 'radar',
+        p1: pA,
+        p2: pB,
+        ayah1Key: kA,
+        ayah2Key: ln.targetKey,
+        radarType: ln.type,
+        spanA: ln.spanA,
+        spanB: ln.spanB,
+        score: ln.score,
+        note: RADAR_TYPE_LABELS[ln.type] || 'متشابه'
+      });
+    }
+  }
+  list.sort((a, b) => (b.score - a.score));
+  // Shuffle top slice lightly for variety while keeping highest-signal traps
+  const pool = list.slice(0, Math.max(limit * 3, 60));
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+  }
+  return pool.slice(0, limit);
+}
+
+async function loadMutashabihatRadar() {
+  if (radarGraphData) {
+    await loadBundledMushaf().catch(() => {});
+    return radarGraphData;
+  }
+  if (radarLoadPromise) return radarLoadPromise;
+  if (typeof fetch !== 'function') return null;
+  radarLoadPromise = (async () => {
+    try {
+      await loadBundledMushaf().catch(() => {});
+      const res = await fetch(RADAR_DATA_URL);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (data && data.graph && typeof data.graph === 'object') {
+        radarGraphData = data;
+      }
+    } catch {
+      radarGraphData = null;
+    } finally {
+      radarLoadPromise = null;
+    }
+    return radarGraphData;
+  })();
+  return radarLoadPromise;
+}
+
+function syncRadarUI() {
+  const on = Boolean(state.settings.radarLayerEnabled);
+  const effScope = resolveEffectiveRadarScope(state.settings, state.pages);
+  const scopeLbl = effScope === 'memorized' ? 'ضمن محفوظي' : 'المصحف كاملاً';
+
+  const dBtn = document.getElementById('btnRadarToggle');
+  if (dBtn) {
+    dBtn.classList.toggle('btn-radar-on', on);
+    dBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  const dScope = document.getElementById('btnRadarScopeDesktop');
+  if (dScope) {
+    dScope.style.display = on ? 'inline-flex' : 'none';
+    dScope.textContent = scopeLbl;
+  }
+  const tBtn = document.getElementById('toolsRadarBtn');
+  if (tBtn) {
+    tBtn.classList.toggle('btn-radar-on', on);
+    tBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  const tScopeRow = document.getElementById('toolsRadarScopeRow');
+  if (tScopeRow) tScopeRow.style.display = on ? 'flex' : 'none';
+
+  ['toolsRadarScope', 'radarTabScope', 'radarModalScope'].forEach(prefix => {
+    const mEl = document.getElementById(prefix + 'Mem');
+    const aEl = document.getElementById(prefix + 'All');
+    if (mEl) mEl.classList.toggle('active', effScope === 'memorized');
+    if (aEl) aEl.classList.toggle('active', effScope === 'all');
+  });
+}
+
+async function toggleRadarLayer() {
+  if (readerMaskMode) {
+    showToast('أوقف إخفاء الآيات أولاً لعرض رادار المتشابهات');
+    return;
+  }
+  haptic(8);
+  state.settings.radarLayerEnabled = !state.settings.radarLayerEnabled;
+  saveState();
+  syncRadarUI();
+  syncMobileFloatingHud();
+  if (state.settings.radarLayerEnabled) {
+    await loadMutashabihatRadar();
+    if (!radarGraphData) {
+      state.settings.radarLayerEnabled = false;
+      saveState();
+      syncRadarUI();
+      showToast('تعذر تحميل بيانات رادار المتشابهات');
+      return;
+    }
+    const effScope = resolveEffectiveRadarScope(state.settings, state.pages);
+    const countOnPage = readerAyahs.filter(a => getAyahRadarLinks(a.key, radarGraphData, state.pages, effScope).length > 0).length;
+    renderReaderSheet();
+    showToast(countOnPage > 0 ? `رادار المتشابهات مفعّل (${countOnPage} آيات في هذه الصفحة)` : 'رادار المتشابهات مفعّل (لا متشابهات في هذه الصفحة ضمن النطاق)');
+  } else {
+    renderReaderSheet();
+  }
+}
+
+function setRadarScope(scope) {
+  const next = scope === 'all' ? 'all' : 'memorized';
+  if (next === 'memorized' && !hasAnyMemorizedPages(state.pages)) {
+    showToast('حدّد محفوظك أولاً للتصفية ضمن محفوظك — يتم العرض للمصحف كاملاً');
+    state.settings.radarScope = 'all';
+  } else {
+    state.settings.radarScope = next;
+  }
+  saveState();
+  haptic(6);
+  syncRadarUI();
+  if (state.settings.radarLayerEnabled && readerPage) renderReaderSheet();
+  if (radarModalState.open && radarModalState.ayahKey) {
+    openRadarDiffModal(radarModalState.ayahKey);
+  }
+  if (getActiveTabName() === 'mutashabihat' && document.getElementById('mSubRadar')?.classList.contains('active')) {
+    renderRadarTab(true);
+  }
+}
+
+function cycleRadarScope() {
+  const cur = resolveEffectiveRadarScope(state.settings, state.pages);
+  setRadarScope(cur === 'memorized' ? 'all' : 'memorized');
+}
+
+async function populateAyahEditorRadarSlot(ayahKey) {
+  const slot = document.getElementById('ayahEditorRadarSlot');
+  if (!slot) return;
+  if (!radarGraphData) {
+    await loadMutashabihatRadar();
+  }
+  if (readerSelectedKey !== ayahKey) return;
+  const freshSlot = document.getElementById('ayahEditorRadarSlot');
+  if (!freshSlot || !radarGraphData) return;
+  const allLinks = getAyahRadarLinks(ayahKey, radarGraphData, state.pages, 'all');
+  if (!allLinks.length) {
+    freshSlot.innerHTML = '';
+    return;
+  }
+  const memCount = allLinks.filter(x => x.isMemorized).length;
+  const countLabel = memCount > 0 ? `${allLinks.length} (${memCount} من محفوظك)` : `${allLinks.length}`;
+  freshSlot.innerHTML = `
+    <button type="button" class="ayah-radar-entry-btn" id="ayahEditorRadarBtn" onclick="closeAyahEditor(); openRadarDiffModal('${escapeAttr(ayahKey)}')">
+      <span>⚡ متشابهات هذه الآية (${countLabel}) — مقارنة الفوارق</span>
+      <span aria-hidden="true">←</span>
+    </button>
+  `;
+}
+
+async function openRadarDiffModal(ayahKey, preferredTargetKey = '') {
+  const modal = document.getElementById('radarDiffModal');
+  const body = document.getElementById('radarDiffBody');
+  if (!modal || !body || !ayahKey) return;
+  if (!isDesktopDrawerMode() && mushafDrawerOpen) closeMushafDrawer();
+  if (readerToolsOpen) closeReaderToolsSheet();
+
+  modal.classList.add('open');
+  body.innerHTML = `<div class="empty-state">جاري تحليل الفوارق اللفظية...</div>`;
+
+  await loadMutashabihatRadar();
+  const { byKey } = getOfflineAyahSearchIndex();
+  const recA = byKey.get(String(ayahKey));
+  if (!radarGraphData || !recA) {
+    body.innerHTML = `<div class="empty-state">تعذر تحميل بيانات المقارنة لهذه الآية.</div>`;
+    return;
+  }
+
+  let effScope = resolveEffectiveRadarScope(state.settings, state.pages);
+  let links = getAyahRadarLinks(ayahKey, radarGraphData, state.pages, effScope, byKey);
+  // If user clicked a specific preferred target (e.g., from Tab 4 All mode) or memorized scope has 0 twins, fall back gracefully
+  if (preferredTargetKey && !links.some(x => x.targetKey === preferredTargetKey)) {
+    links = getAyahRadarLinks(ayahKey, radarGraphData, state.pages, 'all', byKey);
+    effScope = 'all';
+  } else if (!links.length && effScope === 'memorized') {
+    const allLinks = getAyahRadarLinks(ayahKey, radarGraphData, state.pages, 'all', byKey);
+    if (allLinks.length) {
+      links = allLinks;
+      effScope = 'all';
+    }
+  }
+
+  let startIdx = 0;
+  if (preferredTargetKey) {
+    const foundIdx = links.findIndex(x => x.targetKey === preferredTargetKey);
+    if (foundIdx >= 0) startIdx = foundIdx;
+  }
+
+  radarModalState = { open: true, ayahKey: String(ayahKey), twinIdx: startIdx, links, effScope };
+  syncRadarUI();
+  renderRadarDiffModal();
+}
+
+function selectRadarModalTwin(idx) {
+  if (!radarModalState.open || !radarModalState.links.length) return;
+  radarModalState.twinIdx = Math.max(0, Math.min(radarModalState.links.length - 1, Number(idx) || 0));
+  haptic(6);
+  renderRadarDiffModal();
+}
+
+function closeRadarDiffModal() {
+  radarModalState.open = false;
+  document.getElementById('radarDiffModal')?.classList.remove('open');
+}
+
+function isRadarPairSaved(keyA, keyB) {
+  return state.mutashabihat.some(m =>
+    (m.ayah1Key === keyA && m.ayah2Key === keyB) ||
+    (m.ayah1Key === keyB && m.ayah2Key === keyA)
+  );
+}
+
+function saveRadarPairToMyMut(keyA, keyB, typeLabel = '') {
+  const { byKey } = getOfflineAyahSearchIndex();
+  const a1 = byKey.get(keyA);
+  const a2 = byKey.get(keyB);
+  if (!a1 || !a2) return;
+  const note = typeLabel ? `${typeLabel}: ${a1.surahName} (${a1.ayah}) ⇄ ${a2.surahName} (${a2.ayah})` : '';
+  const res = upsertAyahMutashabihPair(state.mutashabihat, a1, a2, note);
+  if (res.added || res.updated) {
+    saveState();
+    renderReaderMutBar();
+    renderRadarDiffModal();
+    showToast(res.added ? 'تم حفظ المتشابه في متشابهاتي ✓' : 'هذا المتشابه محفوظ مسبقاً ✓');
+  }
+}
+
+function jumpFromRadarDiff(targetPage, targetAyahKey, fromPage, fromAyahKey) {
+  closeRadarDiffModal();
+  const originSurah = fromPage ? (getSurahsForPage(fromPage)[0]?.name || '') : '';
+  openPageReader(targetPage, targetAyahKey || null, 0);
+  if (isPageNumber(fromPage) && fromPage !== targetPage) {
+    readerReturnOrigin = {
+      type: 'page',
+      page: Number(fromPage),
+      ayahKey: fromAyahKey || '',
+      label: originSurah ? `العودة إلى ${originSurah} · ص ${fromPage}` : `العودة إلى ص ${fromPage}`
+    };
+    syncReaderReturnBar();
+  }
+}
+
+function renderRadarDiffModal() {
+  const body = document.getElementById('radarDiffBody');
+  const titleEl = document.getElementById('radarDiffTitle');
+  const subEl = document.getElementById('radarDiffSub');
+  const badgeEl = document.getElementById('radarDiffTypeBadge');
+  if (!body || !radarModalState.open) return;
+
+  const { byKey } = getOfflineAyahSearchIndex();
+  const recA = byKey.get(radarModalState.ayahKey);
+  if (!recA) return;
+
+  if (titleEl) titleEl.textContent = `سورة ${recA.surahName} · آية ${recA.ayah}`;
+  if (subEl) subEl.textContent = `ص ${recA.page} · ${radarModalState.links.length} متشابه`;
+
+  const mEl = document.getElementById('radarModalScopeMem');
+  const aEl = document.getElementById('radarModalScopeAll');
+  if (mEl) mEl.classList.toggle('active', radarModalState.effScope === 'memorized');
+  if (aEl) aEl.classList.toggle('active', radarModalState.effScope === 'all');
+
+  if (!radarModalState.links.length) {
+    if (badgeEl) badgeEl.style.display = 'none';
+    body.innerHTML = `
+      <div class="empty-state">
+        <div>لا توجد متشابهات ضمن محفوظك لهذه الآية.</div>
+        <button type="button" class="btn btn-soft btn-sm" style="margin-top:10px;" onclick="setRadarScope('all')">عرض متشابهات المصحف كاملاً</button>
+      </div>
+    `;
+    return;
+  }
+
+  const activeLink = radarModalState.links[radarModalState.twinIdx] || radarModalState.links[0];
+  const recB = activeLink.targetRec || byKey.get(activeLink.targetKey);
+  if (!recB) return;
+
+  const typeName = RADAR_TYPE_LABELS[activeLink.type] || 'اختلاف لفظي';
+  if (badgeEl) {
+    badgeEl.style.display = 'inline-flex';
+    badgeEl.textContent = typeName;
+    badgeEl.className = `radar-type-badge is-${activeLink.type}`;
+  }
+
+  const twinsStripHtml = radarModalState.links.length > 1 ? `
+    <div class="radar-twin-strip" role="tablist" aria-label="المواضع المتشابهة">
+      ${radarModalState.links.map((ln, idx) => {
+        const r = ln.targetRec || byKey.get(ln.targetKey);
+        const lbl = r ? `${r.surahName} ${r.ayah}` : ln.targetKey;
+        const isAct = idx === radarModalState.twinIdx;
+        return `<button type="button" role="tab" aria-selected="${isAct ? 'true' : 'false'}" class="radar-twin-pill ${isAct ? 'is-active' : ''}" onclick="selectRadarModalTwin(${idx})">${ln.isMemorized ? '<span class="radar-twin-mem-dot" aria-hidden="true"></span>' : ''}<span>${escapeHtml(lbl)}</span></button>`;
+      }).join('')}
+    </div>
+  ` : '';
+
+  const diffRendered = renderRadarDiffPairHtml(
+    recA.text, recB.text,
+    activeLink.spanA, activeLink.spanB,
+    recA.surah, recA.ayah, recB.surah, recB.ayah
+  );
+  const isExact = activeLink.type === 'exact' || diffRendered.isExact;
+  const nextA = isExact ? getNextAyahContinuation(recA.key, byKey, 5) : '';
+  const nextB = isExact ? getNextAyahContinuation(recB.key, byKey, 5) : '';
+  const saved = isRadarPairSaved(recA.key, recB.key);
+
+  body.innerHTML = `
+    ${twinsStripHtml}
+    ${isExact ? `<div class="radar-exact-banner" style="margin-bottom:10px;">تطابق تام في اللفظ — انظر بداية الآية التالية للتمييز</div>` : ''}
+    <div class="radar-compare-stack">
+      <div class="radar-verse-card">
+        <div class="radar-verse-card-head">
+          <span class="radar-card-role">الموضع الحالي</span>
+          <span class="radar-card-ref">سورة ${escapeHtml(recA.surahName)} · آية ${recA.ayah} (ص ${recA.page})</span>
+        </div>
+        <div class="radar-verse-text">${diffRendered.htmlA} <span class="ayah-end">﴿${toArabicIndic(recA.ayah)}﴾</span></div>
+        ${nextA ? `<div class="radar-next-ayah-cue">الآية التالية: <span class="radar-next-text">${escapeHtml(nextA)}</span></div>` : ''}
+      </div>
+
+      <div class="radar-verse-card">
+        <div class="radar-verse-card-head">
+          <span class="radar-card-role">الموضع المتشابه${activeLink.isMemorized ? ' · من محفوظك' : ''}</span>
+          <span class="radar-card-ref">سورة ${escapeHtml(recB.surahName)} · آية ${recB.ayah} (ص ${recB.page})</span>
+        </div>
+        <div class="radar-verse-text">${diffRendered.htmlB} <span class="ayah-end">﴿${toArabicIndic(recB.ayah)}﴾</span></div>
+        ${nextB ? `<div class="radar-next-ayah-cue">الآية التالية: <span class="radar-next-text">${escapeHtml(nextB)}</span></div>` : ''}
+        <div class="radar-card-actions">
+          <button type="button" class="btn btn-primary btn-sm" onclick="jumpFromRadarDiff(${recB.page}, '${escapeAttr(recB.key)}', ${recA.page}, '${escapeAttr(recA.key)}')">فتح في المصحف (ص ${recB.page})</button>
+          <button type="button" class="btn ${saved ? 'btn-soft' : 'btn-outline'} btn-sm" id="radarSavePairBtn" onclick="saveRadarPairToMyMut('${escapeAttr(recA.key)}', '${escapeAttr(recB.key)}', '${escapeAttr(typeName)}')">${saved ? '✓ محفوظ في متشابهاتي' : 'حفظ في متشابهاتي'}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// Tab 4: Paginated «رادار المتشابهات» Sub-View
+function setRadarTabType(type) {
+  radarTabState.type = type || 'all';
+  radarTabState.limit = 25;
+  document.querySelectorAll('#radarTabTypePills .pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.rt === radarTabState.type);
+  });
+  renderRadarTab(false);
+}
+
+function onRadarTabSearchInput() {
+  radarTabState.query = document.getElementById('radarTabSearch')?.value || '';
+  clearTimeout(_radarTabSearchTimer);
+  _radarTabSearchTimer = setTimeout(() => {
+    radarTabState.limit = 25;
+    renderRadarTab(false);
+  }, 120);
+}
+
+function loadMoreRadarTab() {
+  radarTabState.limit += 25;
+  renderRadarTab(false);
+}
+
+async function renderRadarTab(resetLimit = false) {
+  if (resetLimit) radarTabState.limit = 25;
+  const listEl = document.getElementById('radarTabList');
+  const moreEl = document.getElementById('radarTabMoreWrap');
+  const countEl = document.getElementById('radarTabCount');
+  if (!listEl) return;
+
+  syncRadarUI();
+  if (!radarGraphData) {
+    listEl.innerHTML = `<div class="empty-state">جاري تحميل رادار المتشابهات أوفلاين...</div>`;
+    if (moreEl) moreEl.innerHTML = '';
+    await loadMutashabihatRadar();
+  }
+  if (!radarGraphData) {
+    listEl.innerHTML = `<div class="empty-state">تعذر تحميل بيانات الرادار.</div>`;
+    return;
+  }
+
+  const core = getRadarCore();
+  const { byKey } = getOfflineAyahSearchIndex();
+  const effScope = resolveEffectiveRadarScope(state.settings, state.pages);
+  const qNorm = normalizeQuranSearch(radarTabState.query || '', true);
+  const wantType = radarTabState.type || 'all';
+
+  const seen = new Set();
+  const items = [];
+  for (const [kA, rawLinks] of Object.entries(radarGraphData.graph)) {
+    const recA = byKey.get(kA);
+    if (!recA) continue;
+    const memA = isPageMemorizedIn(state.pages, recA.page);
+    if (effScope === 'memorized' && !memA) continue;
+
+    const links = core.decodeRadarLinks(rawLinks);
+    for (let i = 0; i < links.length; i++) {
+      const ln = links[i];
+      if (wantType !== 'all' && ln.type !== wantType) continue;
+      const recB = byKey.get(ln.targetKey);
+      if (!recB) continue;
+      const memB = isPageMemorizedIn(state.pages, recB.page);
+      if (effScope === 'memorized' && !memB) continue;
+
+      const sig = kA < ln.targetKey ? `${kA}|${ln.targetKey}` : `${ln.targetKey}|${kA}`;
+      if (seen.has(sig)) continue;
+
+      if (qNorm.length >= 2) {
+        const match = recA.normSurah.includes(qNorm) || recB.normSurah.includes(qNorm) ||
+          recA.normText.includes(qNorm) || recB.normText.includes(qNorm);
+        if (!match) continue;
+      }
+      seen.add(sig);
+      items.push({ recA, recB, ln, bothMem: memA && memB });
+    }
+  }
+
+  items.sort((x, y) => (Number(y.bothMem) - Number(x.bothMem)) || (y.ln.score - x.ln.score));
+
+  if (countEl) {
+    const scopeTxt = effScope === 'memorized' ? 'ضمن محفوظك' : 'في المصحف كاملاً';
+    countEl.textContent = `${items.length.toLocaleString('en-US')} متشابه ${scopeTxt} — يعمل أوفلاين بالكامل`;
+  }
+
+  if (!items.length) {
+    listEl.innerHTML = `
+      <div class="empty-state">
+        <div style="font-weight:800;color:var(--text);margin-bottom:4px;">لا توجد نتائج مطابقة</div>
+        <div class="help-text">${effScope === 'memorized' ? 'جرّب التبديل إلى «المصحف كاملاً» أو توسيع محفوظك.' : 'جرّب كلمة بحث أخرى أو نوع تشابه آخر.'}</div>
+      </div>
+    `;
+    if (moreEl) moreEl.innerHTML = '';
+    return;
+  }
+
+  const visible = items.slice(0, radarTabState.limit);
+  listEl.innerHTML = visible.map(({ recA, recB, ln }) => {
+    const tLabel = RADAR_TYPE_LABELS[ln.type] || 'اختلاف لفظي';
+    const diffPreview = renderRadarDiffPairHtml(
+      recA.text, recB.text, ln.spanA, ln.spanB, recA.surah, recA.ayah, recB.surah, recB.ayah
+    );
+    return `
+      <div class="radar-list-card">
+        <div class="radar-list-head">
+          <div class="radar-list-refs">${escapeHtml(recA.surahName)} (${recA.ayah}) ⇄ ${escapeHtml(recB.surahName)} (${recB.ayah})</div>
+          <span class="radar-type-badge is-${ln.type}">${tLabel}</span>
+        </div>
+        <div class="radar-list-preview">${diffPreview.htmlA}</div>
+        <div class="radar-list-foot">
+          <span class="help-text" style="margin:0;">ص ${recA.page} ⇄ ص ${recB.page}</span>
+          <button type="button" class="btn btn-soft btn-sm" onclick="openRadarDiffModal('${escapeAttr(recA.key)}', '${escapeAttr(recB.key)}')">مقارنة الفوارق</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (moreEl) {
+    const rem = items.length - visible.length;
+    moreEl.innerHTML = rem > 0
+      ? `<button type="button" class="btn btn-outline" onclick="loadMoreRadarTab()">عرض المزيد (${rem} متبقٍ)</button>`
+      : '';
+  }
+}
+
 function setMutSub(sub) {
   const target = sub === 'imp' ? 'my' : sub;
-  ['lib', 'my'].forEach(k => {
+  ['radar', 'lib', 'my'].forEach(k => {
     const el = document.getElementById('mut-' + k);
     if (el) el.style.display = k === target ? 'block' : 'none';
   });
+  document.getElementById('mSubRadar')?.classList.toggle('active', target === 'radar');
   document.getElementById('mSubLib')?.classList.toggle('active', target === 'lib');
   document.getElementById('mSubMy')?.classList.toggle('active', target === 'my');
   if (sub === 'imp') {
     const impFold = document.getElementById('mut-imp');
     if (impFold) impFold.open = true;
   }
+  if (target === 'radar') renderRadarTab(false);
   if (target === 'my') renderMyMutashabihat();
   if (target === 'lib') renderMutLibrary();
 }
@@ -9695,6 +10446,7 @@ function closeTopLayer() {
   if (installDlg && !installDlg.hidden) { closeInstallHelp(); return; }
   const isOpen = id => document.getElementById(id)?.classList.contains('open');
   if (isOpen('listenerSummaryModal')) closeListenerSummary();
+  else if (isOpen('radarDiffModal')) closeRadarDiffModal();
   else if (isOpen('tafsirModal')) closeTafsirModal();
   else if (isOpen('dailyQuoteModal')) closeDailyQuoteModal();
   else if (isOpen('guideModal')) closeGuideModal();
@@ -9716,6 +10468,7 @@ function closeTopLayer() {
 
 const MODAL_Z_ORDER = [
   'listenerSummaryModal',
+  'radarDiffModal',
   'tafsirModal',
   'dailyQuoteModal',
   'guideModal',
@@ -9995,6 +10748,7 @@ safeBootStep('updateStorageUsageUI', updateStorageUsageUI);
 safeBootStep('syncDailyQuoteSettingUI', syncDailyQuoteSettingUI);
 safeBootStep('syncMushafDrawerA11y', syncMushafDrawerA11y);
 safeBootStep('syncMobileFloatingHud', syncMobileFloatingHud);
+safeBootStep('syncRadarUI', syncRadarUI);
 safeBootStep('renderAll', renderAll);
 if (typeof fetch === 'function') {
   safeBootStep('openPageReader', () => {
@@ -10006,9 +10760,18 @@ if (typeof fetch === 'function') {
   setTimeout(() => safeBootStep('dailyQuote', maybeShowDailyQuoteOnBoot), 450);
 }
 
-// Non-blocking background hydration of bundled 604-page Mushaf after initial paint
+// Non-blocking background hydration of bundled 604-page Mushaf (and Radar if enabled) after initial paint
 (() => {
-  const warm = () => { if (typeof fetch === 'function') loadBundledMushaf().catch(() => {}); };
+  const warm = () => {
+    if (typeof fetch !== 'function') return;
+    loadBundledMushaf().then(() => {
+      if (state.settings.radarLayerEnabled) {
+        loadMutashabihatRadar().then(() => {
+          if (radarGraphData && readerPage) renderReaderSheet();
+        });
+      }
+    }).catch(() => {});
+  };
   if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 2500 });
   else setTimeout(warm, 1200);
 })();

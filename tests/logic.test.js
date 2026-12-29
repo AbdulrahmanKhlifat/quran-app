@@ -19,7 +19,7 @@ function loadApp(saved = {}, extraGlobals = {}) {
   ctx.window = ctx;
   ctx.addEventListener = () => {};
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  vm.runInContext(read('data.js') + read('app.js'), ctx);
+  vm.runInContext(read('data.js') + '\n' + read('scripts/mutashabihat-core.js') + '\n' + read('app.js'), ctx);
   return {
     run: code => JSON.parse(vm.runInContext(`JSON.stringify(${code})`, ctx) ?? 'null'),
     runAsync: code => vm.runInContext(code, ctx),
@@ -1030,4 +1030,65 @@ test('Mobile Zero-Scroll Mushaf Auto-Fit helpers: binary search bounds, proporti
   })()`);
   assert.equal(zoomFlow.afterManual, false);
   assert.equal(zoomFlow.afterReset, true);
+});
+
+test('Mutashabihat Radar integration: memorized-scope filtering, exact next-ayah continuation, cursive-safe grapheme diff HTML & quiz pool', () => {
+  const { run } = loadApp();
+  const mushaf = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'mushaf-uthmani-604.json'), 'utf8'));
+  const radar = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'mutashabihat-radar.json'), 'utf8'));
+
+  // 1. Default settings are backward-compatible
+  assert.equal(run('state.settings.radarLayerEnabled'), false);
+  assert.equal(run('state.settings.radarScope'), 'memorized');
+  assert.equal(run('resolveEffectiveRadarScope({ radarScope: "memorized" }, {})'), 'all');
+  assert.equal(run('resolveEffectiveRadarScope({ radarScope: "memorized" }, { 1: { status: "mastered" } })'), 'memorized');
+
+  // 2. Memorized-scope filtering on real bundled radar graph (6:151 <-> 17:31 on pages 148 & 285)
+  const core = require('../scripts/mutashabihat-core');
+  const byKey = new Map();
+  for (const [p, tuples] of Object.entries(mushaf.pages)) {
+    for (const t of tuples) {
+      byKey.set(`${t[0]}:${t[1]}`, { key: `${t[0]}:${t[1]}`, surah: t[0], ayah: t[1], page: Number(p), surahName: '', text: core.stripLeadingBasmala(t[2], t[0], t[1]) });
+    }
+  }
+  const res = run(`(() => {
+    bundledMushafPages = ${JSON.stringify({ 148: mushaf.pages['148'], 285: mushaf.pages['285'], 74: mushaf.pages['74'], 183: mushaf.pages['183'] })};
+    offlineAyahSearchIndex = null;
+    offlineAyahByKeyMap = null;
+    const sampleRadar = {
+      v: 1,
+      graph: {
+        '6:151': ${JSON.stringify(radar.graph['6:151'])},
+        '3:182': ${JSON.stringify(radar.graph['3:182'])}
+      }
+    };
+    const pagesOnly6 = { 148: { status: 'mastered' } };
+    const pagesBoth = { 148: { status: 'mastered' }, 285: { status: 'shaky' }, 74: { status: 'mastered' }, 183: { status: 'mastered' } };
+    const memOnly6 = getAyahRadarLinks('6:151', sampleRadar, pagesOnly6, 'memorized');
+    const memBoth = getAyahRadarLinks('6:151', sampleRadar, pagesBoth, 'memorized');
+    const next3_182 = getNextAyahContinuation('3:182', null, 5);
+    const next8_51 = getNextAyahContinuation('8:51', null, 5);
+    const rA = findOfflineAyahByKey('6:151');
+    const rB = findOfflineAyahByKey('17:31');
+    const link17 = memBoth.find(x => x.targetKey === '17:31');
+    const diffHtml = renderRadarDiffPairHtml(rA.text, rB.text, link17.spanA, link17.spanB, 6, 151, 17, 31);
+    const quizEntries = buildRadarQuizEntries(sampleRadar, pagesBoth, null, 10);
+    const mergedQ = buildMutashabihatQuizQueue([], [], pagesBoth, null, 10, quizEntries);
+    return { memOnly6Len: memOnly6.length, memBothTargets: memBoth.map(x => x.targetKey), next3_182, next8_51, diffHtml, quizSources: mergedQ.map(x => x.source) };
+  })()`);
+
+  assert.equal(res.memOnly6Len, 0);
+  assert.ok(res.memBothTargets.includes('17:31'));
+  assert.ok(res.next3_182.includes('ٱلَّذِينَ') && res.next3_182.endsWith('…'));
+  assert.ok(res.next8_51.includes('كَدَأْبِ') && res.next8_51.endsWith('…'));
+  // Mid-word grapheme highlight uses .rd-char-diff (no padding/border break!) and preserves diacritics
+  assert.ok(res.diffHtml.htmlA.includes('<span class="rd-char-diff">كُ</span>'));
+  assert.ok(res.diffHtml.htmlB.includes('<span class="rd-char-diff-b">هُ</span>'));
+  assert.ok(res.quizSources.includes('radar'));
+
+  // 3. sw.js precaches both mutashabihat-core.js and mutashabihat-radar.json while preserving offline audio cache
+  const swSrc = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+  assert.ok(swSrc.includes('./scripts/mutashabihat-core.js'));
+  assert.ok(swSrc.includes('./data/mutashabihat-radar.json'));
+  assert.ok(swSrc.includes('k !== AUDIO_OFFLINE_CACHE'));
 });

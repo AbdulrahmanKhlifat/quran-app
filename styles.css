@@ -5535,3 +5535,399 @@ body.mushaf-focus-mode #wirdGradePrompt,
     right: 8px;
   }
 }
+
+/* =========================================================
+   MUTASHABIHAT RADAR («رادار المتشابهات») & GRAPHEME DIFF UI
+   ========================================================= */
+.reader-tools-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.btn-radar-on {
+  background: var(--blue-bg) !important;
+  border-color: var(--blue) !important;
+  color: var(--blue) !important;
+}
+.radar-scope-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.radar-scope-lbl {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.radar-scope-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.radar-scope-pills .pill {
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 0.73rem;
+}
+@media (pointer: coarse) {
+  .radar-scope-pills .pill { min-height: 44px; }
+}
+
+/* On-Page Calm Radar Indicator (0px layout/height shift; never collides with Tajweed or Bookmarks) */
+.ayah-span.has-radar-link {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: rgba(26, 107, 150, 0.62);
+  text-underline-offset: 6px;
+  text-decoration-thickness: 1.5px;
+}
+[data-theme="dark"] .mushaf-sheet:not(.paper-cream) .ayah-span.has-radar-link {
+  text-decoration-color: rgba(90, 169, 214, 0.76);
+}
+.radar-end-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--blue);
+  margin-inline-start: 2px;
+  vertical-align: super;
+}
+
+/* Ayah Editor Quick Radar Entry Pill */
+.ayah-radar-entry-btn {
+  width: 100%;
+  margin: 8px 0 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  background: var(--blue-bg);
+  border: 1px solid var(--blue);
+  color: var(--blue);
+  font-size: 0.81rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: opacity 140ms, transform 120ms var(--ease-out);
+}
+.ayah-radar-entry-btn:active { transform: scale(0.98); }
+
+/* Grapheme Diff Comparison Modal (#radarDiffModal) */
+.radar-diff-modal {
+  max-width: 680px;
+}
+.radar-diff-head {
+  align-items: flex-start;
+}
+.radar-diff-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.radar-diff-sub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.radar-modal-scope .pill {
+  min-height: 34px;
+  padding: 3px 9px;
+  font-size: 0.72rem;
+}
+.radar-type-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 99px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid var(--primary-border);
+  white-space: nowrap;
+}
+[data-theme="dark"] .radar-type-badge {
+  color: var(--mastered);
+}
+.radar-type-badge.is-diff {
+  background: var(--weak-bg);
+  color: var(--weak);
+  border-color: var(--weak-border);
+}
+.radar-type-badge.is-opening {
+  background: var(--shaky-bg);
+  color: var(--shaky);
+  border-color: var(--shaky-border);
+}
+.radar-type-badge.is-exact {
+  background: var(--blue-bg);
+  color: var(--blue);
+  border-color: var(--blue);
+}
+
+.radar-twin-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 0 10px;
+}
+.radar-twin-strip::-webkit-scrollbar { display: none; }
+.radar-twin-pill {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.radar-twin-pill.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+.radar-twin-mem-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mastered);
+  flex-shrink: 0;
+}
+.radar-twin-pill.is-active .radar-twin-mem-dot {
+  background: currentColor;
+}
+
+.radar-compare-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.radar-verse-card {
+  background: #faf6ec;
+  color: #1c1b18;
+  border: 1px solid #d5c69f;
+  border-radius: 14px;
+  padding: 13px 15px;
+  text-align: right;
+}
+[data-theme="dark"] .radar-verse-card {
+  background: #161c19;
+  color: #e8e4d8;
+  border-color: #2c3832;
+}
+.radar-verse-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(138, 105, 34, 0.22);
+}
+[data-theme="dark"] .radar-verse-card-head {
+  border-bottom-color: rgba(232, 228, 216, 0.12);
+}
+.radar-card-role {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #686255;
+}
+[data-theme="dark"] .radar-card-role {
+  color: #a8b0a8;
+}
+.radar-card-ref {
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: #15543d;
+}
+[data-theme="dark"] .radar-card-ref {
+  color: #3cc490;
+}
+.radar-verse-text {
+  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-size: 1.42rem;
+  line-height: 2.25;
+  direction: rtl;
+  text-align: justify;
+}
+.radar-exact-banner {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--blue-bg);
+  border: 1px solid var(--blue);
+  color: var(--blue);
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-align: center;
+}
+.radar-next-ayah-cue {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed rgba(138, 105, 34, 0.28);
+  font-size: 0.8rem;
+  color: #524b3d;
+  line-height: 1.85;
+}
+[data-theme="dark"] .radar-next-ayah-cue {
+  border-top-color: rgba(232, 228, 216, 0.16);
+  color: #b7c0b7;
+}
+.radar-next-ayah-cue .radar-next-text {
+  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-size: 1.12rem;
+  color: #1c1b18;
+}
+[data-theme="dark"] .radar-next-ayah-cue .radar-next-text {
+  color: #e8e4d8;
+}
+
+/* ARABIC CURSIVE-SAFE MID-WORD GRAPHEME HIGHLIGHTING:
+   Strictly NO padding, margin, border, or inline-block so Arabic letters stay joined! */
+.rd-char-diff {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border: none;
+  color: #8c2332;
+  background-color: rgba(184, 51, 68, 0.14);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.rd-char-diff-b {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border: none;
+  color: #0e4f36;
+  background-color: rgba(21, 84, 61, 0.14);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+[data-theme="dark"] .rd-char-diff {
+  color: #ffb3be;
+  background-color: rgba(242, 124, 137, 0.22);
+}
+[data-theme="dark"] .rd-char-diff-b {
+  color: #7ee8bd;
+  background-color: rgba(60, 196, 144, 0.22);
+}
+
+/* Whole-word additions / omissions / lexical swaps (safe on word boundaries) */
+.rd-word-a {
+  color: #8c2332;
+  background-color: rgba(184, 51, 68, 0.13);
+  border-radius: 5px;
+  padding: 0 4px;
+}
+.rd-word-b {
+  color: #0e4f36;
+  background-color: rgba(21, 84, 61, 0.13);
+  border-radius: 5px;
+  padding: 0 4px;
+}
+[data-theme="dark"] .rd-word-a {
+  color: #ffb3be;
+  background-color: rgba(242, 124, 137, 0.20);
+}
+[data-theme="dark"] .rd-word-b {
+  color: #7ee8bd;
+  background-color: rgba(60, 196, 144, 0.20);
+}
+
+.radar-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.radar-card-actions .btn {
+  flex: 1 1 140px;
+  min-height: 44px;
+}
+
+/* Tab 4: Radar Sub-View */
+.radar-tab-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.radar-tab-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.radar-tab-filter-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.radar-list-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.radar-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.radar-list-refs {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.radar-list-preview {
+  background: var(--mushaf-paper);
+  border: 1px solid var(--mushaf-border);
+  border-radius: 10px;
+  padding: 8px 11px;
+  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-size: 1.16rem;
+  line-height: 2.0;
+  color: var(--text);
+}
+[data-theme="dark"] .radar-list-preview {
+  color: #e8e4d8;
+}
+.radar-list-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
