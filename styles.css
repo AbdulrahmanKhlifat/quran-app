@@ -4954,7 +4954,9 @@ body.mushaf-focus-mode #wirdGradePrompt,
 .mhud-top,
 .mhud-location-strip,
 .mhud-pill.zen-exit-btn,
-.reader-tray-head {
+.reader-tray-head,
+.mushaf-running-head,
+.mushaf-running-foot {
   display: none;
 }
 
@@ -5206,11 +5208,59 @@ body.mushaf-focus-mode #wirdGradePrompt,
     flex-direction: column;
     overflow-x: hidden;
     overflow-y: hidden;
-    padding: calc(56px + env(safe-area-inset-top, 0px)) 10px calc(124px + env(safe-area-inset-bottom, 0px));
+    padding: calc(54px + env(safe-area-inset-top, 0px)) 10px calc(120px + env(safe-area-inset-bottom, 0px));
     box-sizing: border-box;
   }
   body.tab-mushaf-active.has-demo-banner:not(.listener-fullscreen) #readerBody {
-    padding-top: calc(94px + env(safe-area-inset-top, 0px));
+    padding-top: calc(92px + env(safe-area-inset-top, 0px));
+  }
+  /* Hidden-HUD Printed-Mushaf Safe Zone: slim margins so Quran fills ~86-90% of viewport */
+  body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) #readerBody {
+    padding-top: calc(36px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(34px + env(safe-area-inset-bottom, 0px));
+  }
+  /* Subtle Printed-Mushaf Running Header & Footer (visible ONLY when HUD is hidden) */
+  body.tab-mushaf-active:not(.listener-fullscreen) .mushaf-running-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: fixed;
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: 18px;
+    right: 18px;
+    z-index: 20;
+    pointer-events: none;
+    font-family: 'Amiri', 'Traditional Arabic', serif;
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #61594a;
+    opacity: 0;
+    transition: opacity 220ms ease;
+  }
+  body.tab-mushaf-active:not(.listener-fullscreen) .mushaf-running-foot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    left: 18px;
+    right: 18px;
+    z-index: 20;
+    pointer-events: none;
+    font-family: 'Amiri', 'Traditional Arabic', serif;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #61594a;
+    opacity: 0;
+    transition: opacity 220ms ease;
+  }
+  [data-theme="dark"] body.tab-mushaf-active:not(.mushaf-paper-cream):not(.listener-fullscreen) .mushaf-running-head,
+  [data-theme="dark"] body.tab-mushaf-active:not(.mushaf-paper-cream):not(.listener-fullscreen) .mushaf-running-foot {
+    color: #9da8a0;
+  }
+  body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) .mushaf-running-head,
+  body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) .mushaf-running-foot {
+    opacity: 1;
   }
   /* Manual Zoom Escape Hatch: gracefully enables scrolling when user explicitly zooms past auto-fit */
   body.tab-mushaf-active.mushaf-manual-zoom:not(.listener-fullscreen) #readerBody {
@@ -5264,6 +5314,26 @@ body.mushaf-focus-mode #wirdGradePrompt,
     -webkit-touch-callout: none;
     user-select: none;
     -webkit-user-select: none;
+  }
+  body.tab-mushaf-active:not(.listener-fullscreen) #mushafSheet,
+  body.tab-mushaf-active:not(.listener-fullscreen) #mushafSheet .ayah-span,
+  #ayahEditorContainer,
+  #ayahEditorContainer .ayah-editor-head,
+  #ayahEditorContainer .ayah-quote,
+  #ayahEditorContainer .reason-chip,
+  #ayahEditorContainer button {
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #ayahEditorContainer input,
+  #ayahEditorContainer textarea {
+    -webkit-touch-callout: default;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  #ayahEditorContainer.long-press-shield {
+    pointer-events: none;
   }
   body.tab-mushaf-active:not(.listener-fullscreen) #mushafSheet .ayah-end {
     padding: 1px 2px;
@@ -5880,6 +5950,41 @@ body.mushaf-focus-mode #wirdGradePrompt,
   color: #7ee8bd;
   background-color: rgba(60, 196, 144, 0.20);
 }
+/* 3-tier span-scoped muted context (outside matched span: zero colored boxes, WCAG AA safe ink) */
+.rd-context {
+  color: #5e584b;
+}
+[data-theme="dark"] .rd-context {
+  color: #9ea8a0;
+}
+.radar-diff-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.radar-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.radar-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.radar-legend-dot.is-a { background: var(--weak); }
+.radar-legend-dot.is-b { background: var(--mastered); }
 
 .radar-card-actions {
   display: flex;

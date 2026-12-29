@@ -1221,8 +1221,8 @@ function toggleFocusMode(force, fromCanvasTap = false) {
   }
   syncMobileFloatingHud();
   if (typeof syncLayerInertState === 'function') syncLayerInertState();
-  // Desktop may reflow freely; mobile keeps Mushaf text rock-steady with ZERO vertical jump
-  if (isDesktopDrawerMode()) fitMushafToViewport(true);
+  // Re-run cached Auto-Fit so hidden-HUD fills printed-Mushaf viewport (~86-90%) instantly (<2ms)
+  fitMushafToViewport();
 }
 
 function handleMobileMushafCanvasTap() {
@@ -4188,7 +4188,8 @@ function fitMushafToViewport(forceRecalc = false) {
   const flags = [
     tajweedOn ? 'tj' : '',
     mutOn ? (readerMutExpanded ? 'mutX' : 'mut') : '',
-    isDemoMode ? 'demo' : ''
+    isDemoMode ? 'demo' : '',
+    mushafFocusMode ? 'hudHidden' : 'hudShown'
   ].filter(Boolean).join(',');
   const cacheKey = makeMushafFitCacheKey(readerPage, vw, vh, flags);
 
@@ -4432,6 +4433,13 @@ function syncMobileFloatingHud() {
   if (readerPage) {
     const surahs = getSurahsForPage(readerPage);
     const sName = surahs.length ? surahs[0].name : `ص ${readerPage}`;
+    const juzNum = (readerAyahs[0]?.juz) || getJuzForPage(readerPage);
+    const runSurah = document.getElementById('mushafRunSurah');
+    const runJuz = document.getElementById('mushafRunJuz');
+    const runPage = document.getElementById('mushafRunPage');
+    if (runSurah) runSurah.textContent = surahs.length ? `سورة ${sName}` : `صفحة ${toArabicIndic(readerPage)}`;
+    if (runJuz) runJuz.textContent = `الجزء ${toArabicIndic(juzNum)}`;
+    if (runPage) runPage.textContent = toArabicIndic(readerPage);
     const hqLabel = formatHizbQuarter(readerAyahs[0]?.hizbQuarter);
     const locEl = document.getElementById('mobileLocText');
     if (locEl) {
@@ -6045,6 +6053,7 @@ function renderAyahEditor(ayahObj, existing) {
           <button type="button" class="btn ${isRibbonHere ? 'btn-primary' : 'btn-outline'} btn-sm" id="btnReadingRibbonToggle" onclick="toggleReadingRibbon('${escapeAttr(ayahObj.key)}')">${isRibbonHere ? 'إزالة الفاصل' : 'فاصل وصلتُ هنا'}</button>
           <button type="button" class="btn btn-gold btn-sm" onclick="showTafsir('${escapeAttr(ayahObj.key)}', ${Number(ayahObj.surah)}, ${Number(ayahObj.ayah)})">التفسير</button>
           <button type="button" class="btn btn-soft btn-sm" onclick="playSingleAyah(${ayahObj.surah}, ${ayahObj.ayah}, '${escapeAttr(ayahObj.key)}', true)">▶ سماع</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnCopyAyah" onclick="copyReaderAyah('${escapeAttr(ayahObj.key)}')">نسخ</button>
           <button type="button" class="close-btn" onclick="closeAyahEditor()" aria-label="إغلاق تفاصيل الآية">×</button>
         </div>
       </div>
@@ -6074,6 +6083,40 @@ function renderAyahEditor(ayahObj, existing) {
   syncAudioBarUI();
   populateAyahEditorRadarSlot(ayahObj.key);
   document.querySelector('#mushafSheet .active-ayah')?.scrollIntoView({ block: 'nearest' });
+}
+
+function copyReaderAyah(key) {
+  const ayahObj = readerAyahs.find(a => a.key === key) || findOfflineAyahByKey(key);
+  if (!ayahObj) return;
+  const surahName = ayahObj.surahName || getSurahName(ayahObj.surah);
+  const textToCopy = `"${ayahObj.text}" — سورة ${surahName} (${ayahObj.ayah})`;
+  haptic(8);
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(textToCopy).then(() => {
+      showToast('تم نسخ الآية ✓');
+    }).catch(() => {
+      fallbackCopyText(textToCopy, 'تم نسخ الآية ✓');
+    });
+  } else {
+    fallbackCopyText(textToCopy, 'تم نسخ الآية ✓');
+  }
+}
+
+function fallbackCopyText(text, successMsg = 'تم النسخ ✓') {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast(successMsg);
+  } catch {
+    showToast('تعذر النسخ على هذا المتصفح');
+  }
 }
 
 function pickBookmarkReason(r) {
@@ -9003,28 +9046,40 @@ function renderRadarDiffPairHtml(rawTextA, rawTextB, spanA = null, spanB = null,
   }
   const tokA = core.tokenizeAyah(rawTextA, surahA, ayahA);
   const tokB = core.tokenizeAyah(rawTextB, surahB, ayahB);
-  let wordsA = tokA.rawWords;
-  let wordsB = tokB.rawWords;
-  let leadEllipsisA = false, trailEllipsisA = false;
-  let leadEllipsisB = false, trailEllipsisB = false;
+  const wordsA = tokA.rawWords;
+  const wordsB = tokB.rawWords;
 
-  // Focus very long ayahs (> 28 words) cleanly around the matched span with context
-  if (Array.isArray(spanA) && wordsA.length > 28) {
-    const s = Math.max(0, Number(spanA[0]) - 2);
-    const e = Math.min(wordsA.length - 1, Number(spanA[1]) + 2);
-    leadEllipsisA = s > 0;
-    trailEllipsisA = e < wordsA.length - 1;
-    wordsA = wordsA.slice(s, e + 1);
-  }
-  if (Array.isArray(spanB) && wordsB.length > 28) {
-    const s = Math.max(0, Number(spanB[0]) - 2);
-    const e = Math.min(wordsB.length - 1, Number(spanB[1]) + 2);
-    leadEllipsisB = s > 0;
-    trailEllipsisB = e < wordsB.length - 1;
-    wordsB = wordsB.slice(s, e + 1);
+  let sA = 0, eA = Math.max(0, wordsA.length - 1);
+  let sB = 0, eB = Math.max(0, wordsB.length - 1);
+  const hasSpans = Array.isArray(spanA) && Array.isArray(spanB) &&
+    spanA.length >= 2 && spanB.length >= 2 && wordsA.length > 0 && wordsB.length > 0;
+
+  if (hasSpans) {
+    sA = Math.max(0, Math.min(wordsA.length - 1, Number(spanA[0]) || 0));
+    eA = Math.max(sA, Math.min(wordsA.length - 1, Number(spanA[1]) || 0));
+    sB = Math.max(0, Math.min(wordsB.length - 1, Number(spanB[0]) || 0));
+    eB = Math.max(sB, Math.min(wordsB.length - 1, Number(spanB[1]) || 0));
+    // Include an immediate paired boundary divergence (e.g., مُجْرِمِينَ <-> لُوطٍ in 15:58 <-> 11:70)
+    // ONLY when both verses continue on that edge — never spilling into unrelated leading/trailing text.
+    if (eA + 1 < wordsA.length && eB + 1 < wordsB.length) {
+      eA++;
+      eB++;
+    }
+    if (sA > 0 && sB > 0) {
+      sA--;
+      sB--;
+    }
   }
 
-  const diff = core.computeAyahDiff(wordsA, wordsB);
+  const preA = hasSpans ? wordsA.slice(0, sA) : [];
+  const midA = hasSpans ? wordsA.slice(sA, eA + 1) : wordsA;
+  const postA = hasSpans ? wordsA.slice(eA + 1) : [];
+
+  const preB = hasSpans ? wordsB.slice(0, sB) : [];
+  const midB = hasSpans ? wordsB.slice(sB, eB + 1) : wordsB;
+  const postB = hasSpans ? wordsB.slice(eB + 1) : [];
+
+  const diff = core.computeAyahDiff(midA, midB);
   const partsA = [];
   const partsB = [];
   for (let i = 0; i < diff.ops.length; i++) {
@@ -9047,11 +9102,14 @@ function renderRadarDiffPairHtml(rawTextA, rawTextB, spanA = null, spanB = null,
     }
   }
 
+  const wrapCtx = (arr) => arr.length ? `<span class="rd-context">${escapeHtml(arr.join(' '))}</span>` : '';
+  const assemble = (pre, midParts, post) => [wrapCtx(pre), midParts.join(' '), wrapCtx(post)].filter(Boolean).join(' ');
+
   const diffCount = diff.stats.subCount + diff.stats.delCount + diff.stats.insCount;
   const isExact = diffCount === 0 && tokA.normWords.join(' ') === tokB.normWords.join(' ');
   return {
-    htmlA: `${leadEllipsisA ? '… ' : ''}${partsA.join(' ')}${trailEllipsisA ? ' …' : ''}`,
-    htmlB: `${leadEllipsisB ? '… ' : ''}${partsB.join(' ')}${trailEllipsisB ? ' …' : ''}`,
+    htmlA: assemble(preA, partsA, postA),
+    htmlB: assemble(preB, partsB, postB),
     isExact,
     diffCount
   };
@@ -9399,7 +9457,13 @@ function renderRadarDiffModal() {
 
   body.innerHTML = `
     ${twinsStripHtml}
-    ${isExact ? `<div class="radar-exact-banner" style="margin-bottom:10px;">تطابق تام في اللفظ — انظر بداية الآية التالية للتمييز</div>` : ''}
+    ${isExact
+      ? `<div class="radar-exact-banner" style="margin-bottom:10px;">تطابق تام في اللفظ — انظر بداية الآية التالية للتمييز</div>`
+      : `<div class="radar-diff-legend" aria-label="دليل ألوان الفوارق">
+          <span class="radar-legend-item"><i class="radar-legend-dot is-a" aria-hidden="true"></i>انفراد هذا الموضع</span>
+          <span class="radar-legend-item"><i class="radar-legend-dot is-b" aria-hidden="true"></i>انفراد المتشابه</span>
+          <span class="radar-legend-item">النص العادي: المتطابق</span>
+        </div>`}
     <div class="radar-compare-stack">
       <div class="radar-verse-card">
         <div class="radar-verse-card-head">
@@ -10399,8 +10463,18 @@ function shareAchievementCard() {
 (function initReaderGestures() {
   const body = document.getElementById('readerBody');
   const sheet = document.getElementById('mushafSheet');
+  const editorBox = document.getElementById('ayahEditorContainer');
   if (!body || !sheet) return;
-  let startX = 0, startY = 0, tracking = false, moved = false, longPressTimer = null;
+  let startX = 0, startY = 0, tracking = false, moved = false, longPressTimer = null, shieldTimer = null;
+
+  function clearNativeSelection() {
+    try { window.getSelection?.()?.removeAllRanges?.(); } catch {}
+  }
+
+  function releaseEditorShield() {
+    if (shieldTimer) { clearTimeout(shieldTimer); shieldTimer = null; }
+    editorBox?.classList.remove('long-press-shield');
+  }
 
   function clearLongPress() {
     if (longPressTimer) {
@@ -10426,8 +10500,15 @@ function shareAchievementCard() {
           longPressTimer = null;
           if (!tracking || moved) return;
           _readerSuppressClickUntil = Date.now() + 500;
+          clearNativeSelection();
           haptic(12);
+          if (editorBox) {
+            editorBox.classList.add('long-press-shield');
+            if (shieldTimer) clearTimeout(shieldTimer);
+            shieldTimer = setTimeout(releaseEditorShield, 360);
+          }
           selectReaderAyah(key);
+          clearNativeSelection();
         }, 400);
       }
     }
@@ -10444,9 +10525,11 @@ function shareAchievementCard() {
   }
 
   function endGesture(clientX, clientY, isTouch) {
+    releaseEditorShield();
     if (!tracking) return;
     tracking = false;
     clearLongPress();
+    if (Date.now() < _readerSuppressClickUntil) clearNativeSelection();
     const dx = clientX - startX;
     const dy = clientY - startY;
     if (isTouch && readerPage && !listenerSession.active && Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.6) {
@@ -10471,7 +10554,7 @@ function shareAchievementCard() {
     if (!e.changedTouches.length) return;
     endGesture(e.changedTouches[0].clientX, e.changedTouches[0].clientY, true);
   }, { passive: true });
-  body.addEventListener('touchcancel', () => { tracking = false; clearLongPress(); }, { passive: true });
+  body.addEventListener('touchcancel', () => { tracking = false; clearLongPress(); releaseEditorShield(); }, { passive: true });
 
   // Pointer/mouse long-press support for desktop DevTools mobile emulation & touchscreens
   body.addEventListener('mousedown', (e) => {
@@ -10487,10 +10570,17 @@ function shareAchievementCard() {
     endGesture(e.clientX, e.clientY, false);
   });
 
-  // Suppress native browser text-selection callout during mobile long-press
+  // Suppress native Android/iOS Copy/Select/Touch-to-Search callout on Mushaf & non-input Ayah Editor chrome
   sheet.addEventListener('contextmenu', (e) => {
     if (!isDesktopDrawerMode() && !listenerSession.active) e.preventDefault();
   });
+  if (editorBox) {
+    editorBox.addEventListener('contextmenu', (e) => {
+      if (isDesktopDrawerMode()) return;
+      const tag = (e.target?.tagName || '').toLowerCase();
+      if (tag !== 'input' && tag !== 'textarea') e.preventDefault();
+    });
+  }
 
   // Tapping parchment margin outside .ayah-span on mobile also toggles HUD / dismisses open tray
   body.addEventListener('click', (e) => {

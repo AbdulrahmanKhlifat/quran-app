@@ -1114,3 +1114,37 @@ test('Tab 1 mobile install pill visibility & Tap-to-Toggle HUD one-time hint log
   assert.equal(hudFlow.hidden2, false);
   assert.equal(store['atqin_hud_tap_hint_seen'], '1');
 });
+
+test('Mobile polish: span-scoped Radar diff on 15:58 <-> 11:70 & hudHidden cache key separation', () => {
+  const { run } = loadApp();
+  const mushaf = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'mushaf-uthmani-604.json'), 'utf8'));
+  const radar = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'mutashabihat-radar.json'), 'utf8'));
+  const core = require('../scripts/mutashabihat-core');
+
+  const findAyah = (key) => {
+    for (const tuples of Object.values(mushaf.pages)) {
+      for (const t of tuples) if (`${t[0]}:${t[1]}` === key) return t;
+    }
+    return null;
+  };
+  const a15 = findAyah('15:58');
+  const a11 = findAyah('11:70');
+  const ln = core.decodeRadarLinks(radar.graph['15:58']).find(x => x.targetKey === '11:70');
+  assert.ok(ln, '15:58 -> 11:70 exists in radar');
+
+  const out = run(`renderRadarDiffPairHtml(${JSON.stringify(a15[2])}, ${JSON.stringify(a11[2])}, ${JSON.stringify(ln.spanA)}, ${JSON.stringify(ln.spanB)}, 15, 58, 11, 70)`);
+  // Leading 10 unrelated words of 11:70 are rendered as muted .rd-context with ZERO colored diff boxes
+  assert.ok(out.htmlB.startsWith('<span class="rd-context">فَلَمَّا'), `expected leading context span, got: ${out.htmlB}`);
+  assert.ok(!out.htmlB.slice(0, out.htmlB.indexOf('</span>')).includes('rd-word-b'));
+  // Only localized trap words inside/at boundary of span are highlighted: مُجْرِمِينَ (A) vs لَا تَخَفْ & لُوطٍ (B)
+  assert.ok(out.htmlA.includes('<span class="rd-word-a">مُّجْرِمِينَ</span>'));
+  assert.ok(out.htmlB.includes('<span class="rd-word-b">لَا</span>'));
+  assert.ok(out.htmlB.includes('<span class="rd-word-b">تَخَفْ</span>'));
+  assert.ok(out.htmlB.includes('<span class="rd-word-b">لُوطٍۢ</span>'));
+
+  // Distinct cache keys for HUD shown vs hidden
+  assert.notEqual(
+    run(`makeMushafFitCacheKey(178, 375, 812, 'hudShown')`),
+    run(`makeMushafFitCacheKey(178, 375, 812, 'hudHidden')`)
+  );
+});
