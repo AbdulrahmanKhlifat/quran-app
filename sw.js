@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atqin-cache-v36';
+const CACHE_NAME = 'atqin-cache-v37';
 const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
 const ASSETS = [
   './',
@@ -17,6 +17,15 @@ const ASSETS = [
   './fonts/cairo-arabic.woff2',
   './fonts/cairo-latin.woff2'
 ];
+
+// Core shell files use Network-First with offline cache fallback so index.html,
+// styles.css, app.js, and data.js never get stuck in a mismatched half-updated state.
+function isCoreShellRequest(req, url) {
+  if (req.mode === 'navigate') return true;
+  const p = url.pathname;
+  return p.endsWith('/') ||
+    /\/(index\.html|styles\.css|app\.js|data\.js|manifest\.json)$/i.test(p);
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -44,6 +53,24 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (req.headers.has('range') || /\.(mp3|m4a|ogg|wav|aac)$/i.test(url.pathname)) return;
 
+  if (isCoreShellRequest(req, url)) {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' }).then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      }).catch(() => caches.match(req, { ignoreSearch: true }).then((cached) => {
+        if (cached) return cached;
+        if (req.mode === 'navigate') return caches.match('./index.html', { ignoreSearch: true });
+        return Response.error();
+      }))
+    );
+    return;
+  }
+
+  // Heavy static assets (bundled 604-page Mushaf JSON, self-hosted fonts, icons): Cache-First
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
@@ -53,9 +80,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
         }
         return res;
-      }).catch(() => req.mode === 'navigate'
-        ? caches.match('./index.html', { ignoreSearch: true })
-        : Response.error());
+      }).catch(() => Response.error());
     })
   );
 });
