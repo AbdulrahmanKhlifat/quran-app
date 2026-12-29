@@ -440,11 +440,50 @@
     ];
   }
 
+  /**
+   * Imla'i-friendly Quranic search normalizer over Uthmani text.
+   * Handles Tashkeel, Hamza/Alif forms, classic Waw-Alif spellings (الصلوٰة/الصلاة, الزكوٰة/الزكاة,
+   * الحيوٰة/الحياة, الغدوٰة/الغداة, مشكوٰة/مشكاة, الربوٰا/الربا), dagger alif, and يا أيها.
+   */
+  function normalizeSearchText(str, keepDaggerAsAlif = true) {
+    let s = String(str || '')
+      .replace(STRIP_NON_ORTHO_DIACRITICS_RE, '')
+      .replace(/[\u06DE\u06E9\u06DD]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/ئ(?=ي)/g, '')
+      .replace(/ئ/g, 'ي')
+      .replace(/ؤ/g, 'و')
+      // Classic Uthmani Waw-Alif orthography -> Imla'i Alif (الصلوٰه -> الصلاه, الربوٰا -> الربا)
+      .replace(/و\u0670(?=ه)/g, 'ا')
+      .replace(/ربو\u0670ا/g, 'ربا')
+      .replace(/(^|\s)(ال)?ربوا(?=\s|$)/g, '$1$2ربا');
+
+    if (keepDaggerAsAlif) {
+      s = s.replace(/(^|[^ايه\s])\u0670/g, '$1ا');
+    }
+    s = s
+      .replace(/\u0670/g, '')
+      .replace(/\u06E6(?=[\u0621-\u064A])/g, 'ي')
+      .replace(/\u06E6/g, '')
+      .replace(/ء/g, '')
+      // Vocative يا أيها (Uthmani single word يَٰٓأَيُّهَا -> يا ايها) & السموات/السماوات parity
+      .replace(/(^|\s)ياايها(?=\s|$)/g, '$1يا ايها')
+      .replace(/(^|\s)يايها(?=\s|$)/g, '$1يا ايها')
+      .replace(/سموات/g, 'سماوات')
+      .replace(/[^\u0621-\u064A0-9:\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return s;
+  }
+
   return {
     TYPE_CODE_TO_NAME,
     TYPE_NAME_TO_CODE,
     stripLeadingBasmala,
     normalizeWord,
+    normalizeSearchText,
     tokenizeAyah,
     splitArabicGraphemes,
     levenshtein,

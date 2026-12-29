@@ -1148,3 +1148,50 @@ test('Mobile polish: span-scoped Radar diff on 15:58 <-> 11:70 & hudHidden cache
     run(`makeMushafFitCacheKey(178, 375, 812, 'hudHidden')`)
   );
 });
+
+test('Full-text offline Quranic ayah search: Imla\'i -> Uthmani normalization, Surah:Ayah ref & memorized scope', () => {
+  const { run } = loadApp();
+  const mushaf = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'mushaf-uthmani-604.json'), 'utf8'));
+
+  // Test across real bundled Mushaf pages containing all benchmark verses
+  const subset = {
+    2: mushaf.pages['2'],   // 2:2 (الكتاب), 2:3 (الصلاة)
+    5: mushaf.pages['5'],   // 2:29 (السماوات)
+    42: mushaf.pages['42'], // 2:255 (آية الكرسي), 2:256 (لا إكراه في الدين)
+    270: mushaf.pages['270'] // 16:31 (جنات عدن)
+  };
+
+  const res = run(`(() => {
+    bundledMushafPages = ${JSON.stringify(subset)};
+    offlineAyahSearchIndex = null;
+    offlineAyahByKeyMap = null;
+    const keysOf = (q, opts) => searchAllOfflineAyahs(q, opts).matches.map(r => r.key);
+    return {
+      jannatAdn: keysOf('جنات عدن'),
+      salah: keysOf('الصلاة'),
+      samawatDef1: keysOf('السماوات'),
+      samawatDef2: keysOf('السموات'),
+      samawatIndef: keysOf('سماوات'),
+      kitab1: keysOf('الكتاب'),
+      kitab2: keysOf('الكتب'),
+      ikrah: keysOf('لا اكراه في الدين'),
+      refAscii: parseSurahAyahRef('2:255'),
+      refEastern: parseSurahAyahRef('١٦:٣١'),
+      memOnly270: keysOf('جنات عدن', { scope: 'memorized', pagesStatus: { 270: { status: 'mastered' } } }),
+      memOnly2: keysOf('جنات عدن', { scope: 'memorized', pagesStatus: { 2: { status: 'mastered' } } })
+    };
+  })()`);
+
+  assert.ok(res.jannatAdn.includes('16:31'), `jannatAdn=${res.jannatAdn}`);
+  assert.ok(res.salah.includes('2:3'), `salah=${res.salah}`);
+  assert.ok(res.samawatDef1.includes('2:255'), `samawatDef1=${res.samawatDef1}`);
+  assert.ok(res.samawatDef2.includes('2:255'), `samawatDef2=${res.samawatDef2}`);
+  assert.ok(res.samawatIndef.includes('2:29') && res.samawatIndef.includes('2:255'), `samawatIndef=${res.samawatIndef}`);
+  assert.ok(res.kitab1.includes('2:2'), `kitab1=${res.kitab1}`);
+  assert.ok(res.kitab2.includes('2:2'), `kitab2=${res.kitab2}`);
+  assert.ok(res.ikrah.includes('2:256'), `ikrah=${res.ikrah}`);
+  assert.deepEqual(res.refAscii, { surah: 2, ayah: 255, key: '2:255' });
+  assert.deepEqual(res.refEastern, { surah: 16, ayah: 31, key: '16:31' });
+  assert.ok(res.memOnly270.includes('16:31'));
+  assert.equal(res.memOnly2.length, 0);
+});

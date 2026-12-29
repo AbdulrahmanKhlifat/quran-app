@@ -1604,24 +1604,203 @@ function normalizeAr(str) {
 }
 
 let _searchTimer;
+let drawerAyahSearchState = { scope: 'all', limit: 25, lastQuery: '' };
+
+function clearDrawerSearch() {
+  const inp = document.getElementById('searchInput');
+  if (inp) {
+    inp.value = '';
+    inp.focus({ preventScroll: true });
+  }
+  drawerAyahSearchState.limit = 25;
+  drawerAyahSearchState.lastQuery = '';
+  renderMushaf();
+}
+
 function onSearchInput() {
+  const raw = document.getElementById('searchInput')?.value || '';
+  const clr = document.getElementById('searchClearBtn');
+  if (clr) clr.style.display = raw.length > 0 ? 'inline-flex' : 'none';
+  drawerAyahSearchState.limit = 25;
   clearTimeout(_searchTimer);
   _searchTimer = setTimeout(renderMushaf, 120);
+}
+
+function parseSurahAyahRef(rawQ) {
+  const digits = String(rawQ || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
+  const m = /^(\d{1,3})\s*[:：/]\s*(\d{1,3})$/.exec(digits);
+  if (!m) return null;
+  const surah = parseInt(m[1], 10);
+  const ayah = parseInt(m[2], 10);
+  if (surah < 1 || surah > 114 || ayah < 1) return null;
+  return { surah, ayah, key: `${surah}:${ayah}` };
 }
 
 function updateQuickJumpBar(rawQ) {
   const bar = document.getElementById('quickJumpBar');
   if (!bar) return;
-  const digits = rawQ.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
+  const digits = String(rawQ || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
+
+  // 1. Surah:Ayah reference jump (e.g., 2:255 or 16:31)
+  const ref = parseSurahAyahRef(digits);
+  if (ref) {
+    const rec = findOfflineAyahByKey(ref.key);
+    if (rec) {
+      bar.innerHTML = `<span>انتقال مباشر: <b>سورة ${escapeHtml(rec.surahName)} · آية ${rec.ayah}</b> (ص ${rec.page})</span><button type="button" class="btn btn-primary btn-sm" onclick="jumpToSearchAyah(${rec.page}, '${escapeAttr(rec.key)}')">فتح</button>`;
+      bar.classList.add('show');
+      return;
+    }
+    if (!bundledMushafPages && typeof fetch === 'function') {
+      loadBundledMushaf().then(() => {
+        if ((document.getElementById('searchInput')?.value || '').trim() === rawQ.trim()) {
+          updateQuickJumpBar(rawQ);
+        }
+      }).catch(() => {});
+    }
+    bar.classList.remove('show');
+    return;
+  }
+
+  // 2. Pure page number jump (1–604)
   const isPureNum = /^[0-9]+$/.test(digits);
   const p = isPureNum ? parseInt(digits, 10) : 0;
   if (p >= 1 && p <= 604) {
     const names = getSurahsForPage(p).map(s => s.name).join(' / ');
-    bar.innerHTML = `<span>انتقال سريع: <b>صفحة ${p}</b> (${escapeHtml(names)})</span><button type="button" class="btn btn-primary btn-sm" onclick="selectDrawerUnit(${p})">فتح</button>`;
+    bar.innerHTML = `<span>الانتقال إلى صفحة <b>${p}</b> (${escapeHtml(names)})</span><button type="button" class="btn btn-primary btn-sm" onclick="selectDrawerUnit(${p})">فتح</button>`;
     bar.classList.add('show');
   } else {
     bar.classList.remove('show');
   }
+}
+
+function setDrawerAyahSearchScope(scope) {
+  drawerAyahSearchState.scope = scope === 'memorized' ? 'memorized' : 'all';
+  drawerAyahSearchState.limit = 25;
+  renderDrawerAyahSearch(document.getElementById('searchInput')?.value || '');
+}
+
+function loadMoreDrawerAyahSearch() {
+  drawerAyahSearchState.limit += 25;
+  renderDrawerAyahSearch(document.getElementById('searchInput')?.value || '');
+}
+
+function highlightMatchedAyahWords(rawText, queryTokens, surah = 0, ayah = 0) {
+  const core = getRadarCore();
+  const rawWords = core
+    ? core.tokenizeAyah(rawText, surah, ayah).rawWords
+    : String(rawText || '').trim().split(/\s+/);
+  const qToks = (queryTokens || []).filter(Boolean);
+  if (!qToks.length) return escapeHtml(rawWords.join(' '));
+  return rawWords.map(w => {
+    const n1 = normalizeQuranSearch(w, true);
+    const n2 = normalizeQuranSearch(w, false);
+    const hit = qToks.some(qt => (n1 && n1.includes(qt)) || (n2 && n2.includes(qt)));
+    return hit ? `<mark class="qs-match">${escapeHtml(w)}</mark>` : escapeHtml(w);
+  }).join(' ');
+}
+
+function searchAllOfflineAyahs(query, opts = {}) {
+  const raw = String(query || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
+  const normQ = normalizeQuranSearch(raw, true);
+  const normQAlt = normalizeQuranSearch(raw, false);
+  if (normQ.length < 2 && normQAlt.length < 2) return { matches: [], tokens: [] };
+
+  const { index } = getOfflineAyahSearchIndex(opts.pagesMap || null);
+  if (!index.length) return { matches: [], tokens: [] };
+
+  const scope = opts.scope === 'memorized' ? 'memorized' : 'all';
+  const pagesStatus = opts.pagesStatus || state?.pages || {};
+  const tokens = (normQ || normQAlt).split(' ').filter(Boolean);
+  const tokensAlt = (normQAlt || normQ).split(' ').filter(Boolean);
+
+  const exactMatches = [];
+  const tokenMatches = [];
+  for (let i = 0; i < index.length; i++) {
+    const rec = index[i];
+    if (scope === 'memorized' && !isPageMemorizedIn(pagesStatus, rec.page)) continue;
+    const exactHit = (normQ.length >= 2 && (rec.normText.includes(normQ) || rec.normAlt.includes(normQ))) ||
+      (normQAlt.length >= 2 && (rec.normText.includes(normQAlt) || rec.normAlt.includes(normQAlt)));
+    if (exactHit) {
+      exactMatches.push(rec);
+    } else if (tokens.length > 1) {
+      const allHit = tokens.every((tok, idx) => {
+        const altTok = tokensAlt[idx] || tok;
+        return rec.normText.includes(tok) || rec.normAlt.includes(tok) ||
+          rec.normText.includes(altTok) || rec.normAlt.includes(altTok);
+      });
+      if (allHit) tokenMatches.push(rec);
+    }
+  }
+  return { matches: exactMatches.concat(tokenMatches), tokens };
+}
+
+async function renderDrawerAyahSearch(rawQ) {
+  const host = document.getElementById('drawerAyahSearchResults');
+  if (!host) return;
+  const trimmed = String(rawQ || '').trim();
+  const digits = trimmed.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const isPureNum = /^[0-9]+$/.test(digits);
+  const isRef = Boolean(parseSurahAyahRef(digits));
+  const normQ = normalizeQuranSearch(trimmed, true);
+
+  if (mushafMode === 'bookmarks' || isPureNum || isRef || normQ.length < 2) {
+    host.style.display = 'none';
+    host.innerHTML = '';
+    return;
+  }
+
+  host.style.display = 'block';
+  if (!bundledMushafPages) {
+    host.innerHTML = `<div class="drawer-ayah-search-section"><div class="empty-state" style="padding:14px 8px;">جاري تجهيز فهرس الآيات أوفلاين...</div></div>`;
+    await loadBundledMushaf().catch(() => {});
+    if ((document.getElementById('searchInput')?.value || '').trim() !== trimmed) return;
+  }
+
+  const scope = drawerAyahSearchState.scope;
+  const { matches, tokens } = searchAllOfflineAyahs(trimmed, { scope, pagesStatus: state.pages });
+  const visible = matches.slice(0, drawerAyahSearchState.limit);
+  const rem = matches.length - visible.length;
+
+  const listHtml = visible.length
+    ? visible.map(rec => `
+        <button type="button" class="drawer-ayah-result" onclick="jumpToSearchAyah(${rec.page}, '${escapeAttr(rec.key)}')">
+          <div class="drawer-ayah-res-head">
+            <span class="drawer-ayah-res-ref">سورة ${escapeHtml(rec.surahName)} · آية ${rec.ayah}</span>
+            <span class="drawer-ayah-res-page">ص ${rec.page}</span>
+          </div>
+          <div class="drawer-ayah-res-text">${highlightMatchedAyahWords(rec.text, tokens, rec.surah, rec.ayah)}</div>
+        </button>
+      `).join('')
+    : `<div class="empty-state" style="padding:14px 8px;">${scope === 'memorized' ? 'لا توجد آيات مطابقة ضمن محفوظك — جرّب «المصحف كاملاً».' : 'لا توجد آيات مطابقة لهذا البحث.'}</div>`;
+
+  host.innerHTML = `
+    <div class="drawer-ayah-search-section">
+      <div class="drawer-ayah-search-head">
+        <span class="drawer-ayah-search-title">نتائج الآيات (${matches.length.toLocaleString('en-US')})</span>
+        <div class="radar-scope-pills" role="group" aria-label="نطاق بحث الآيات">
+          <button type="button" class="pill ${scope === 'all' ? 'active' : ''}" id="searchScopeAllBtn" onclick="setDrawerAyahSearchScope('all')">المصحف كاملاً</button>
+          <button type="button" class="pill ${scope === 'memorized' ? 'active' : ''}" id="searchScopeMemBtn" onclick="setDrawerAyahSearchScope('memorized')">محفوظي فقط</button>
+        </div>
+      </div>
+      <div class="drawer-ayah-search-list">${listHtml}</div>
+      ${rem > 0 ? `<button type="button" class="btn btn-outline btn-sm" style="width:100%;margin-top:8px;" onclick="loadMoreDrawerAyahSearch()">عرض المزيد (${rem} متبقٍ)</button>` : ''}
+    </div>
+  `;
+}
+
+async function jumpToSearchAyah(pageNum, ayahKey) {
+  if (!isDesktopDrawerMode() && mushafDrawerOpen) closeMushafDrawer();
+  await openPageReader(pageNum, null, 0);
+  requestAnimationFrame(() => {
+    const el = document.querySelector(`#mushafSheet .ayah-span[data-key="${CSS.escape(ayahKey)}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.remove('search-hit-pulse');
+      void el.offsetWidth;
+      el.classList.add('search-hit-pulse');
+      setTimeout(() => el.classList.remove('search-hit-pulse'), 2500);
+    }
+  });
 }
 
 function renderDrawerRibbon() {
@@ -1695,8 +1874,12 @@ function renderMushaf() {
   renderDrawerRibbon();
   const searchEl = document.getElementById('searchInput');
   const rawQ = searchEl ? searchEl.value : '';
+  const clr = document.getElementById('searchClearBtn');
+  if (clr) clr.style.display = rawQ.length > 0 ? 'inline-flex' : 'none';
   updateQuickJumpBar(rawQ);
   if (mushafMode === 'bookmarks') {
+    const ayahHost = document.getElementById('drawerAyahSearchResults');
+    if (ayahHost) { ayahHost.style.display = 'none'; ayahHost.innerHTML = ''; }
     renderBookmarksList();
     return;
   }
@@ -1773,7 +1956,9 @@ function renderMushaf() {
     `;
   });
 
-  container.innerHTML = html || `<div class="empty-state">لا توجد نتائج مطابقة للبحث أو الفلتر الحالي.</div>`;
+  const hasAyahTextQuery = normalizeQuranSearch(rawQ, true).length >= 2 || Boolean(parseSurahAyahRef(rawQ));
+  container.innerHTML = html || (hasAyahTextQuery ? '' : `<div class="empty-state">لا توجد نتائج مطابقة للبحث أو الفلتر الحالي.</div>`);
+  renderDrawerAyahSearch(rawQ);
 }
 
 function renderBookmarksList() {
@@ -4498,6 +4683,10 @@ function syncMobileFloatingHud() {
 }
 
 function normalizeQuranSearch(str, keepDaggerAsAlif = true) {
+  const core = getRadarCore();
+  if (core && typeof core.normalizeSearchText === 'function') {
+    return core.normalizeSearchText(str, keepDaggerAsAlif);
+  }
   let s = String(str || '');
   if (keepDaggerAsAlif) s = s.replace(/\u0670/g, 'ا');
   return s
@@ -5240,6 +5429,7 @@ function syncReaderSheetBackdrop() {
   const tjOpen = document.getElementById('tajweedExplainContainer')?.classList.contains('sheet-open');
   const toolsOpen = document.getElementById('readerToolsSheet')?.classList.contains('sheet-open');
   document.getElementById('readerSheetBackdrop')?.classList.toggle('open', Boolean(ayahOpen || tjOpen || toolsOpen));
+  if (typeof syncLayerInertState === 'function') syncLayerInertState();
 }
 
 function closeReaderSheets() {
@@ -10790,19 +10980,32 @@ function syncLayerInertState() {
     }
   }
 
+  const ayahSheetOpen = Boolean(document.getElementById('ayahEditorContainer')?.classList.contains('sheet-open'));
+  const tjSheetOpen = Boolean(document.getElementById('tajweedExplainContainer')?.classList.contains('sheet-open'));
+  const toolsSheetOpen = Boolean(document.getElementById('readerToolsSheet')?.classList.contains('sheet-open'));
+  const anyMobileSheetOrDialog = Boolean(activeDialog || ayahSheetOpen || tjSheetOpen || toolsSheetOpen);
+  document.body?.classList?.toggle('mobile-sheet-open', anyMobileSheetOrDialog);
+
   const mobileHudHidden = Boolean(!activeDialog && !isDesktopDrawerMode() && mushafFocusMode && getActiveTabName() === 'mushaf' && !listenerSession.active);
-  ['mushafFloatingTop', 'mushafFloatingLocation'].forEach(id => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const hideHud = Boolean(isMobileDrawerActive || isReaderToolsActive || mobileHudHidden);
-    el.inert = hideHud;
-    if (hideHud) el.setAttribute('aria-hidden', 'true');
-    else el.removeAttribute('aria-hidden');
-  });
+  const topEl = document.getElementById('mushafFloatingTop');
+  if (topEl) {
+    const hideTop = Boolean(isMobileDrawerActive || isReaderToolsActive || mobileHudHidden);
+    topEl.inert = hideTop;
+    if (hideTop) topEl.setAttribute('aria-hidden', 'true');
+    else topEl.removeAttribute('aria-hidden');
+  }
+  const locEl = document.getElementById('mushafFloatingLocation');
+  if (locEl) {
+    const hideLoc = Boolean(anyMobileSheetOrDialog || mobileHudHidden);
+    locEl.inert = hideLoc;
+    if (hideLoc) locEl.setAttribute('aria-hidden', 'true');
+    else locEl.removeAttribute('aria-hidden');
+  }
   const mNav = document.getElementById('mobileNav');
-  if (mNav && !activeDialog) {
-    mNav.inert = mobileHudHidden;
-    if (mobileHudHidden) mNav.setAttribute('aria-hidden', 'true');
+  if (mNav) {
+    const hideNav = Boolean(anyMobileSheetOrDialog || mobileHudHidden);
+    mNav.inert = hideNav;
+    if (hideNav) mNav.setAttribute('aria-hidden', 'true');
     else mNav.removeAttribute('aria-hidden');
   }
 

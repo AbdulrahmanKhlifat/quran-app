@@ -174,8 +174,10 @@
                 </svg>
               </span>
               <input type="search" id="searchInput" class="input search-input"
-                aria-label="ابحث بسورة أو رقم صفحة من 1 إلى 604"
-                placeholder="ابحث بسورة أو رقم صفحة (1–604)" oninput="onSearchInput()" />
+                aria-label="ابحث بآية أو سورة أو رقم صفحة من 1 إلى 604 أو مرجع مثل 2:255"
+                placeholder="ابحث بآية أو سورة أو ص (1–604) أو 2:255" oninput="onSearchInput()" />
+              <button type="button" class="search-clear-btn" id="searchClearBtn" style="display:none;"
+                onclick="clearDrawerSearch()" aria-label="مسح البحث">×</button>
             </div>
 
             <div class="quick-jump-bar" id="quickJumpBar"></div>
@@ -264,6 +266,7 @@
 
           <div class="mushaf-drawer-list" id="mushafDrawerList">
             <div class="mushaf-list" id="mushafGrid"></div>
+            <div id="drawerAyahSearchResults" style="display:none;"></div>
             <div id="bookmarksListContainer" style="display:none;"></div>
           </div>
         </div>
@@ -283,12 +286,12 @@
             </button>
 
             <button type="button" class="mhud-pill mhud-search-pill" id="mobileSearchPillBtn"
-              onclick="openDrawerAndFocusSearch()" aria-label="بحث بسورة أو رقم صفحة">
+              onclick="openDrawerAndFocusSearch()" aria-label="بحث بآية أو سورة أو رقم صفحة">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="8" />
                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
               </svg>
-              <span class="mhud-search-placeholder">بحث أو ص...</span>
+              <span class="mhud-search-placeholder">بحث بآية أو سورة أو ص...</span>
             </button>
 
             <div class="mhud-top-left">

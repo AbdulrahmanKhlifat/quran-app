@@ -3928,7 +3928,7 @@ body.mushaf-focus-mode .mushaf-shell {
   right: 0;
   max-width: 680px;
   margin-inline: auto;
-  max-height: 58dvh;
+  max-height: 85dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--surface);
@@ -3936,7 +3936,7 @@ body.mushaf-focus-mode .mushaf-shell {
   border-radius: 18px 18px 0 0;
   box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.22);
   z-index: 132;
-  padding: 0 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  padding: 0 14px max(18px, env(safe-area-inset-bottom, 0px));
   display: none;
 }
 .reader-bottom-sheet.sheet-open {
@@ -5567,7 +5567,15 @@ body.mushaf-focus-mode #wirdGradePrompt,
     top: calc(96px + env(safe-area-inset-top, 0px));
   }
 
-  /* Tap-to-Toggle Floating HUD (Immersive Reading): smooth 220ms slide/fade, 0px Mushaf reflow */
+  /* Cleanly slide & hide floating bottom dock + page bar whenever ANY sheet/drawer/modal is open */
+  body.tab-mushaf-active.mobile-sheet-open:not(.listener-fullscreen) .mobile-nav,
+  body.tab-mushaf-active.mobile-sheet-open:not(.listener-fullscreen) .mhud-location-strip {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transform: translateY(130%);
+  }
+
+  /* Tap-to-Toggle Floating HUD (Immersive Reading): smooth 220ms slide/fade */
   body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) .mhud-top,
   body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) .reader-return-bar {
     opacity: 0 !important;
@@ -6057,4 +6065,126 @@ body.mushaf-focus-mode #wirdGradePrompt,
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+/* =========================================================
+   OFFLINE FULL-TEXT QURANIC AYAH SEARCH INSIDE #mushafDrawer
+   ========================================================= */
+.search-clear-btn {
+  position: absolute;
+  inset-inline-end: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 99px;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 1.15rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.search-wrap .search-input {
+  padding-inline-end: 46px;
+}
+.drawer-ayah-search-section {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.drawer-ayah-search-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.drawer-ayah-search-title {
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.drawer-ayah-search-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.drawer-ayah-result {
+  width: 100%;
+  text-align: right;
+  padding: 10px 12px;
+  min-height: 44px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  cursor: pointer;
+  transition: border-color 140ms, background-color 140ms;
+}
+@media (hover: hover) and (pointer: fine) {
+  .drawer-ayah-result:hover {
+    border-color: var(--primary-border);
+    background: var(--primary-soft);
+  }
+}
+.drawer-ayah-res-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.drawer-ayah-res-ref {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+[data-theme="dark"] .drawer-ayah-res-ref {
+  color: var(--mastered);
+}
+.drawer-ayah-res-page {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--muted);
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.drawer-ayah-res-text {
+  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-size: 1.14rem;
+  line-height: 1.95;
+  color: var(--text);
+}
+.qs-match {
+  background: rgba(184, 147, 74, 0.24);
+  color: #4a3405;
+  border-radius: 4px;
+  padding: 0 3px;
+  font-weight: 700;
+}
+[data-theme="dark"] .qs-match {
+  background: rgba(214, 178, 103, 0.26);
+  color: #fde6b0;
+}
+@keyframes searchHitPulse {
+  0%   { background: rgba(184, 147, 74, 0.48); box-shadow: inset 0 -2.5px 0 var(--gold); }
+  70%  { background: rgba(184, 147, 74, 0.28); box-shadow: inset 0 -2px 0 var(--gold); }
+  100% { background: transparent; box-shadow: none; }
+}
+.ayah-span.search-hit-pulse {
+  animation: searchHitPulse 2.4s var(--ease-out);
+  border-radius: 5px;
 }
