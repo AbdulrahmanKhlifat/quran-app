@@ -270,6 +270,69 @@
 
         <!-- Primary Mushaf Reader Workspace (Single Source of Truth) -->
         <div class="mushaf-workspace" id="mushafReaderWorkspace">
+          <!-- Mobile (< 1024px) Floating Translucent Top Pills -->
+          <div class="mhud-top" id="mushafFloatingTop" aria-label="شريط أدوات المصحف السريع">
+            <button type="button" class="mhud-pill mhud-icon-btn" id="mobileDrawerBtn"
+              onclick="openMushafDrawer()" aria-controls="mushafDrawer" aria-expanded="false"
+              aria-label="فتح فهرس السور والأجزاء">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+
+            <button type="button" class="mhud-pill mhud-search-pill" id="mobileSearchPillBtn"
+              onclick="openDrawerAndFocusSearch()" aria-label="بحث بسورة أو رقم صفحة">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <span class="mhud-search-placeholder">بحث أو ص...</span>
+            </button>
+
+            <div class="mhud-top-left">
+              <button type="button" class="mhud-pill mhud-icon-btn" id="mobileToolsBtn"
+                onclick="toggleReaderToolsSheet()" aria-controls="readerToolsSheet" aria-expanded="false"
+                aria-label="أدوات القراءة والإعدادات" title="أدوات القراءة">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="4" y1="21" x2="4" y2="14" />
+                  <line x1="4" y1="10" x2="4" y2="3" />
+                  <line x1="12" y1="21" x2="12" y2="12" />
+                  <line x1="12" y1="8" x2="12" y2="3" />
+                  <line x1="20" y1="21" x2="20" y2="16" />
+                  <line x1="20" y1="12" x2="20" y2="3" />
+                  <line x1="1" y1="14" x2="7" y2="14" />
+                  <line x1="9" y1="8" x2="15" y2="8" />
+                  <line x1="17" y1="16" x2="23" y2="16" />
+                </svg>
+                <span class="mhud-tools-dot" id="mobileToolsActiveDot" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="mhud-pill mhud-icon-btn" id="mobileZenBtn"
+                onclick="toggleFocusMode()" aria-pressed="false"
+                aria-label="وضع التركيز — إخفاء الأشرطة" title="وضع التركيز">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 3 21 3 21 9" />
+                  <polyline points="9 21 3 21 3 15" />
+                  <line x1="21" y1="3" x2="14" y2="10" />
+                  <line x1="3" y1="21" x2="10" y2="14" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quiet Zen Mode Restore Pill (shown only in Focus/Zen Mode on mobile) -->
+          <button type="button" class="mhud-pill zen-exit-btn" id="zenExitBtn"
+            onclick="toggleFocusMode(false)" aria-label="إظهار أدوات المصحف" title="إظهار الأشرطة">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="4 14 10 14 10 20" />
+              <polyline points="20 10 14 10 14 4" />
+              <line x1="14" y1="10" x2="21" y2="3" />
+              <line x1="3" y1="21" x2="10" y2="14" />
+            </svg>
+            <span>الأدوات</span>
+          </button>
+
           <!-- Cross-Tab Return Chip (shown when arriving from Review / Quiz / Mutashabihat) -->
           <div class="reader-return-bar" id="readerReturnBar" style="display:none;">
             <button type="button" class="btn btn-soft btn-sm reader-return-chip" id="readerReturnChip" onclick="returnFromMushafReader()">
@@ -413,7 +476,76 @@
           <div class="reader-bottom-sheet" id="tajweedExplainContainer"></div>
           <div class="reader-bottom-sheet" id="ayahEditorContainer"></div>
 
+          <!-- Mobile Reader Tools Floating Sheet -->
+          <div class="reader-bottom-sheet reader-tools-sheet" id="readerToolsSheet" role="dialog" aria-modal="true" aria-labelledby="readerToolsTitle" aria-hidden="true">
+            <div class="reader-tools-head">
+              <h2 id="readerToolsTitle">أدوات القراءة</h2>
+              <button type="button" class="close-btn" id="readerToolsCloseBtn" onclick="closeReaderToolsSheet()" aria-label="إغلاق أدوات القراءة">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+            <div class="reader-tools-body">
+              <div class="reader-tools-section-lbl">أوضاع الحفظ والمراجعة</div>
+              <div class="reader-tools-grid">
+                <button type="button" class="btn btn-soft btn-sm" id="toolsMaskBtn" onclick="toggleReaderMask(); closeReaderToolsSheet();">إخفاء الآيات</button>
+                <button type="button" class="btn btn-outline btn-sm" id="toolsTajweedBtn" onclick="toggleTajweedMode(); closeReaderToolsSheet();">تجويد</button>
+                <button type="button" class="btn btn-outline btn-sm" id="toolsListenerBtn" onclick="closeReaderToolsSheet(); startListenerMode();">وضع المُسمّع</button>
+              </div>
+
+              <div class="reader-tools-section-lbl">حجم الخط وملاءمة الشاشة</div>
+              <div class="reader-tools-font-row">
+                <button type="button" class="btn btn-outline btn-sm" onclick="adjustReaderFont(-1)" aria-label="تصغير خط المصحف">أ-</button>
+                <button type="button" class="btn btn-soft btn-sm" id="toolsAutoFitBtn" onclick="resetMushafAutoFit()">ملاءمة الشاشة ✓</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="adjustReaderFont(1)" aria-label="تكبير خط المصحف">أ+</button>
+              </div>
+
+              <div class="reader-tools-section-lbl">المظهر والاختصارات</div>
+              <div class="reader-tools-grid">
+                <button type="button" class="btn btn-outline btn-sm" id="toolsThemeBtn" onclick="toggleTheme()">المظهر الداكن</button>
+                <button type="button" class="btn btn-outline btn-sm" id="toolsPaperBtn" style="display:none;" onclick="toggleReaderPaper()">ورق مصحف</button>
+                <button type="button" class="btn btn-outline btn-sm" id="toolsBmBtn" onclick="closeReaderToolsSheet(); openBookmarksView();">الآيات المعلّمة</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="closeReaderToolsSheet(); openGuideModal();">دليل الاستخدام</button>
+                <button type="button" class="btn btn-outline btn-sm" id="toolsInstallBtn" style="display:none;" onclick="closeReaderToolsSheet(); triggerPwaInstall();">تثبيت التطبيق</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mobile (< 1024px) Floating Location & Quick-Tray Strip -->
+          <div class="mhud-location-strip" id="mushafFloatingLocation" aria-label="موقع الصفحة والتحكم السريع">
+            <div class="mhud-loc-nav">
+              <button type="button" class="mhud-pill mhud-step-btn" id="mobilePrevPageBtn" onclick="navigateWirdOrMushaf(-1)" aria-label="الصفحة السابقة">→</button>
+              <button type="button" class="mhud-pill mhud-loc-pill" id="mobileLocPillBtn" onclick="onMobileLocationPillClick()" aria-label="معلومات الصفحة الحالية">
+                <span class="mhud-loc-text" id="mobileLocText">الفاتحة · ص 1 · الحزب 1</span>
+              </button>
+              <button type="button" class="mhud-pill mhud-step-btn" id="mobileNextPageBtn" onclick="navigateWirdOrMushaf(1)" aria-label="الصفحة التالية">←</button>
+            </div>
+            <div class="mhud-loc-triggers">
+              <button type="button" class="mhud-pill mhud-tray-btn" id="mobileAudioTrayBtn" onclick="toggleMobileReaderTray('audio')" aria-expanded="false" aria-label="فتح مشغّل التلاوة" title="التلاوة">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+                  <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+                </svg>
+              </button>
+              <button type="button" class="mhud-pill mhud-tray-btn mhud-grade-trigger" id="mobileGradeTrayBtn" onclick="toggleMobileReaderTray('grade')" aria-expanded="false" aria-label="تقييم الصفحة وخيارات الورد">
+                <span class="mhud-status-dot" id="mobileStatusDot" aria-hidden="true"></span>
+                <span id="mobileGradeTrayLabel">تقييم</span>
+              </button>
+            </div>
+          </div>
+
           <div class="reader-foot" id="readerFoot">
+            <!-- Mobile Floating Overlay Tray Header (hidden on desktop) -->
+            <div class="reader-tray-head" id="readerTrayHead">
+              <span class="reader-tray-title" id="readerTrayTitle">تقييم الصفحة</span>
+              <button type="button" class="reader-tray-collapse" id="readerTrayCollapseBtn" onclick="closeMobileReaderTray()" aria-label="طي اللوحة">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+            </div>
             <div class="reader-audio-mini" id="readerAudioMini" style="display:none;">
               <button type="button" class="audio-btn primary" id="audioMiniPlayBtn" onclick="toggleAudioPlay()" aria-label="تشغيل أو إيقاف التلاوة" title="تشغيل / إيقاف مؤقت">▶</button>
               <span class="audio-status" id="audioMiniStatusText">جاهز للتلاوة</span>

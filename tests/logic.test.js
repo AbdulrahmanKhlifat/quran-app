@@ -988,3 +988,46 @@ test('Wird Session UX upgrade: middle-card start, non-consecutive queue nav, and
   assert.deepEqual(reconfirm.afterUndo.completedPages, []);
   assert.equal(reconfirm.afterUndo.index, 1);
 });
+
+test('Mobile Zero-Scroll Mushaf Auto-Fit helpers: binary search bounds, proportional line-height, cache keys & manual-zoom reset', () => {
+  const { run } = loadApp();
+
+  // 1. Default setting is backward-compatible with readerAutoFit === true
+  assert.equal(run('state.settings.readerAutoFit'), true);
+  assert.deepEqual(run('MUSHAF_FIT_BOUNDS'), { minRem: 0.95, maxRem: 2.15, precision: 0.02 });
+
+  // 2. Binary search converges accurately to max fitting font size within precision
+  const fitDense = run('binarySearchFitSize(0.95, 2.15, 0.02, rem => rem <= 1.24)');
+  assert.ok(fitDense >= 1.22 && fitDense <= 1.24, `expected ~1.24, got ${fitDense}`);
+  const fitSparse = run('binarySearchFitSize(0.95, 2.15, 0.02, rem => rem <= 3.0)');
+  assert.equal(fitSparse, 2.15);
+  const fitFloor = run('binarySearchFitSize(0.95, 2.15, 0.02, rem => rem <= 0.5)');
+  assert.equal(fitFloor, 0.95);
+
+  // 3. Proportional line-height increases smoothly from dense (0.95rem) to spacious (2.15rem)
+  const lhMin = run('computeAutoFitLineHeight(0.95)');
+  const lhMid = run('computeAutoFitLineHeight(1.55)');
+  const lhMax = run('computeAutoFitLineHeight(2.15)');
+  assert.ok(lhMin >= 1.75 && lhMin <= 1.85, `lhMin=${lhMin}`);
+  assert.ok(lhMid > lhMin && lhMid < lhMax, `lhMid=${lhMid}`);
+  assert.ok(lhMax >= 2.28 && lhMax <= 2.38, `lhMax=${lhMax}`);
+
+  // 4. Deterministic cache key per (page, vw, vh, flags)
+  assert.equal(run(`makeMushafFitCacheKey(48, 375, 812, '')`), '48:375x812:');
+  assert.equal(run(`makeMushafFitCacheKey(604, 360.4, 800.2, 'tj,demo')`), '604:360x800:tj,demo');
+  assert.notEqual(
+    run(`makeMushafFitCacheKey(48, 360, 800, '')`),
+    run(`makeMushafFitCacheKey(48, 375, 812, '')`)
+  );
+
+  // 5. Manual zoom escape hatch disables auto-fit, and resetMushafAutoFit restores it
+  const zoomFlow = run(`(() => {
+    adjustReaderFont(1);
+    const afterManual = state.settings.readerAutoFit;
+    resetMushafAutoFit();
+    const afterReset = state.settings.readerAutoFit;
+    return { afterManual, afterReset };
+  })()`);
+  assert.equal(zoomFlow.afterManual, false);
+  assert.equal(zoomFlow.afterReset, true);
+});
