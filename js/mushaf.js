@@ -149,6 +149,8 @@ export let readerSelectedTajweedType = '';
 export let readerMaskMode = false;
 export let readerRevealStage = Object.create(null);
 export let readerMutExpanded = false;
+export let readerMutSheetOpen = false;
+export let readerMutSheetOpener = null;
 export let readerMobileTray = null;
 export let readerToolsOpen = false;
 export let readerToolsOpener = null;
@@ -229,11 +231,15 @@ export function syncReaderReturnBar() {
   const bar = document.getElementById('readerReturnBar');
   const chip = document.getElementById('readerReturnChip');
   if (!bar || !chip) return;
+  const prevDisplay = bar.style.display;
   if (readerReturnOrigin && getActiveTabName() === 'mushaf' && !(wirdSession && wirdSession.active)) {
     chip.textContent = `← ${readerReturnOrigin.label}`;
     bar.style.display = 'flex';
   } else {
     bar.style.display = 'none';
+  }
+  if (prevDisplay !== bar.style.display && readerPage) {
+    fitMushafToViewport(true);
   }
 }
 
@@ -1275,12 +1281,13 @@ export function fitMushafToViewport(forceRecalc = false) {
   const isQcf = sheet.classList.contains('is-qcf');
   const tajweedOn = Boolean(readerTajweedMode && !readerMaskMode);
   const radarOn = Boolean(state.settings.radarLayerEnabled && radarGraphData && !readerMaskMode && !listenerSession.active);
-  const mutOn = Boolean(document.getElementById('readerMutBar')?.childElementCount);
+  const mutBarEl = document.getElementById('readerMutBar');
+  const mutVisible = Boolean(mutBarEl && mutBarEl.childElementCount && mutBarEl.offsetHeight > 0);
   const flags = [
-    isQcf ? 'qcf-v2-k0' : (is15Line ? '15l-v3' : 'flow'),
+    isQcf ? 'qcf-v2-k0-m2' : (is15Line ? '15l-v4' : 'flow'),
     tajweedOn ? 'tj' : '',
     radarOn ? 'rd' : '',
-    mutOn ? (readerMutExpanded ? 'mutX' : 'mut') : '',
+    mutVisible ? (readerMutExpanded ? 'mutX' : 'mut') : '',
     isDemoMode ? 'demo' : '',
     mushafFocusMode ? 'hudHidden' : 'hudShown'
   ].filter(Boolean).join(',');
@@ -1318,9 +1325,10 @@ export function fitMushafToViewport(forceRecalc = false) {
   for (let i = 0; i < body.children.length; i++) {
     const ch = body.children[i];
     if (ch === sheet) continue;
+    const chCs = typeof getComputedStyle === 'function' ? getComputedStyle(ch) : null;
+    if (chCs && (chCs.display === 'none' || chCs.position === 'fixed' || chCs.position === 'absolute')) continue;
     const h = ch.offsetHeight;
     if (h > 0) {
-      const chCs = typeof getComputedStyle === 'function' ? getComputedStyle(ch) : null;
       const mb = chCs ? (parseFloat(chCs.marginBottom) || 0) : 0;
       const mt = chCs ? (parseFloat(chCs.marginTop) || 0) : 0;
       siblingsH += h + mt + mb;
@@ -1328,8 +1336,20 @@ export function fitMushafToViewport(forceRecalc = false) {
   }
 
   const bodyRect = body.getBoundingClientRect();
+  let safeTopLimit = bodyRect.top + padTop;
   let safeBottomLimit = bodyRect.bottom - padBottom;
-  if (!mushafFocusMode) {
+  if (mushafFocusMode) {
+    const runHeadEl = document.getElementById('mushafRunningHead');
+    const runHeadRect = runHeadEl ? runHeadEl.getBoundingClientRect() : null;
+    if (runHeadRect && runHeadRect.height > 0 && runHeadRect.bottom < bodyRect.bottom - 100) {
+      safeTopLimit = Math.max(safeTopLimit, runHeadRect.bottom + 4);
+    }
+    const runFootEl = document.getElementById('mushafRunningFoot') || document.getElementById('mushafRunPage');
+    const runFootRect = runFootEl ? runFootEl.getBoundingClientRect() : null;
+    if (runFootRect && runFootRect.height > 0 && runFootRect.top > 100) {
+      safeBottomLimit = Math.min(safeBottomLimit, runFootRect.top - 6);
+    }
+  } else {
     const locEl = document.getElementById('mushafFloatingLocation');
     const locRect = locEl ? locEl.getBoundingClientRect() : null;
     if (locRect && locRect.height > 0 && locRect.top > 100) {
@@ -1342,7 +1362,7 @@ export function fitMushafToViewport(forceRecalc = false) {
       }
     }
   }
-  const availableH = Math.max(160, Math.floor((safeBottomLimit - (bodyRect.top + padTop)) - siblingsH));
+  const availableH = Math.max(160, Math.floor((safeBottomLimit - safeTopLimit) - siblingsH));
   const rootFontPx = (typeof getComputedStyle === 'function' && document.documentElement)
     ? (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
     : 16;
@@ -1381,10 +1401,8 @@ export function fitMushafToViewport(forceRecalc = false) {
       }
       const sheetH = sheet.scrollHeight;
       if (sheetH > availableH || body.scrollHeight > body.clientHeight) return false;
-      if (sheetH >= availableH - 8) {
-        const lastEl = sheet.lastElementChild;
-        if (lastEl && lastEl.getBoundingClientRect().bottom > safeBottomLimit) return false;
-      }
+      const qcfEl = sheet.querySelector('.mushaf-page-qcf') || sheet.lastElementChild;
+      if (qcfEl && qcfEl.getBoundingClientRect().bottom > safeBottomLimit) return false;
       return true;
     };
 
@@ -1397,15 +1415,26 @@ export function fitMushafToViewport(forceRecalc = false) {
 
     // Measure exact rendered width of QCF text block to align .surah-banner and cap ultra-tall aspect ratio
     const contentW = measureQcfContentWidth(sheet);
-    const targetPageH = (!isOpening && contentW > 60)
+    let targetPageH = (!isOpening && contentW > 60)
       ? Math.min(availableH, Math.round(contentW * 2.02))
       : 0;
 
     sheet.classList.remove('is-fitting');
     if (contentW > 60) sheet.style.setProperty('--qcf-content-w', contentW + 'px');
     else sheet.style.removeProperty('--qcf-content-w');
-    if (targetPageH > 0) sheet.style.setProperty('--qcf-page-h', targetPageH + 'px');
-    else sheet.style.removeProperty('--qcf-page-h');
+    if (targetPageH > 0) {
+      sheet.style.setProperty('--qcf-page-h', targetPageH + 'px');
+      const qcfEl = sheet.querySelector('.mushaf-page-qcf');
+      if (qcfEl) {
+        const overflowBottom = Math.ceil(qcfEl.getBoundingClientRect().bottom - safeBottomLimit);
+        if (overflowBottom > 0) {
+          targetPageH = Math.max(160, targetPageH - overflowBottom);
+          sheet.style.setProperty('--qcf-page-h', targetPageH + 'px');
+        }
+      }
+    } else {
+      sheet.style.removeProperty('--qcf-page-h');
+    }
 
     lastAutoFittedFontRem = bestRem;
     if (mushafFitCache.size >= MUSHAF_FIT_CACHE_MAX) {
@@ -1575,6 +1604,7 @@ export function toggleMobileReaderTray(mode) {
     return;
   }
   if (readerToolsOpen) closeReaderToolsSheet();
+  if (readerMutSheetOpen) closeReaderMutSheet();
   if (readerSelectedKey) closeAyahEditor();
   if (readerActiveTjRule) closeTajweedExplain();
   readerMobileTray = target;
@@ -1609,6 +1639,7 @@ export function onMobileLocationPillClick() {
 export function openReaderToolsSheet() {
   if (readerToolsOpen) return;
   if (readerMobileTray) closeMobileReaderTray();
+  if (readerMutSheetOpen) closeReaderMutSheet();
   if (readerSelectedKey) closeAyahEditor();
   if (readerActiveTjRule) closeTajweedExplain();
   readerToolsOpener = document.activeElement;
@@ -1769,50 +1800,145 @@ export function syncMobileFloatingHud() {
 
 
 
+function buildMutCompareItemsHtml(linked, idPrefix) {
+  return linked.map(m => {
+    const isFirst = m.p1 === readerPage;
+    const other = isFirst ? m.p2 : m.p1;
+    const otherKey = isFirst ? (m.ayah2Key || '') : (m.ayah1Key || '');
+    const otherLbl = formatMutAyahLabel(other, otherKey);
+    const targetId = `${idPrefix}-${m.id}`;
+    return `
+      <div class="reader-mut-item">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <b style="font-size:0.82rem;color:var(--primary);">مع ${escapeHtml(otherLbl)}</b>
+          <div class="actions-row">
+            <button type="button" class="btn btn-soft btn-sm" onclick="loadMutComparePage(${other}, '${escapeAttr(targetId)}', '${escapeAttr(otherKey)}')">عرض نص ${otherKey ? 'الآية' : `ص ${other}`}</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${other}${otherKey ? `, '${escapeAttr(otherKey)}'` : ''})">الانتقال ↗</button>
+          </div>
+        </div>
+        ${m.note ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">${escapeHtml(m.note)}</div>` : ''}
+        <div id="${escapeAttr(targetId)}"></div>
+      </div>
+    `;
+  }).join('');
+}
+
 export function renderReaderMutBar() {
   const bar = document.getElementById('readerMutBar');
-  if (!bar || !readerPage) return;
+  const pill = document.getElementById('mushafRunMutPill');
+  const toolsBtn = document.getElementById('toolsMutBtn');
+  const sheetBody = document.getElementById('readerMutSheetBody');
+  if (!readerPage) return;
+
   const linked = state.mutashabihat.filter(m => m.p1 === readerPage || m.p2 === readerPage);
-  if (!linked.length) {
+  const count = linked.length;
+
+  // 1. Mobile centered running-header gold pill & Tools sheet shortcut (zero vertical flow cost)
+  if (pill) {
+    pill.hidden = count === 0;
+    if (count > 0) {
+      pill.textContent = `⇄ ${count} متشابه`;
+      pill.setAttribute('aria-label', `متشابهات هذه الصفحة (${count})`);
+      pill.setAttribute('aria-expanded', readerMutSheetOpen ? 'true' : 'false');
+    } else {
+      pill.textContent = '';
+      pill.setAttribute('aria-expanded', 'false');
+    }
+  }
+  if (toolsBtn) {
+    toolsBtn.hidden = count === 0;
+    if (count > 0) toolsBtn.textContent = `⇄ متشابهات الصفحة (${count})`;
+  }
+
+  // 2. Mobile floating comparison sheet body
+  if (sheetBody) {
+    if (count === 0) {
+      sheetBody.innerHTML = '';
+      if (readerMutSheetOpen) closeReaderMutSheet();
+    } else if (readerMutSheetOpen) {
+      sheetBody.innerHTML = buildMutCompareItemsHtml(linked, 'cmp-sheet');
+    }
+  }
+
+  // 3. Desktop inline #readerMutBar (hidden via CSS on mobile < 1024px)
+  if (!bar) return;
+  const prevHeight = bar.offsetHeight;
+  if (!count) {
     bar.innerHTML = '';
+    if (prevHeight > 0) fitMushafToViewport(true);
     return;
   }
   const itemsHtml = readerMutExpanded ? `
     <div class="reader-mut-panel">
-      ${linked.map(m => {
-        const isFirst = m.p1 === readerPage;
-        const other = isFirst ? m.p2 : m.p1;
-        const otherKey = isFirst ? (m.ayah2Key || '') : (m.ayah1Key || '');
-        const otherLbl = formatMutAyahLabel(other, otherKey);
-        return `
-          <div class="reader-mut-item">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <b style="font-size:0.82rem;color:var(--primary);">مع ${escapeHtml(otherLbl)}</b>
-              <div class="actions-row">
-                <button type="button" class="btn btn-soft btn-sm" onclick="loadMutComparePage(${other}, 'cmp-${m.id}', '${escapeAttr(otherKey)}')">عرض نص ${otherKey ? 'الآية' : `ص ${other}`}</button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${other}${otherKey ? `, '${escapeAttr(otherKey)}'` : ''})">الانتقال ↗</button>
-              </div>
-            </div>
-            ${m.note ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">${escapeHtml(m.note)}</div>` : ''}
-            <div id="cmp-${m.id}"></div>
-          </div>
-        `;
-      }).join('')}
+      ${buildMutCompareItemsHtml(linked, 'cmp')}
     </div>
   ` : '';
 
   bar.innerHTML = `
     <div class="reader-mut-bar">
       <div class="reader-mut-head">
-        <span>⇄ هذه الصفحة مرتبطة بـ ${linked.length} متشابه في دليلك</span>
+        <span>⇄ هذه الصفحة مرتبطة بـ ${count} متشابه في دليلك</span>
         <button type="button" class="btn btn-gold btn-sm" onclick="toggleReaderMutPanel()">${readerMutExpanded ? 'إخفاء المقارنة' : 'مقارنة فورية'}</button>
       </div>
       ${itemsHtml}
     </div>
   `;
+  if (bar.offsetHeight !== prevHeight) fitMushafToViewport(true);
 }
 
-export function toggleReaderMutPanel() {
+export function openReaderMutSheet() {
+  if (!readerPage) return;
+  const linked = state.mutashabihat.filter(m => m.p1 === readerPage || m.p2 === readerPage);
+  if (!linked.length) return;
+  if (readerMutSheetOpen) return;
+  if (readerMobileTray) closeMobileReaderTray();
+  if (readerToolsOpen) closeReaderToolsSheet();
+  if (readerSelectedKey) closeAyahEditor();
+  if (readerActiveTjRule) closeTajweedExplain();
+  readerMutSheetOpener = document.activeElement;
+  readerMutSheetOpen = true;
+  readerMutExpanded = true;
+  const sheet = document.getElementById('readerMutSheet');
+  const titleEl = document.getElementById('readerMutSheetTitle');
+  const bodyEl = document.getElementById('readerMutSheetBody');
+  if (titleEl) titleEl.textContent = `متشابهات ص ${readerPage} (${linked.length})`;
+  if (bodyEl) bodyEl.innerHTML = buildMutCompareItemsHtml(linked, 'cmp-sheet');
+  if (sheet) {
+    sheet.classList.add('sheet-open');
+    sheet.removeAttribute('aria-hidden');
+  }
+  const pill = document.getElementById('mushafRunMutPill');
+  if (pill) pill.setAttribute('aria-expanded', 'true');
+  syncReaderSheetBackdrop();
+  if (typeof syncLayerInertState === 'function') syncLayerInertState();
+  document.getElementById('readerMutSheetCloseBtn')?.focus({ preventScroll: true });
+}
+
+export function closeReaderMutSheet() {
+  if (!readerMutSheetOpen) return;
+  readerMutSheetOpen = false;
+  readerMutExpanded = false;
+  const sheet = document.getElementById('readerMutSheet');
+  if (sheet) {
+    sheet.classList.remove('sheet-open');
+    sheet.setAttribute('aria-hidden', 'true');
+  }
+  const pill = document.getElementById('mushafRunMutPill');
+  if (pill) pill.setAttribute('aria-expanded', 'false');
+  syncReaderSheetBackdrop();
+  if (typeof syncLayerInertState === 'function') syncLayerInertState();
+  const prev = readerMutSheetOpener;
+  readerMutSheetOpener = null;
+  if (prev && !prev.closest?.('[inert]')) prev.focus?.({ preventScroll: true });
+}
+
+export function toggleReaderMutPanel(ev) {
+  ev?.stopPropagation?.();
+  if (!isDesktopDrawerMode()) {
+    if (readerMutSheetOpen) closeReaderMutSheet();
+    else openReaderMutSheet();
+    return;
+  }
   readerMutExpanded = !readerMutExpanded;
   renderReaderMutBar();
   fitMushafToViewport(true);
@@ -1831,7 +1957,7 @@ export async function loadMutComparePage(pageNum, targetId, highlightKey = '') {
     const ayahs = await fetchQuranPage(pageNum);
     const list = highlightKey ? ayahs.filter(a => a.key === highlightKey) : ayahs;
     const finalAyahs = list.length ? list : ayahs;
-    const textHtml = finalAyahs.map(a => `${escapeHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ');
+    const textHtml = finalAyahs.map(a => `${formatRubElHizbHtml(escapeHtml(a.text))} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ');
     host.innerHTML = `<div class="compare-sheet">${textHtml}</div>`;
     host.dataset.loaded = '1';
   } catch {
@@ -1866,6 +1992,7 @@ export async function openPageReader(pageNum, highlightAyahKey = null, slideDir 
   readerMaskMode = false;
   readerRevealStage = Object.create(null);
   readerMutExpanded = false;
+  if (readerMutSheetOpen) closeReaderMutSheet();
   setReaderTajweedMap(null);
 
   hideAyahEditorBox(true);
@@ -2096,13 +2223,15 @@ export function syncReaderSheetBackdrop() {
   const ayahOpen = document.getElementById('ayahEditorContainer')?.classList.contains('sheet-open');
   const tjOpen = document.getElementById('tajweedExplainContainer')?.classList.contains('sheet-open');
   const toolsOpen = document.getElementById('readerToolsSheet')?.classList.contains('sheet-open');
-  document.getElementById('readerSheetBackdrop')?.classList.toggle('open', Boolean(ayahOpen || tjOpen || toolsOpen));
+  const mutOpen = document.getElementById('readerMutSheet')?.classList.contains('sheet-open');
+  document.getElementById('readerSheetBackdrop')?.classList.toggle('open', Boolean(ayahOpen || tjOpen || toolsOpen || mutOpen));
   if (typeof syncLayerInertState === 'function') syncLayerInertState();
 }
 
 export function closeReaderSheets() {
   if (Date.now() < _readerSuppressClickUntil) return;
   if (readerToolsOpen) closeReaderToolsSheet();
+  if (readerMutSheetOpen) closeReaderMutSheet();
   if (readerActiveTjRule) closeTajweedExplain();
   if (readerSelectedKey) closeAyahEditor();
   syncReaderSheetBackdrop();
@@ -3778,6 +3907,10 @@ export async function showTafsir(key, surah, ayah) {
 
 export function openReaderMutCompareFromEditor() {
   closeAyahEditor();
+  if (!isDesktopDrawerMode()) {
+    openReaderMutSheet();
+    return;
+  }
   readerMutExpanded = true;
   renderReaderMutBar();
   fitMushafToViewport(true);

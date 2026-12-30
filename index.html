@@ -336,9 +336,13 @@
           </div>
 
           <!-- Printed-Mushaf Subtle Running Header & Footer (shown ONLY when mobile HUD is hidden) -->
-          <div class="mushaf-running-head" id="mushafRunningHead" aria-hidden="true">
-            <span id="mushafRunSurah">سورة الفاتحة</span>
-            <span id="mushafRunJuz">الجزء ١</span>
+          <div class="mushaf-running-head" id="mushafRunningHead">
+            <span id="mushafRunSurah" aria-hidden="true">سورة الفاتحة</span>
+            <button type="button" class="mushaf-run-mut-pill" id="mushafRunMutPill"
+              hidden onclick="toggleReaderMutPanel(event)"
+              aria-controls="readerMutSheet" aria-expanded="false"
+              aria-label="متشابهات هذه الصفحة"></button>
+            <span id="mushafRunJuz" aria-hidden="true">الجزء ١</span>
           </div>
           <div class="mushaf-running-foot" id="mushafRunningFoot" aria-hidden="true">
             <span id="mushafRunPage">١</span>
@@ -519,6 +523,7 @@
                 <button type="button" class="btn btn-outline btn-sm" id="toolsTajweedBtn" onclick="toggleTajweedMode(); closeReaderToolsSheet();">تجويد</button>
                 <button type="button" class="btn btn-outline btn-sm" id="toolsRadarBtn" aria-pressed="false" onclick="toggleRadarLayer()">رادار المتشابهات</button>
                 <button type="button" class="btn btn-outline btn-sm" id="toolsListenerBtn" onclick="closeReaderToolsSheet(); startListenerMode();">وضع المُسمّع</button>
+                <button type="button" class="btn btn-gold btn-sm tools-mut-btn" id="toolsMutBtn" hidden onclick="closeReaderToolsSheet(); openReaderMutSheet();">⇄ متشابهات الصفحة</button>
               </div>
               <div class="radar-scope-bar" id="toolsRadarScopeRow" style="display:none;">
                 <span class="radar-scope-lbl">نطاق الرادار:</span>
@@ -544,6 +549,20 @@
                 <button type="button" class="btn btn-outline btn-sm" id="toolsInstallBtn" style="display:none;" onclick="closeReaderToolsSheet(); triggerPwaInstall();">تثبيت التطبيق</button>
               </div>
             </div>
+          </div>
+
+          <!-- Mobile Floating Mutashabihat Comparison Sheet -->
+          <div class="reader-bottom-sheet reader-mut-sheet" id="readerMutSheet" role="dialog" aria-modal="true" aria-labelledby="readerMutSheetTitle" aria-hidden="true">
+            <div class="reader-tools-head">
+              <h2 id="readerMutSheetTitle">متشابهات هذه الصفحة</h2>
+              <button type="button" class="close-btn" id="readerMutSheetCloseBtn" onclick="closeReaderMutSheet()" aria-label="إغلاق مقارنة المتشابهات">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+            <div class="reader-mut-sheet-body" id="readerMutSheetBody"></div>
           </div>
 
           <!-- Mobile (< 1024px) Floating Location & Quick-Tray Strip -->
