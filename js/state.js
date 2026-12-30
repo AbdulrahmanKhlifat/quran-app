@@ -10,10 +10,11 @@ export const LAST_PAGE_KEY = 'miqyas_last_page_v1';
 export const HINTS_STORAGE_KEY = 'atqin_hints_v1';
 export const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
 
-const getSurahsTable = () => (typeof SURAHS !== 'undefined' ? SURAHS : (globalThis.SURAHS || []));
-const getMutLibrary = () => (typeof MUTASHABIHAT_LIBRARY !== 'undefined' ? MUTASHABIHAT_LIBRARY : (globalThis.MUTASHABIHAT_LIBRARY || []));
-const getBookmarkReasons = () => (typeof BOOKMARK_REASONS !== 'undefined' ? BOOKMARK_REASONS : (globalThis.BOOKMARK_REASONS || {}));
-const getTajweedSubtypes = () => (typeof TAJWEED_SUBTYPES !== 'undefined' ? TAJWEED_SUBTYPES : (globalThis.TAJWEED_SUBTYPES || {}));
+export const getSurahsTable = () => (typeof SURAHS !== 'undefined' ? SURAHS : (globalThis.SURAHS || []));
+export const getJuzsTable = () => (typeof JUZS !== 'undefined' ? JUZS : (globalThis.JUZS || []));
+export const getMutLibrary = () => (typeof MUTASHABIHAT_LIBRARY !== 'undefined' ? MUTASHABIHAT_LIBRARY : (globalThis.MUTASHABIHAT_LIBRARY || []));
+export const getBookmarkReasons = () => (typeof BOOKMARK_REASONS !== 'undefined' ? BOOKMARK_REASONS : (globalThis.BOOKMARK_REASONS || {}));
+export const getTajweedSubtypes = () => (typeof TAJWEED_SUBTYPES !== 'undefined' ? TAJWEED_SUBTYPES : (globalThis.TAJWEED_SUBTYPES || {}));
 
 let stateDeps = {
   showToast: () => {},
@@ -115,6 +116,24 @@ export function pageLabel(p) {
 export function isPageMemorizedIn(pagesMap, pageNum) {
   const st = pagesMap?.[String(pageNum)]?.status || pagesMap?.[Number(pageNum)]?.status;
   return Boolean(st && st !== 'none');
+}
+
+export function toArabicIndic(n) {
+  return String(n ?? '').replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+}
+
+export function statusArabic(st) {
+  return st === 'mastered' ? 'متقن' : st === 'shaky' ? 'تحتاج تثبيت' : st === 'weak' ? 'ضعيف' : 'غير محفوظ';
+}
+
+export function isSinglePageSurah(surahObj) {
+  return Boolean(surahObj && Number(surahObj.start) === Number(surahObj.end));
+}
+
+export function clampSettingInt(rawValue, min, max, fallback) {
+  const parsed = parseInt(String(rawValue ?? '').trim(), 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, parsed));
 }
 
 // --- Default state, load, repair, backup sanitize & merge ---
