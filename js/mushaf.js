@@ -2239,8 +2239,59 @@ export function finishMultiPageListenerSession() {
 
 const RUB_EL_HIZB_SVG = '<span class="rub-el-hizb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="1"/><rect x="5" y="5" width="14" height="14" rx="1" transform="rotate(45 12 12)"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg></span>';
 
-function formatRubElHizbHtml(htmlStr) {
+export function formatRubElHizbHtml(htmlStr) {
   return String(htmlStr || '').replace(/\u06DE/g, RUB_EL_HIZB_SVG);
+}
+
+export function formatWaqfMarksHtml(htmlStr) {
+  return String(htmlStr || '').replace(/[ \t]+([\u06D6-\u06DC])/g, '\u2060<span class="waqf-mark">\u00A0$1</span>');
+}
+
+function formatMushafDisplayHtml(htmlStr) {
+  return formatWaqfMarksHtml(formatRubElHizbHtml(htmlStr));
+}
+
+export function attachAyahEndMarker(innerHtml, endMarkerHtml) {
+  const s = String(innerHtml || '').replace(/[ \t]+$/, '');
+  if (!s) return endMarkerHtml;
+
+  // Scan backwards for the last top-level ASCII whitespace outside HTML tags & balanced elements
+  let depth = 0;
+  let splitIdx = -1;
+  let i = s.length - 1;
+  while (i >= 0) {
+    const ch = s[i];
+    if (ch === '>') {
+      const openIdx = s.lastIndexOf('<', i);
+      if (openIdx < 0) return `${s}\u2060${endMarkerHtml}`;
+      const tagBody = s.slice(openIdx + 1, i).trim();
+      const isClosing = tagBody.startsWith('/');
+      const isSelfClosing = tagBody.endsWith('/') || /^(?:br|hr|img|input|meta|link|path|rect|circle|line|polyline|polygon)\b/i.test(tagBody);
+      if (isClosing) depth++;
+      else if (!isSelfClosing) depth--;
+      i = openIdx - 1;
+      continue;
+    }
+    if (depth === 0 && (ch === ' ' || ch === '\t' || ch === '\n')) {
+      splitIdx = i;
+      break;
+    }
+    i--;
+  }
+
+  // Fallback if tags were unbalanced at the tail
+  if (depth !== 0) {
+    return `${s}\u2060${endMarkerHtml}`;
+  }
+
+  if (splitIdx < 0) {
+    return `<span class="ayah-tail-nowrap">${s}\u2060${endMarkerHtml}</span>`;
+  }
+
+  const head = s.slice(0, splitIdx + 1);
+  const tail = s.slice(splitIdx + 1);
+  if (!tail) return `${s}\u2060${endMarkerHtml}`;
+  return `${head}<span class="ayah-tail-nowrap">${tail}\u2060${endMarkerHtml}</span>`;
 }
 
 export function renderReaderSheet() {
@@ -2276,17 +2327,36 @@ export function renderReaderSheet() {
     const stage = (readerMaskMode && !listenerSession.active) ? (readerRevealStage[a.key] || 0) : 2;
     const ayahNumAr = toArabicIndic(a.ayah);
 
+    const endMarkerBase = `<span class="ayah-end">﴿${ayahNumAr}﴾</span>`;
+    const endMarkerFull = `<span class="ayah-end">﴿${ayahNumAr}﴾${radarDot}</span>`;
+
     if (stage === 0) {
-      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${activeClass} ${playClass} masked-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${formatRubElHizbHtml(escapeHtml(a.text))}<span class="ayah-end">﴿${ayahNumAr}﴾</span></span> `;
+      const bodyHtml = attachAyahEndMarker(formatMushafDisplayHtml(escapeHtml(a.text)), endMarkerBase);
+      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${activeClass} ${playClass} masked-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${bodyHtml}</span> `;
     } else if (stage === 1) {
       const parts = splitFirstTwoWords(a.text);
-      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${activeClass} ${playClass} hinted-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${ribbonMark}${formatRubElHizbHtml(escapeHtml(parts.head))}${parts.rest ? ` <span class="ayah-hint-rest">${formatRubElHizbHtml(escapeHtml(parts.rest))}</span>` : ''}<span class="ayah-end">﴿${ayahNumAr}﴾</span></span> `;
+      const headHtml = formatMushafDisplayHtml(escapeHtml(parts.head));
+      let stage1Html = '';
+      if (parts.rest) {
+        const restFormatted = formatMushafDisplayHtml(escapeHtml(parts.rest));
+        const lastSp = restFormatted.lastIndexOf(' ');
+        if (lastSp >= 0 && !restFormatted.slice(lastSp + 1).includes('<')) {
+          const restHead = restFormatted.slice(0, lastSp);
+          const restTail = restFormatted.slice(lastSp + 1);
+          stage1Html = `${headHtml} <span class="ayah-hint-rest">${restHead}</span> <span class="ayah-tail-nowrap"><span class="ayah-hint-rest">${restTail}</span>\u2060${endMarkerBase}</span>`;
+        } else {
+          stage1Html = `${headHtml} <span class="ayah-tail-nowrap"><span class="ayah-hint-rest">${restFormatted}</span>\u2060${endMarkerBase}</span>`;
+        }
+      } else {
+        stage1Html = attachAyahEndMarker(headHtml, endMarkerBase);
+      }
+      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${activeClass} ${playClass} hinted-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${ribbonMark}${stage1Html}</span> `;
     } else {
       const rawInnerHtml = (!listenerSession.active && readerTajweedMode && !readerMaskMode && readerTajweedMap && readerTajweedMap[a.key])
         ? readerTajweedMap[a.key]
         : escapeHtml(a.text);
-      const innerHtml = formatRubElHizbHtml(rawInnerHtml);
-      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${radarClass} ${listenerClass} ${activeClass} ${playClass}" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${ribbonMark}${innerHtml}<span class="ayah-end">﴿${ayahNumAr}﴾${radarDot}</span></span> `;
+      const innerHtml = attachAyahEndMarker(formatMushafDisplayHtml(rawInnerHtml), endMarkerFull);
+      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${radarClass} ${listenerClass} ${activeClass} ${playClass}" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${ribbonMark}${innerHtml}</span> `;
     }
   });
 

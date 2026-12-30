@@ -1503,4 +1503,18 @@ test('Pre-video polish: Rub El Hizb inline SVG helper, Listener two-tap cancel w
     return readerSelectedKey;
   })()`);
   assert.equal(keptOpen, '1:2');
+
+  // 4. Waqf mark glue replaces justifying spaces before U+06D6-U+06DC with Word Joiner + NBSP span
+  const waqfOut = run(`formatWaqfMarksHtml('قَالُوا۟ ۖ إِنَّا ۚ لَمُؤْمِنُونَ')`);
+  assert.ok(waqfOut.includes('قَالُوا۟\u2060<span class="waqf-mark">\u00A0ۖ</span>'));
+  assert.ok(waqfOut.includes('إِنَّا\u2060<span class="waqf-mark">\u00A0ۚ</span>'));
+  assert.ok(!/ [\u06D6-\u06DC]/.test(waqfOut));
+
+  // 5. attachAyahEndMarker wraps trailing word + .ayah-end in .ayah-tail-nowrap cleanly across plain, single-word & Tajweed HTML
+  const tailPlain = run(`attachAyahEndMarker('قُلْ هُوَ ٱللَّهُ أَحَدٌ', '<span class="ayah-end">﴿١﴾</span>')`);
+  assert.equal(tailPlain, 'قُلْ هُوَ ٱللَّهُ <span class="ayah-tail-nowrap">أَحَدٌ\u2060<span class="ayah-end">﴿١﴾</span></span>');
+  const tailSingle = run(`attachAyahEndMarker('حم', '<span class="ayah-end">﴿١﴾</span>')`);
+  assert.equal(tailSingle, '<span class="ayah-tail-nowrap">حم\u2060<span class="ayah-end">﴿١﴾</span></span>');
+  const tailTj = run(`attachAyahEndMarker('إِنَّ ٱللَّهَ <tajweed class="madd">عَلِيمٌ</tajweed>', '<span class="ayah-end">﴿٥﴾</span>')`);
+  assert.equal(tailTj, 'إِنَّ ٱللَّهَ <span class="ayah-tail-nowrap"><tajweed class="madd">عَلِيمٌ</tajweed>\u2060<span class="ayah-end">﴿٥﴾</span></span>');
 });

@@ -1603,13 +1603,24 @@ svg { display: block; flex-shrink: 0; }
 .ayah-span.hinted-ayah { background: rgba(184, 147, 74, 0.16); }
 .ayah-hint-rest { color: transparent; text-shadow: 0 0 11px rgba(60, 52, 38, 0.55); user-select: none; }
 .ayah-end {
-  display: inline-block;
+  display: inline;
+  white-space: nowrap;
   font-family: 'Amiri', 'Traditional Arabic', serif;
   font-size: 0.85em;
   font-weight: 700;
   color: #735412;
   margin-inline: 3px 5px;
   vertical-align: middle;
+}
+.ayah-tail-nowrap {
+  display: inline;
+  white-space: nowrap;
+}
+.waqf-mark {
+  display: inline;
+  white-space: nowrap;
+  margin-inline-start: -0.18em;
+  margin-inline-end: 0.04em;
 }
 
 .ayah-editor-card {
