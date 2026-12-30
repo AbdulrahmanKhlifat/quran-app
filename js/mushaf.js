@@ -122,8 +122,11 @@ import {
 } from './tajweed.js';
 
 export const BUNDLED_MUSHAF_URL = './data/mushaf-uthmani-604.json';
+export const BUNDLED_MUSHAF_LINES_URL = './data/mushaf-lines-604.json';
 export let bundledMushafPages = null;
 export let bundledMushafPromise = null;
+export let bundledMushafLines = null;
+export let bundledMushafLinesPromise = null;
 export const hydratedPageCache = new Map();
 
 export let mushafMode = 'surahs';
@@ -586,12 +589,15 @@ export async function jumpToReadingRibbon() {
   if (!isDesktopDrawerMode() && mushafDrawerOpen) closeMushafDrawer();
   await openPageReader(r.page, null, 0);
   requestAnimationFrame(() => {
-    const el = document.querySelector(`#mushafSheet .ayah-span[data-key="${r.ayahKey}"]`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.classList.remove('ribbon-pulse');
-      void el.offsetWidth;
-      el.classList.add('ribbon-pulse');
+    const escapedKey = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(r.ayahKey) : r.ayahKey;
+    const els = document.querySelectorAll(`#mushafSheet .ayah-span[data-key="${escapedKey}"]`);
+    if (els.length) {
+      els[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+      els.forEach(el => {
+        el.classList.remove('ribbon-pulse');
+        void el.offsetWidth;
+        el.classList.add('ribbon-pulse');
+      });
     }
   });
 }
@@ -838,12 +844,42 @@ export function mapBundledPageAyahs(pageNum, tuples) {
   });
 }
 
+export async function loadBundledMushafLines() {
+  if (bundledMushafLines) return bundledMushafLines;
+  if (bundledMushafLinesPromise) return bundledMushafLinesPromise;
+  bundledMushafLinesPromise = (async () => {
+    try {
+      const res = await fetch(BUNDLED_MUSHAF_LINES_URL);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const pages = json?.pages;
+      if (!pages || typeof pages !== 'object' || Object.keys(pages).length < 604) {
+        throw new Error('Invalid bundled mushaf lines data');
+      }
+      bundledMushafLines = pages;
+      return bundledMushafLines;
+    } catch {
+      bundledMushafLinesPromise = null;
+      return null;
+    }
+  })();
+  return bundledMushafLinesPromise;
+}
+
 export async function loadBundledMushaf() {
-  if (bundledMushafPages) return bundledMushafPages;
+  if (bundledMushafPages) {
+    if (!bundledMushafLines && !bundledMushafLinesPromise) {
+      loadBundledMushafLines().catch(() => null);
+    }
+    return bundledMushafPages;
+  }
   if (bundledMushafPromise) return bundledMushafPromise;
   bundledMushafPromise = (async () => {
     try {
-      const res = await fetch(BUNDLED_MUSHAF_URL);
+      const [res] = await Promise.all([
+        fetch(BUNDLED_MUSHAF_URL),
+        loadBundledMushafLines().catch(() => null)
+      ]);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       const pages = json?.pages;
@@ -1095,10 +1131,12 @@ export function fitMushafToViewport(forceRecalc = false) {
   const { vw, vh } = getCachedViewportSize();
   if (vw <= 0 || vh <= 0) return null;
 
+  const is15Line = sheet.classList.contains('is-15line');
   const tajweedOn = Boolean(readerTajweedMode && !readerMaskMode);
   const radarOn = Boolean(state.settings.radarLayerEnabled && radarGraphData && !readerMaskMode && !listenerSession.active);
   const mutOn = Boolean(document.getElementById('readerMutBar')?.childElementCount);
   const flags = [
+    is15Line ? '15l-v2' : 'flow',
     tajweedOn ? 'tj' : '',
     radarOn ? 'rd' : '',
     mutOn ? (readerMutExpanded ? 'mutX' : 'mut') : '',
@@ -1152,9 +1190,14 @@ export function fitMushafToViewport(forceRecalc = false) {
     }
   }
   const availableH = Math.max(160, Math.floor((safeBottomLimit - (bodyRect.top + padTop)) - siblingsH));
+  const rootFontPx = (typeof getComputedStyle === 'function' && document.documentElement)
+    ? (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+    : 16;
+  const ayahLines = is15Line ? sheet.querySelectorAll('.mushaf-line.is-ayah-line') : null;
+  const fitMinRem = is15Line ? 0.74 : MUSHAF_FIT_BOUNDS.minRem;
 
-  const fitsAt = (rem) => {
-    const lh = computeAutoFitLineHeight(rem);
+  const fitsAt = (rem, customLh = null) => {
+    const lh = customLh != null ? customLh : computeAutoFitLineHeight(rem);
     sheet.style.setProperty('--reader-font', rem.toFixed(2) + 'rem');
     sheet.style.setProperty('--reader-lh', String(lh));
     const sheetH = sheet.scrollHeight;
@@ -1163,23 +1206,46 @@ export function fitMushafToViewport(forceRecalc = false) {
       const lastEl = sheet.lastElementChild;
       if (lastEl && lastEl.getBoundingClientRect().bottom > safeBottomLimit) return false;
     }
+    if (ayahLines && ayahLines.length) {
+      const linePx = rem * rootFontPx * lh;
+      const maxSingleLineH = linePx * 1.45;
+      for (let i = 0; i < ayahLines.length; i++) {
+        const lnEl = ayahLines[i];
+        const rect = lnEl.getBoundingClientRect();
+        if (rect.height > maxSingleLineH || lnEl.scrollWidth > lnEl.clientWidth + 1) return false;
+      }
+    }
     return true;
   };
 
   const seedRem = estimateMushafFitRem(readerAyahs, vw, availableH);
   const bestRem = seededBinarySearchFitSize(
-    MUSHAF_FIT_BOUNDS.minRem,
+    fitMinRem,
     MUSHAF_FIT_BOUNDS.maxRem,
-    0.04,
-    seedRem,
+    is15Line ? 0.02 : 0.04,
+    Math.max(fitMinRem, Math.min(MUSHAF_FIT_BOUNDS.maxRem, is15Line ? seedRem * 0.9 : seedRem)),
     fitsAt
   );
   let bestLh = computeAutoFitLineHeight(bestRem);
   sheet.style.setProperty('--reader-font', bestRem.toFixed(2) + 'rem');
   sheet.style.setProperty('--reader-lh', String(bestLh));
 
-  if (bestRem <= MUSHAF_FIT_BOUNDS.minRem && Math.max(sheet.scrollHeight, sheet.offsetHeight) > availableH) {
-    bestLh = 1.62;
+  if (is15Line && readerPage >= 3) {
+    // Gently distribute spare vertical height across the 15 lines (capped for visual harmony)
+    const curH = sheet.scrollHeight;
+    if (curH > 0 && curH < availableH - 24) {
+      const ratio = (availableH - 10) / curH;
+      const expandedLh = Math.min(2.38, Math.round(bestLh * ratio * 100) / 100);
+      if (expandedLh > bestLh + 0.04 && fitsAt(bestRem, expandedLh)) {
+        bestLh = expandedLh;
+      } else {
+        sheet.style.setProperty('--reader-lh', String(bestLh));
+      }
+    }
+  }
+
+  if (bestRem <= fitMinRem && Math.max(sheet.scrollHeight, sheet.offsetHeight) > availableH) {
+    bestLh = 1.58;
     sheet.style.setProperty('--reader-lh', String(bestLh));
   }
 
@@ -2247,8 +2313,21 @@ export function formatWaqfMarksHtml(htmlStr) {
   return String(htmlStr || '').replace(/[ \t]+([\u06D6-\u06DC])/g, '\u2060<span class="waqf-mark">\u00A0$1</span>');
 }
 
+/**
+ * Display-only glyph adaptation for KFGQPC Uthmanic Script HAFS v18 (UthmanicHafs1Ver18.woff2),
+ * which maps Quranic Ras-al-Kha sukun to U+06E1 and small high rounded zero to U+0652 (leaving
+ * raw U+06DF as an ornate circle). Applied strictly at render time; never modifies stored text.
+ */
+export function adaptUthmanicHafsGlyphsHtml(htmlStr) {
+  return String(htmlStr || '')
+    .replace(/\u0652/g, '\u06E1')
+    .replace(/\u06DF/g, '\u0652')
+    .replace(/\u06EB/g, '\u06EC')
+    .replace(/\u06E3/g, '\u06DC');
+}
+
 function formatMushafDisplayHtml(htmlStr) {
-  return formatWaqfMarksHtml(formatRubElHizbHtml(htmlStr));
+  return adaptUthmanicHafsGlyphsHtml(formatWaqfMarksHtml(formatRubElHizbHtml(htmlStr)));
 }
 
 export function attachAyahEndMarker(innerHtml, endMarkerHtml) {
@@ -2294,24 +2373,237 @@ export function attachAyahEndMarker(innerHtml, endMarkerHtml) {
   return `${head}<span class="ayah-tail-nowrap">${tail}\u2060${endMarkerHtml}</span>`;
 }
 
+const _FALLBACK_STANDALONE_MARK_RE = /^[\u06D6-\u06ED\u06DE\u06E9\u06DD\u0640\s]+$/;
+
+function _normalizeWordForTokenize(word) {
+  if (typeof globalThis !== 'undefined' && globalThis.MutashabihatCore?.normalizeWord) {
+    return globalThis.MutashabihatCore.normalizeWord(word);
+  }
+  return String(word || '')
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u06DE\u06E9\u06DD\u0640]/g, '')
+    .replace(/[^\u0621-\u064A]/g, '')
+    .trim();
+}
+
+export function tokenizeMushafAyahWords(text, surah, ayah) {
+  if (typeof globalThis !== 'undefined' && globalThis.MutashabihatCore?.tokenizeAyah) {
+    return globalThis.MutashabihatCore.tokenizeAyah(text, surah, ayah).rawWords;
+  }
+  const cleaned = stripLeadingBasmala(text, surah, ayah);
+  if (!cleaned) return [];
+  const pieces = cleaned.split(/\s+/).filter(Boolean);
+  const rawWords = [];
+  let pendingPrefix = '';
+  for (let i = 0; i < pieces.length; i++) {
+    const piece = pieces[i];
+    const norm = _normalizeWordForTokenize(piece);
+    if (!norm || _FALLBACK_STANDALONE_MARK_RE.test(piece)) {
+      if (rawWords.length > 0 && !/[\u06DE]/.test(piece)) {
+        rawWords[rawWords.length - 1] += ' ' + piece;
+      } else {
+        pendingPrefix = pendingPrefix ? `${pendingPrefix} ${piece}` : piece;
+      }
+      continue;
+    }
+    rawWords.push(pendingPrefix ? `${pendingPrefix} ${piece}` : piece);
+    pendingPrefix = '';
+  }
+  if (pendingPrefix && rawWords.length > 0) {
+    rawWords[rawWords.length - 1] += ' ' + pendingPrefix;
+  }
+  return rawWords;
+}
+
+/**
+ * Slices sanitized Tajweed HTML into an array of tag-balanced per-word HTML chunks
+ * aligned 1-to-1 with `tokenizeMushafAyahWords`. Any `<tajweed>` tag spanning across
+ * a word/line boundary is cleanly closed at the end of word i and reopened at word i+1.
+ * Returns null if word count differs from expectedCount so the caller falls back safely.
+ */
+export function tokenizeTajweedHtmlWords(tajweedHtml, expectedCount) {
+  const html = String(tajweedHtml || '').trim();
+  if (!html || !expectedCount) return null;
+
+  const pieces = []; // { html, plain }
+  const openTags = []; // stack of exact opening tag strings
+  let curHtml = '';
+  let curPlain = '';
+
+  const flushPiece = () => {
+    if (!curPlain && !curHtml) return;
+    let closedHtml = curHtml;
+    for (let k = openTags.length - 1; k >= 0; k--) {
+      closedHtml += '</tajweed>';
+    }
+    closedHtml = closedHtml.replace(/<tajweed\b[^>]*><\/tajweed>/gi, '');
+    if (curPlain) {
+      pieces.push({ html: closedHtml, plain: curPlain });
+    }
+    curHtml = openTags.join('');
+    curPlain = '';
+  };
+
+  const tokenRe = /(<\/?tajweed\b[^>]*>)|([^<]+)/gi;
+  let m;
+  while ((m = tokenRe.exec(html)) !== null) {
+    if (m[1]) {
+      const tag = m[1];
+      if (/^<\/tajweed/i.test(tag)) {
+        if (openTags.length) openTags.pop();
+        curHtml += '</tajweed>';
+      } else {
+        openTags.push(tag);
+        curHtml += tag;
+      }
+    } else if (m[2]) {
+      const parts = m[2].split(/(\s+)/);
+      for (let i = 0; i < parts.length; i++) {
+        const part = parts[i];
+        if (!part) continue;
+        if (/^\s+$/.test(part)) {
+          flushPiece();
+        } else {
+          curHtml += part;
+          curPlain += part;
+        }
+      }
+    }
+  }
+  flushPiece();
+
+  const words = [];
+  let pendingPrefix = '';
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    const norm = _normalizeWordForTokenize(p.plain);
+    if (!norm || _FALLBACK_STANDALONE_MARK_RE.test(p.plain)) {
+      if (words.length > 0 && !/[\u06DE]/.test(p.plain)) {
+        words[words.length - 1] += ' ' + p.html;
+      } else {
+        pendingPrefix = pendingPrefix ? `${pendingPrefix} ${p.html}` : p.html;
+      }
+      continue;
+    }
+    words.push(pendingPrefix ? `${pendingPrefix} ${p.html}` : p.html);
+    pendingPrefix = '';
+  }
+  if (pendingPrefix && words.length > 0) {
+    words[words.length - 1] += ' ' + pendingPrefix;
+  }
+
+  return words.length === expectedCount ? words : null;
+}
+
+function attachMaskedRestWithEndMarker(restFormatted, endMarkerHtml) {
+  const s = String(restFormatted || '').replace(/[ \t]+$/, '');
+  if (!s) return endMarkerHtml;
+  const lastSp = s.lastIndexOf(' ');
+  if (lastSp >= 0 && !s.slice(lastSp + 1).includes('<')) {
+    const restHead = s.slice(0, lastSp);
+    const restTail = s.slice(lastSp + 1);
+    return `<span class="ayah-hint-rest">${restHead}</span> <span class="ayah-tail-nowrap"><span class="ayah-hint-rest">${restTail}</span>\u2060${endMarkerHtml}</span>`;
+  }
+  return `<span class="ayah-tail-nowrap"><span class="ayah-hint-rest">${s}</span>\u2060${endMarkerHtml}</span>`;
+}
+
+function build15LineSheetHtml(pageLines, ayahMeta) {
+  const isOpeningPage = readerPage === 1 || readerPage === 2;
+  let linesHtml = '';
+
+  for (let li = 0; li < pageLines.length; li++) {
+    const line = pageLines[li];
+    const type = line[0];
+    const payload = line[1];
+
+    if (type === 's') {
+      linesHtml += `<div class="mushaf-line is-surah-line"><div class="surah-banner">سورة ${escapeHtml(getSurahName(payload))}</div></div>`;
+      continue;
+    }
+    if (type === 'b') {
+      linesHtml += `<div class="mushaf-line is-basmala-line"><div class="basmala-line">${adaptUthmanicHafsGlyphsHtml('بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ')}</div></div>`;
+      continue;
+    }
+
+    const centeredCls = type === 'c' ? ' is-centered' : '';
+    let segsHtml = '';
+
+    for (let si = 0; si < payload.length; si++) {
+      const [ai, startIdx, endIdx] = payload[si];
+      const m = ayahMeta[ai];
+      const a = m.ayah;
+      const isFirstSeg = startIdx === 0;
+      const isLastSeg = endIdx === m.rawWords.length;
+      const segRibbonMark = isFirstSeg ? m.ribbonMark : '';
+      const sep = si > 0 ? ' ' : '';
+
+      if (m.stage === 0) {
+        const segTxt = formatMushafDisplayHtml(escapeHtml(m.rawWords.slice(startIdx, endIdx).join(' ')));
+        const segBody = isLastSeg ? attachAyahEndMarker(segTxt, m.endMarkerBase) : segTxt;
+        segsHtml += `${sep}<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} masked-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${segBody}</span>`;
+      } else if (m.stage === 1) {
+        const revealEnd = Math.max(startIdx, Math.min(endIdx, 2));
+        const revealedWords = m.rawWords.slice(startIdx, revealEnd);
+        const hiddenWords = m.rawWords.slice(revealEnd, endIdx);
+        let stage1Html = '';
+        if (revealedWords.length && hiddenWords.length) {
+          const headHtml = formatMushafDisplayHtml(escapeHtml(revealedWords.join(' ')));
+          const restFormatted = formatMushafDisplayHtml(escapeHtml(hiddenWords.join(' ')));
+          stage1Html = isLastSeg
+            ? `${headHtml} ${attachMaskedRestWithEndMarker(restFormatted, m.endMarkerBase)}`
+            : `${headHtml} <span class="ayah-hint-rest">${restFormatted}</span>`;
+        } else if (revealedWords.length) {
+          const headHtml = formatMushafDisplayHtml(escapeHtml(revealedWords.join(' ')));
+          stage1Html = isLastSeg ? attachAyahEndMarker(headHtml, m.endMarkerBase) : headHtml;
+        } else {
+          const restFormatted = formatMushafDisplayHtml(escapeHtml(hiddenWords.join(' ')));
+          stage1Html = isLastSeg
+            ? attachMaskedRestWithEndMarker(restFormatted, m.endMarkerBase)
+            : `<span class="ayah-hint-rest">${restFormatted}</span>`;
+        }
+        segsHtml += `${sep}<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} hinted-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${segRibbonMark}${stage1Html}</span>`;
+      } else {
+        const rawSegHtml = m.tjWords
+          ? m.tjWords.slice(startIdx, endIdx).join(' ')
+          : escapeHtml(m.rawWords.slice(startIdx, endIdx).join(' '));
+        const formatted = formatMushafDisplayHtml(rawSegHtml);
+        const innerHtml = isLastSeg ? attachAyahEndMarker(formatted, m.endMarkerFull) : formatted;
+        segsHtml += `${sep}<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.radarClass} ${m.listenerClass} ${m.activeClass} ${m.playClass}" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${segRibbonMark}${innerHtml}</span>`;
+      }
+    }
+
+    linesHtml += `<div class="mushaf-line is-ayah-line${centeredCls}">${segsHtml}</div>`;
+  }
+
+  return `<div class="mushaf-page-15${isOpeningPage ? ' is-opening-page' : ''}">${linesHtml}</div>`;
+}
+
+function canUse15LineLayout(pageLines, ayahMeta) {
+  if (!Array.isArray(pageLines) || !pageLines.length) return false;
+  for (let i = 0; i < pageLines.length; i++) {
+    const ln = pageLines[i];
+    if (!Array.isArray(ln) || ln.length < 2) return false;
+    if (ln[0] === 'a' || ln[0] === 'c') {
+      const segs = ln[1];
+      if (!Array.isArray(segs)) return false;
+      for (let j = 0; j < segs.length; j++) {
+        const [ai, s, e] = segs[j];
+        const m = ayahMeta[ai];
+        if (!m || s < 0 || e <= s || e > m.rawWords.length) return false;
+      }
+    }
+  }
+  return true;
+}
+
 export function renderReaderSheet() {
   const sheet = document.getElementById('mushafSheet');
-  if (!readerAyahs.length) return;
-  let html = '';
-  let lastSurah = null;
+  if (!sheet || !readerAyahs.length) return;
 
   const radarLayerOn = Boolean(state.settings.radarLayerEnabled && !readerMaskMode && !listenerSession.active && radarGraphData);
   const effectiveRadarScope = radarLayerOn ? resolveEffectiveRadarScope(state.settings, state.pages) : 'all';
+  const useTajweed = Boolean(!listenerSession.active && readerTajweedMode && !readerMaskMode && readerTajweedMap);
 
-  readerAyahs.forEach(a => {
-    if (a.ayah === 1 && a.surah !== lastSurah) {
-      html += `<div class="surah-banner">سورة ${escapeHtml(a.surahName)}</div>`;
-      if (a.surah !== 1 && a.surah !== 9) {
-        html += `<div class="basmala-line">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>`;
-      }
-    }
-    lastSurah = a.surah;
-
+  const ayahMeta = readerAyahs.map(a => {
     const bm = state.ayahBookmarks[a.key];
     const bmClass = listenerSession.active ? '' : (bm ? `bm-${bm.reason || 'general'}` : '');
     const listenerMark = listenerSession.active ? (listenerSession.pageMarks[readerPage]?.[a.key]?.mark || '') : '';
@@ -2326,37 +2618,64 @@ export function renderReaderSheet() {
     const radarDot = hasRadar ? '<span class="radar-end-dot" aria-hidden="true"></span>' : '';
     const stage = (readerMaskMode && !listenerSession.active) ? (readerRevealStage[a.key] || 0) : 2;
     const ayahNumAr = toArabicIndic(a.ayah);
+    const rawWords = a._rawWords || (a._rawWords = tokenizeMushafAyahWords(a.text, a.surah, a.ayah));
+    const tjHtml = useTajweed ? readerTajweedMap[a.key] : '';
+    const tjWords = tjHtml ? tokenizeTajweedHtmlWords(tjHtml, rawWords.length) : null;
 
-    const endMarkerBase = `<span class="ayah-end">﴿${ayahNumAr}﴾</span>`;
-    const endMarkerFull = `<span class="ayah-end">﴿${ayahNumAr}﴾${radarDot}</span>`;
+    return {
+      ayah: a,
+      rawWords,
+      tjWords,
+      bmClass,
+      listenerClass,
+      activeClass,
+      playClass,
+      ribbonClass,
+      ribbonMark,
+      radarClass,
+      stage,
+      endMarkerBase: `<span class="ayah-end">﴿${ayahNumAr}﴾</span>`,
+      endMarkerFull: `<span class="ayah-end">﴿${ayahNumAr}﴾${radarDot}</span>`
+    };
+  });
 
-    if (stage === 0) {
-      const bodyHtml = attachAyahEndMarker(formatMushafDisplayHtml(escapeHtml(a.text)), endMarkerBase);
-      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${activeClass} ${playClass} masked-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${bodyHtml}</span> `;
-    } else if (stage === 1) {
+  const pageLines = bundledMushafLines?.[String(readerPage)];
+  if (canUse15LineLayout(pageLines, ayahMeta)) {
+    sheet.classList.add('is-15line');
+    sheet.innerHTML = build15LineSheetHtml(pageLines, ayahMeta);
+    fitMushafToViewport();
+    return;
+  }
+
+  // Safe fallback: classic continuous flow layout if mushaf-lines-604.json is unavailable
+  sheet.classList.remove('is-15line');
+  let html = '';
+  let lastSurah = null;
+
+  ayahMeta.forEach(m => {
+    const a = m.ayah;
+    if (a.ayah === 1 && a.surah !== lastSurah) {
+      html += `<div class="surah-banner">سورة ${escapeHtml(a.surahName)}</div>`;
+      if (a.surah !== 1 && a.surah !== 9) {
+        html += `<div class="basmala-line">${adaptUthmanicHafsGlyphsHtml('بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ')}</div>`;
+      }
+    }
+    lastSurah = a.surah;
+
+    if (m.stage === 0) {
+      const bodyHtml = attachAyahEndMarker(formatMushafDisplayHtml(escapeHtml(a.text)), m.endMarkerBase);
+      html += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} masked-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${bodyHtml}</span> `;
+    } else if (m.stage === 1) {
       const parts = splitFirstTwoWords(a.text);
       const headHtml = formatMushafDisplayHtml(escapeHtml(parts.head));
-      let stage1Html = '';
-      if (parts.rest) {
-        const restFormatted = formatMushafDisplayHtml(escapeHtml(parts.rest));
-        const lastSp = restFormatted.lastIndexOf(' ');
-        if (lastSp >= 0 && !restFormatted.slice(lastSp + 1).includes('<')) {
-          const restHead = restFormatted.slice(0, lastSp);
-          const restTail = restFormatted.slice(lastSp + 1);
-          stage1Html = `${headHtml} <span class="ayah-hint-rest">${restHead}</span> <span class="ayah-tail-nowrap"><span class="ayah-hint-rest">${restTail}</span>\u2060${endMarkerBase}</span>`;
-        } else {
-          stage1Html = `${headHtml} <span class="ayah-tail-nowrap"><span class="ayah-hint-rest">${restFormatted}</span>\u2060${endMarkerBase}</span>`;
-        }
-      } else {
-        stage1Html = attachAyahEndMarker(headHtml, endMarkerBase);
-      }
-      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${activeClass} ${playClass} hinted-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${ribbonMark}${stage1Html}</span> `;
+      const stage1Html = parts.rest
+        ? `${headHtml} ${attachMaskedRestWithEndMarker(formatMushafDisplayHtml(escapeHtml(parts.rest)), m.endMarkerBase)}`
+        : attachAyahEndMarker(headHtml, m.endMarkerBase);
+      html += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} hinted-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${m.ribbonMark}${stage1Html}</span> `;
     } else {
-      const rawInnerHtml = (!listenerSession.active && readerTajweedMode && !readerMaskMode && readerTajweedMap && readerTajweedMap[a.key])
-        ? readerTajweedMap[a.key]
-        : escapeHtml(a.text);
-      const innerHtml = attachAyahEndMarker(formatMushafDisplayHtml(rawInnerHtml), endMarkerFull);
-      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${radarClass} ${listenerClass} ${activeClass} ${playClass}" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${ribbonMark}${innerHtml}</span> `;
+      const rawInnerHtml = (useTajweed && readerTajweedMap[a.key]) ? readerTajweedMap[a.key] : escapeHtml(a.text);
+      const innerHtml = attachAyahEndMarker(formatMushafDisplayHtml(rawInnerHtml), m.endMarkerFull);
+      html += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.radarClass} ${m.listenerClass} ${m.activeClass} ${m.playClass}" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${m.ribbonMark}${innerHtml}</span> `;
     }
   });
 
@@ -2453,8 +2772,11 @@ function updateActiveAyahHighlight(nextKey) {
     }
   }
   if (nextKey && !listenerSession.active) {
-    const targetEl = sheet.querySelector(`.ayah-span[data-key="${CSS.escape ? CSS.escape(nextKey) : nextKey}"]`);
-    if (targetEl) targetEl.classList.add('active-ayah');
+    const escapedKey = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(nextKey) : nextKey;
+    const targetEls = sheet.querySelectorAll(`.ayah-span[data-key="${escapedKey}"]`);
+    for (let i = 0; i < targetEls.length; i++) {
+      targetEls[i].classList.add('active-ayah');
+    }
   }
 }
 

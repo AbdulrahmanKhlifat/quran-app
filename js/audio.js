@@ -741,10 +741,11 @@ export function updatePlayingAyahHighlight() {
   if (!sheet) return;
   sheet.querySelectorAll('.ayah-span.playing-ayah').forEach(el => el.classList.remove('playing-ayah'));
   if (!audioState.ayahKey || audioState.page !== audioDeps.getReaderPage()) return;
-  const target = sheet.querySelector(`.ayah-span[data-key="${audioState.ayahKey}"]`);
-  if (target) {
-    target.classList.add('playing-ayah');
-    target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  const escapedKey = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(audioState.ayahKey) : audioState.ayahKey;
+  const targets = sheet.querySelectorAll(`.ayah-span[data-key="${escapedKey}"]`);
+  if (targets.length) {
+    targets.forEach(el => el.classList.add('playing-ayah'));
+    targets[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atqin-cache-v54';
+const CACHE_NAME = 'atqin-cache-v55';
 const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
 const ASSETS = [
   './',
@@ -18,10 +18,12 @@ const ASSETS = [
   './js/mushaf.js',
   './js/main.js',
   './data/mushaf-uthmani-604.json',
+  './data/mushaf-lines-604.json',
   './data/mutashabihat-radar.json',
   './manifest.json',
   './assets/icon.png',
   './assets/icon-192.png',
+  './fonts/uthmanic-hafs.woff2',
   './fonts/amiri-400-arabic.woff2',
   './fonts/amiri-400-latin.woff2',
   './fonts/amiri-700-arabic.woff2',

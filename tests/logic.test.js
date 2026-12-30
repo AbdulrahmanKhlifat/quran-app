@@ -1518,3 +1518,85 @@ test('Pre-video polish: Rub El Hizb inline SVG helper, Listener two-tap cancel w
   const tailTj = run(`attachAyahEndMarker('إِنَّ ٱللَّهَ <tajweed class="madd">عَلِيمٌ</tajweed>', '<span class="ayah-end">﴿٥﴾</span>')`);
   assert.equal(tailTj, 'إِنَّ ٱللَّهَ <span class="ayah-tail-nowrap"><tajweed class="madd">عَلِيمٌ</tajweed>\u2060<span class="ayah-end">﴿٥﴾</span></span>');
 });
+
+test('15-Line Madinah Mushaf Phase 2: SW precache, Tajweed tag-balanced word slicer, HAFS glyph adapter & multi-segment rendering', () => {
+  const { run } = loadApp();
+  const root = path.join(__dirname, '..');
+
+  // 1. sw.js precaches mushaf-lines-604.json and uthmanic-hafs.woff2
+  const swSrc = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.ok(swSrc.includes('./data/mushaf-lines-604.json'), 'sw.js missing ./data/mushaf-lines-604.json');
+  assert.ok(swSrc.includes('./fonts/uthmanic-hafs.woff2'), 'sw.js missing ./fonts/uthmanic-hafs.woff2');
+
+  // 2. Tag-balanced Tajweed word slicer closes/reopens cross-word <tajweed> tags and falls back on count mismatch
+  const tjSlice = run(`tokenizeTajweedHtmlWords('إِ<tajweed class="ghunnah">نَّ</tajweed> مِ<tajweed class="idgham_ghunnah">ن نُّ</tajweed>طْفَةٍ ۖ أَمْشَاجٍۢ', 4)`);
+  assert.equal(Array.isArray(tjSlice), true);
+  assert.equal(tjSlice.length, 4);
+  assert.equal(tjSlice[1], 'مِ<tajweed class="idgham_ghunnah">ن</tajweed>');
+  assert.equal(tjSlice[2], '<tajweed class="idgham_ghunnah">نُّ</tajweed>طْفَةٍ ۖ');
+  assert.equal(run(`tokenizeTajweedHtmlWords('كَلِمَةٌ وَاحِدَةٌ', 5)`), null);
+
+  // 3. Render-time KFGQPC Uthmanic HAFS glyph adaptation preserves structure and removes raw U+06DF
+  const adapted = run(`adaptUthmanicHafsGlyphsHtml('كَفَرُوا۟ ٱسْتَغْفِرْ')`);
+  assert.ok(!adapted.includes('\u06DF'));
+  assert.ok(adapted.includes('ا\u0652'));
+  assert.ok(adapted.includes('س\u06E1'));
+
+  // 4. Multi-segment 15-line HTML: exact line count on p.578, single ribbon/end marker per ayah, cumulative Stage-1 mask
+  const mushaf = JSON.parse(fs.readFileSync(path.join(root, 'data', 'mushaf-uthmani-604.json'), 'utf8'));
+  const linesJson = JSON.parse(fs.readFileSync(path.join(root, 'data', 'mushaf-lines-604.json'), 'utf8'));
+  const sheetClasses = new Set();
+  const mockSheet = {
+    innerHTML: '',
+    classList: {
+      add: c => sheetClasses.add(c),
+      remove: c => sheetClasses.delete(c),
+      contains: c => sheetClasses.has(c),
+      toggle: (c, f) => (f === undefined ? (sheetClasses.has(c) ? sheetClasses.delete(c) : sheetClasses.add(c)) : (f ? sheetClasses.add(c) : sheetClasses.delete(c)))
+    },
+    style: { setProperty() {}, removeProperty() {} },
+    addEventListener() {},
+    querySelectorAll: () => []
+  };
+  const noopStub = new Proxy(function () {}, {
+    get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? function* () {} : k === 'length' ? 0 : k === 'value' ? '' : noopStub,
+    set: () => true, apply: () => noopStub, construct: () => noopStub
+  });
+  const docProxy = new Proxy(noopStub, {
+    get: (t, k) => k === 'getElementById' ? (id => id === 'mushafSheet' ? mockSheet : noopStub) : noopStub
+  });
+  const { run: runDom } = loadApp({}, { document: docProxy });
+  const rendered = runDom(`((mushafPages, linePages) => {
+    bundledMushafPages = mushafPages;
+    bundledMushafLines = linePages;
+    readerPage = 578;
+    readerAyahs = mapBundledPageAyahs(578, mushafPages['578']);
+    state.readingRibbon = { page: 578, ayahKey: '76:2', surah: 76, ayah: 2, updatedAt: todayStr() };
+    renderReaderSheet();
+    const normalHtml = document.getElementById('mushafSheet').innerHTML;
+
+    // Mask mode Stage 1 on multi-line ayah 76:2 (spans L12 & L13)
+    readerMaskMode = true;
+    readerRevealStage = { '76:2': 1 };
+    renderReaderSheet();
+    const maskedHtml = document.getElementById('mushafSheet').innerHTML;
+
+    // Safe fallback when bundledMushafLines is unavailable
+    readerMaskMode = false;
+    bundledMushafLines = null;
+    renderReaderSheet();
+    const fallbackHtml = document.getElementById('mushafSheet').innerHTML;
+    return { normalHtml, maskedHtml, fallbackHtml };
+  })(${JSON.stringify({ 578: mushaf.pages['578'] })}, ${JSON.stringify({ 578: linesJson.pages['578'] })})`);
+
+  const lineMatches = rendered.normalHtml.match(/class="mushaf-line\b/g) || [];
+  assert.equal(lineMatches.length, 15);
+  assert.equal((rendered.normalHtml.match(/data-key="76:2"/g) || []).length, 2);
+  assert.equal((rendered.normalHtml.match(/class="ribbon-inline-mark"/g) || []).length, 1);
+  // Stage-1 hinted ayah 76:2 has first 2 words visible and remaining words blurred across both segments
+  assert.ok(rendered.maskedHtml.includes('hinted-ayah" data-key="76:2"'));
+  assert.ok(rendered.maskedHtml.includes('class="ayah-hint-rest"'));
+  // Fallback omits .mushaf-page-15 cleanly
+  assert.ok(!rendered.fallbackHtml.includes('mushaf-page-15'));
+  assert.ok(rendered.fallbackHtml.includes('data-key="76:2"'));
+});
