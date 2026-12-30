@@ -385,7 +385,15 @@ export function closeMushafDrawer() {
   syncMushafDrawerA11y();
   const prev = mushafDrawerOpener;
   mushafDrawerOpener = null;
-  if (prev && !prev.closest?.('[inert]')) prev.focus?.({ preventScroll: true });
+  if (prev && typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      if (!mushafDrawerOpen && prev.isConnected && !prev.closest?.('[inert]')) {
+        prev.focus?.({ preventScroll: true });
+      }
+    });
+  } else if (prev && !prev.closest?.('[inert]')) {
+    prev.focus?.({ preventScroll: true });
+  }
 }
 
 export function toggleMushafDrawer(force) {
@@ -1086,9 +1094,11 @@ export function fitMushafToViewport(forceRecalc = false) {
   if (vw <= 0 || vh <= 0) return null;
 
   const tajweedOn = Boolean(readerTajweedMode && !readerMaskMode);
+  const radarOn = Boolean(state.settings.radarLayerEnabled && radarGraphData && !readerMaskMode && !listenerSession.active);
   const mutOn = Boolean(document.getElementById('readerMutBar')?.childElementCount);
   const flags = [
     tajweedOn ? 'tj' : '',
+    radarOn ? 'rd' : '',
     mutOn ? (readerMutExpanded ? 'mutX' : 'mut') : '',
     isDemoMode ? 'demo' : '',
     mushafFocusMode ? 'hudHidden' : 'hudShown'
@@ -1145,10 +1155,12 @@ export function fitMushafToViewport(forceRecalc = false) {
     const lh = computeAutoFitLineHeight(rem);
     sheet.style.setProperty('--reader-font', rem.toFixed(2) + 'rem');
     sheet.style.setProperty('--reader-lh', String(lh));
-    const sheetH = Math.max(sheet.scrollHeight, sheet.offsetHeight);
-    if (sheetH > availableH) return false;
-    const lastEl = sheet.lastElementChild;
-    if (lastEl && lastEl.getBoundingClientRect().bottom > safeBottomLimit) return false;
+    const sheetH = sheet.scrollHeight;
+    if (sheetH > availableH || body.scrollHeight > body.clientHeight) return false;
+    if (sheetH >= availableH - 18) {
+      const lastEl = sheet.lastElementChild;
+      if (lastEl && lastEl.getBoundingClientRect().bottom > safeBottomLimit) return false;
+    }
     return true;
   };
 
@@ -2326,6 +2338,21 @@ let readerMutLinkSearchText = '';
 let readerMutLinkManualOpen = false;
 let _mutLinkSearchTimer = null;
 
+function updateActiveAyahHighlight(nextKey) {
+  const sheet = document.getElementById('mushafSheet');
+  if (!sheet) return;
+  const prevEls = sheet.querySelectorAll('.ayah-span.active-ayah');
+  for (let i = 0; i < prevEls.length; i++) {
+    if (prevEls[i].dataset.key !== nextKey) {
+      prevEls[i].classList.remove('active-ayah');
+    }
+  }
+  if (nextKey && !listenerSession.active) {
+    const targetEl = sheet.querySelector(`.ayah-span[data-key="${CSS.escape ? CSS.escape(nextKey) : nextKey}"]`);
+    if (targetEl) targetEl.classList.add('active-ayah');
+  }
+}
+
 export function selectReaderAyah(key, forcedReason = null, forcedTjType = '') {
   closeTajweedExplain();
   if (readerToolsOpen) closeReaderToolsSheet();
@@ -2343,7 +2370,7 @@ export function selectReaderAyah(key, forcedReason = null, forcedTjType = '') {
   } else {
     readerSelectedTajweedType = (existing && existing.reason === 'tajweed') ? (existing.tajweedType || '') : '';
   }
-  renderReaderSheet();
+  updateActiveAyahHighlight(key);
   renderAyahEditor(ayahObj, existing);
 }
 
@@ -2477,7 +2504,7 @@ export function renderAyahEditor(ayahObj, existing) {
             return `
               <div class="mut-existing-row">
                 <span>${escapeHtml(formatMutAyahLabel(otherP, otherK))}</span>
-                <button type="button" class="btn btn-outline btn-sm" onclick="closeAyahEditor(); readerMutExpanded=true; renderReaderMutBar(); document.getElementById('readerMutBar')?.scrollIntoView({block:'nearest'});">مقارنة</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="openReaderMutCompareFromEditor()">مقارنة</button>
               </div>
             `;
           }).join('')}
@@ -2681,10 +2708,19 @@ export async function showTafsir(key, surah, ayah) {
   }
 }
 
+export function openReaderMutCompareFromEditor() {
+  closeAyahEditor();
+  readerMutExpanded = true;
+  renderReaderMutBar();
+  fitMushafToViewport(true);
+  document.getElementById('readerMutBar')?.scrollIntoView({ block: 'nearest' });
+}
+
 export function rehideReaderAyah(key) {
   if (!key || !readerMaskMode) return;
   readerRevealStage[key] = 0;
   haptic(8);
+  renderReaderSheet();
   closeAyahEditor();
 }
 
@@ -2695,9 +2731,9 @@ export function closeAyahEditor() {
     box.innerHTML = '';
     box.classList.remove('sheet-open');
   }
+  updateActiveAyahHighlight(null);
   syncReaderSheetBackdrop();
   syncAudioBarUI();
-  renderReaderSheet();
 }
 
 

@@ -466,7 +466,7 @@ export async function populateAyahEditorRadarSlot(ayahKey) {
   const memCount = allLinks.filter(x => x.isMemorized).length;
   const countLabel = memCount > 0 ? `${allLinks.length} (${memCount} من محفوظك)` : `${allLinks.length}`;
   freshSlot.innerHTML = `
-    <button type="button" class="ayah-radar-entry-btn" id="ayahEditorRadarBtn" onclick="radarDeps.closeAyahEditor(); openRadarDiffModal('${escapeAttr(ayahKey)}')">
+    <button type="button" class="ayah-radar-entry-btn" id="ayahEditorRadarBtn" onclick="closeAyahEditor(); openRadarDiffModal('${escapeAttr(ayahKey)}')">
       <span>⚡ متشابهات هذه الآية (${countLabel}) — مقارنة الفوارق</span>
       <span aria-hidden="true">←</span>
     </button>
@@ -477,6 +477,7 @@ export async function openRadarDiffModal(ayahKey, preferredTargetKey = '') {
   const modal = document.getElementById('radarDiffModal');
   const body = document.getElementById('radarDiffBody');
   if (!modal || !body || !ayahKey) return;
+  if (radarDeps.getReaderSelectedKey()) radarDeps.closeAyahEditor();
   if (!radarDeps.isDesktopDrawerMode() && radarDeps.getMushafDrawerOpen()) radarDeps.closeMushafDrawer();
   if (radarDeps.getReaderToolsOpen()) radarDeps.closeReaderToolsSheet();
 
@@ -893,17 +894,17 @@ export function renderMyMutashabihat() {
     <div class="list-item">
       <div class="list-item-head">
         <div style="font-weight:800;font-size:0.9rem;">
-          <button type="button" class="mut-page-link" onclick="radarDeps.openPageReader(${m.p1}${m.ayah1Key ? `, '${escapeAttr(m.ayah1Key)}'` : ''})">${escapeHtml(formatMutAyahLabel(m.p1, m.ayah1Key))}</button>
+          <button type="button" class="mut-page-link" onclick="openPageReader(${m.p1}${m.ayah1Key ? `, '${escapeAttr(m.ayah1Key)}'` : ''})">${escapeHtml(formatMutAyahLabel(m.p1, m.ayah1Key))}</button>
           <span style="margin:0 6px;color:var(--gold);" aria-hidden="true">⇄</span>
-          <button type="button" class="mut-page-link" onclick="radarDeps.openPageReader(${m.p2}${m.ayah2Key ? `, '${escapeAttr(m.ayah2Key)}'` : ''})">${escapeHtml(formatMutAyahLabel(m.p2, m.ayah2Key))}</button>
+          <button type="button" class="mut-page-link" onclick="openPageReader(${m.p2}${m.ayah2Key ? `, '${escapeAttr(m.ayah2Key)}'` : ''})">${escapeHtml(formatMutAyahLabel(m.p2, m.ayah2Key))}</button>
         </div>
         <button type="button" class="btn btn-danger btn-sm" onclick="deleteMut('${m.id}')">حذف</button>
       </div>
       <div style="font-size:0.84rem;color:var(--text);">${escapeHtml(m.note || 'بدون وصف')}</div>
       <div class="actions-row">
         <button type="button" class="btn btn-soft btn-sm" onclick="reviewMutPair(${m.p1}, ${m.p2})">تمت مراجعتهما معاً اليوم</button>
-        <button type="button" class="btn btn-outline btn-sm" onclick="radarDeps.openPageReader(${m.p1}${m.ayah1Key ? `, '${escapeAttr(m.ayah1Key)}'` : ''})">قراءة ${m.ayah1Key ? 'الآية الأولى' : `ص ${m.p1}`}</button>
-        <button type="button" class="btn btn-outline btn-sm" onclick="radarDeps.openPageReader(${m.p2}${m.ayah2Key ? `, '${escapeAttr(m.ayah2Key)}'` : ''})">قراءة ${m.ayah2Key ? 'الآية الثانية' : `ص ${m.p2}`}</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${m.p1}${m.ayah1Key ? `, '${escapeAttr(m.ayah1Key)}'` : ''})">قراءة ${m.ayah1Key ? 'الآية الأولى' : `ص ${m.p1}`}</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${m.p2}${m.ayah2Key ? `, '${escapeAttr(m.ayah2Key)}'` : ''})">قراءة ${m.ayah2Key ? 'الآية الثانية' : `ص ${m.p2}`}</button>
       </div>
     </div>
   `).join('');

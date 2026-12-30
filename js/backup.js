@@ -233,7 +233,7 @@ export function renderPageDetail(p) {
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:0.8rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
           <span><b>${escapeHtml(b.surahName)} (${b.ayah})</b> <span class="tag ${r.tagClass}">${r.label}${tjLbl}</span></span>
-          <button type="button" class="btn btn-soft btn-sm" onclick="backupDeps.openPageReader(${p}, '${escapeAttr(b.key)}')">عرض الآية</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="openPageReader(${p}, '${escapeAttr(b.key)}')">عرض الآية</button>
         </div>
         ${b.note ? `<div style="color:var(--muted);margin-top:4px;">${escapeHtml(b.note)}</div>` : ''}
       </div>
@@ -260,7 +260,7 @@ export function renderPageDetail(p) {
         <div style="font-size:0.75rem;color:var(--muted);">${revText}</div>
       </div>
       <div class="actions-row">
-        <button type="button" class="btn btn-primary btn-sm" onclick="backupDeps.openPageReader(${p})">عرض نص الصفحة</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openPageReader(${p})">عرض نص الصفحة</button>
         <button type="button" class="btn btn-soft btn-sm" onclick="markSinglePageReviewed(${p})">راجعتها اليوم</button>
       </div>
     </div>
@@ -282,7 +282,7 @@ export function renderPageDetail(p) {
     <div style="border-top:1px solid var(--border);padding-top:10px;margin-bottom:12px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
         <span style="font-size:0.82rem;font-weight:800;">الآيات المعلّمة في هذه الصفحة (${pageBms.length})</span>
-        <button type="button" class="btn btn-outline btn-sm" onclick="backupDeps.openPageReader(${p})">+ تحديد آية</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${p})">+ تحديد آية</button>
       </div>
       ${bmHtml || '<div class="help-text">لم تُعلّم أي آية بعد. افتح نص الصفحة واضغط على أي آية لتمييزها.</div>'}
     </div>
@@ -885,7 +885,7 @@ export function renderMapFooter() {
       <span style="font-size:0.75rem;color:var(--muted);margin-right:6px;">· ${stTxt}</span>
     </div>
     <div class="actions-row">
-      <button type="button" class="btn btn-primary btn-sm" onclick="backupDeps.openPageReader(${p})">فتح للقراءة</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="openPageReader(${p})">فتح للقراءة</button>
       <button type="button" class="btn btn-outline btn-sm" onclick="closeFullMapModal(); jumpToPage(${p});">تفاصيل</button>
     </div>
   `;

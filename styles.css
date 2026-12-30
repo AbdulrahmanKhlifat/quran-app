@@ -161,7 +161,7 @@ body {
 }
 
 button, input, select, textarea { font-family: inherit; color: inherit; }
-button, a, .surah-card, .page-tile, .stat-card, .mcell, .pill, .tajweed-pill, .reason-chip {
+button, a, .surah-card, .page-tile, .stat-card, .mcell, .pill, .tajweed-pill, .reason-chip, .mtab, .dtab, .ayah-span {
   touch-action: manipulation;
 }
 button, .mtab, .dtab, .pill, .tajweed-pill, .page-tile, .mcell {
@@ -1562,7 +1562,7 @@ svg { display: block; flex-shrink: 0; }
   border-radius: 4px;
   text-align: center;
   padding: 6px 14px;
-  margin: 12px 0 10px;
+  margin: 12px 0 14px;
   font-size: 1.18rem;
   font-weight: 700;
   color: #4a3a14;
@@ -1571,8 +1571,9 @@ svg { display: block; flex-shrink: 0; }
   text-align: center;
   font-size: 1.32rem;
   color: #5c5340;
-  margin-bottom: 10px;
-  line-height: 1.8;
+  padding-top: 5px;
+  margin-bottom: 12px;
+  line-height: 1.9;
 }
 .ayah-span {
   cursor: pointer;
@@ -2496,7 +2497,7 @@ th { background: var(--surface-2); font-weight: 800; }
   max-width: 92vw;
 }
 @media (min-width: 860px) { .toast { bottom: 24px; } }
-body:has(#tab-mushaf.active) .toast,
+body.tab-mushaf-active .toast,
 body.listener-fullscreen .toast,
 body.mushaf-focus-mode .toast {
   top: calc(74px + env(safe-area-inset-top, 0px));
@@ -2504,14 +2505,14 @@ body.mushaf-focus-mode .toast {
   transform: translateX(-50%) translateY(-10px);
 }
 @media (min-width: 860px) {
-  body:has(#tab-mushaf.active) .toast,
+  body.tab-mushaf-active .toast,
   body.listener-fullscreen .toast,
   body.mushaf-focus-mode .toast {
     top: 16px;
   }
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-body:has(#tab-mushaf.active) .toast.show,
+body.tab-mushaf-active .toast.show,
 body.listener-fullscreen .toast.show,
 body.mushaf-focus-mode .toast.show {
   transform: translateX(-50%) translateY(0);
@@ -2533,7 +2534,7 @@ body.mushaf-focus-mode .toast.show {
   scroll-margin-top: calc(76px + env(safe-area-inset-top, 0px));
 }
 
-.view-section { display: none; }
+.view-section { display: none; contain: layout style; }
 .view-section.active { display: block; }
 .subtabs {
   display: inline-flex;
@@ -2594,7 +2595,7 @@ body.mushaf-focus-mode .toast.show {
 .sources { margin: 0; padding-inline-start: 18px; font-size: 0.82rem; line-height: 1.9; }
 .sources a { color: var(--primary); font-weight: 700; }
 .legend { margin: 0 0 12px; }
-body:has(.modal-backdrop.open) { overflow: hidden; }
+body.has-open-modal { overflow: hidden; }
 @media (pointer: coarse) {
   .btn, .btn-sm, .pill, .tajweed-pill, .reason-chip, .audio-chip, .font-stepper button, .seg-toggle button, .subtab, .surah-read-btn, .brush-btn, .map-inline-link { min-height: 44px; }
   .top-actions .icon-circle, .close-btn, .audio-btn, .audio-btn.primary { width: 44px; height: 44px; }
@@ -3195,7 +3196,7 @@ tajweed { color: inherit; border-radius: 3px; cursor: pointer; }
    TAB 1: DIRECT MUSHAF WORKSPACE + RTL INDEX DRAWER
    ======================== */
 @media (min-width: 1024px) {
-  .container:has(#tab-mushaf.active) {
+  body.tab-mushaf-active .container {
     max-width: 1180px;
   }
 }
@@ -3580,7 +3581,7 @@ tajweed { color: inherit; border-radius: 3px; cursor: pointer; }
   .brand h1 {
     font-size: 1.54rem;
   }
-  .container:has(#tab-mushaf.active) {
+  body.tab-mushaf-active .container {
     padding: 5px 6px 14px;
   }
   .mushaf-workspace {
@@ -3937,6 +3938,7 @@ body.mushaf-focus-mode .mushaf-shell {
   max-height: 85dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
+  contain: layout style paint;
   background: var(--surface);
   border-top: 1px solid var(--border-strong);
   border-radius: 18px 18px 0 0;
@@ -5352,13 +5354,14 @@ body.mushaf-focus-mode #wirdGradePrompt,
   body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet .surah-banner {
     font-size: 0.86em;
     padding: 0.16em 0.6em;
-    margin: 0.28em 0 0.2em;
+    margin: 0.28em 0 0.44em;
     line-height: 1.45;
   }
   body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet .basmala-line {
     font-size: 0.92em;
-    margin-bottom: 0.2em;
-    line-height: 1.5;
+    padding-top: 0.2em;
+    margin-bottom: 0.28em;
+    line-height: 1.72;
   }
 
   /* Floating Location & Quick-Tray Strip (just above Floating Rounded Dock) */

@@ -1427,18 +1427,29 @@ test('Waves 1-3 ES Modules: all js/*.js native Node ESM import, named-export che
     assert.deepEqual(missingRefs, [], `${rel} references module exports without importing them: ${missingRefs.join(', ')}`);
   }
 
-  // 3. Every inline HTML/template handler function exists on window bridge
+  // 3. Every inline HTML/template handler function exists on window bridge, with ZERO leaked *Deps. prefixes or module-local variables
   const { run } = loadApp();
   const ignore = new Set(['if', 'event', 'this', 'Number', 'String', 'Boolean', 'escapeAttr', 'escapeHtml', 'getElementById', 'click', 'preventDefault', 'scrollIntoView', 'document', 'window']);
   const requiredHandlers = new Set(['setReaderPageStatus', 'quickReviewGrade', 'gradeQuiz', 'gradeEndingsQuiz']);
+  const badInlineHandlers = [];
   for (const f of ['index.html', ...moduleFiles]) {
     const txt = fs.readFileSync(path.join(root, f), 'utf8');
     for (const m of txt.matchAll(/\bon(click|change|input|submit|keydown|keyup|focus|blur)="([^"]+)"/gi)) {
-      for (const fn of m[2].matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)) {
+      const expr = m[2];
+      // Strip template literal interpolations ${...} before checking the rendered HTML handler expression
+      const stripped = expr.replace(/\$\{[^}]*\}/g, '0');
+      if (/\b\w+Deps\s*\./.test(stripped)) {
+        badInlineHandlers.push(`${f}: leaked *Deps. in on${m[1]}="${expr}"`);
+      }
+      if (/(?<![=!<>])\b(?!this\.|window\.|event\.|document\.)([A-Za-z_$][\w$]*)\s*=(?!=)/.test(stripped)) {
+        badInlineHandlers.push(`${f}: module-local assignment in on${m[1]}="${expr}"`);
+      }
+      for (const fn of stripped.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)) {
         if (!ignore.has(fn[1])) requiredHandlers.add(fn[1]);
       }
     }
   }
+  assert.deepEqual(badInlineHandlers, [], `Broken inline HTML handlers found:\n${badInlineHandlers.join('\n')}`);
   const missing = run(`(${JSON.stringify([...requiredHandlers])}).filter(fn => typeof window[fn] !== 'function')`);
   assert.deepEqual(missing, [], `Missing window bridge handlers: ${missing.join(', ')}`);
 

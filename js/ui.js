@@ -620,12 +620,12 @@ export function renderGlobalStats() {
 
   const grid = document.getElementById('statsGrid');
   grid.innerHTML = `
-    <button type="button" class="stat-card clickable" onclick="switchTab('mushaf'); uiDeps.setMushafMode('surahs'); setFilter('all');" title="${completedSurahs} / 114 سورة كاملة">
+    <button type="button" class="stat-card clickable" onclick="switchTab('mushaf'); setMushafMode('surahs'); setFilter('all');" title="${completedSurahs} / 114 سورة كاملة">
       <div class="stat-lbl">إجمالي<br>المحفوظ</div>
       <div class="stat-val">${st.memorized}</div>
     </button>
 
-    <button type="button" class="stat-card clickable is-accent" onclick="switchTab('mushaf'); uiDeps.setMushafMode('surahs'); setFilter('mastered');" title="نسبة الإتقان: ${st.score}%">
+    <button type="button" class="stat-card clickable is-accent" onclick="switchTab('mushaf'); setMushafMode('surahs'); setFilter('mastered');" title="نسبة الإتقان: ${st.score}%">
       <div class="stat-lbl">الصفحات<br>المتقنة</div>
       <div class="stat-val">${st.mastered}</div>
     </button>
@@ -957,6 +957,8 @@ export function syncLayerInertState() {
   const ayahSheetOpen = Boolean(document.getElementById('ayahEditorContainer')?.classList.contains('sheet-open'));
   const tjSheetOpen = Boolean(document.getElementById('tajweedExplainContainer')?.classList.contains('sheet-open'));
   const toolsSheetOpen = Boolean(document.getElementById('readerToolsSheet')?.classList.contains('sheet-open'));
+  const anyModalBackdropOpen = MODAL_Z_ORDER.some(id => document.getElementById(id)?.classList.contains('open'));
+  document.body?.classList?.toggle('has-open-modal', anyModalBackdropOpen);
   const anyMobileSheetOrDialog = Boolean(activeDialog || ayahSheetOpen || tjSheetOpen || toolsSheetOpen);
   document.body?.classList?.toggle('mobile-sheet-open', anyMobileSheetOrDialog);
 

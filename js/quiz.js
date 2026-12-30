@@ -235,7 +235,7 @@ export function syncQuizSetupUI() {
         <div class="empty-state" style="padding:14px 8px;">
           <div style="font-weight:800;color:var(--text);margin-bottom:4px;">لا توجد متشابهات جاهزة للاختبار بعد</div>
           <div class="help-text">حدّد محفوظك أو أضف متشابهات من تبويب «المتشابهات» لتبدأ التمييز بينها.</div>
-          <button type="button" class="btn btn-outline btn-sm" style="margin-top:8px;" onclick="quizDeps.switchTab('mutashabihat')">فتح المتشابهات</button>
+          <button type="button" class="btn btn-outline btn-sm" style="margin-top:8px;" onclick="switchTab('mutashabihat')">فتح المتشابهات</button>
         </div>
       `;
     } else if (isBridges && buildConsecutiveBridgePairs(state.pages).length === 0 && (document.getElementById('quizScope')?.value !== 'surah' && document.getElementById('quizScope')?.value !== 'juz')) {
@@ -1437,7 +1437,7 @@ export function renderQuizCard() {
       <div class="pq-secondary-links">
         <button type="button" class="pq-text-link" onclick="skipQuizQuestion()">تخطّي السؤال</button>
         <span aria-hidden="true" style="color:var(--border-strong);">·</span>
-        <button type="button" class="pq-text-link" onclick="quizDeps.openPageReader(${item.page}, '${escapeAttr(item.key)}')">${hideLoc ? 'فتح في المصحف' : `فتح ص ${item.page} في المصحف`}</button>
+        <button type="button" class="pq-text-link" onclick="openPageReader(${item.page}, '${escapeAttr(item.key)}')">${hideLoc ? 'فتح في المصحف' : `فتح ص ${item.page} في المصحف`}</button>
       </div>
     ` : `
       <div class="pq-card-head">
@@ -1456,7 +1456,7 @@ export function renderQuizCard() {
       <div class="pq-secondary-links">
         <button type="button" class="pq-text-link" onclick="skipQuizQuestion()">تخطّي دون تقييم</button>
         <span aria-hidden="true" style="color:var(--border-strong);">·</span>
-        <button type="button" class="pq-text-link" onclick="quizDeps.openPageReader(${item.page}, '${escapeAttr(item.key)}')">فتح ص ${item.page} في المصحف</button>
+        <button type="button" class="pq-text-link" onclick="openPageReader(${item.page}, '${escapeAttr(item.key)}')">فتح ص ${item.page} في المصحف</button>
       </div>
     `;
 
@@ -1496,7 +1496,7 @@ export function renderQuizCard() {
           </div>
           <div class="actions-row" style="justify-content:center;">
             <button type="button" class="btn btn-primary" onclick="resetQuiz()">العودة للاختبارات</button>
-            <button type="button" class="btn btn-outline" onclick="quizDeps.switchTab('mutashabihat')">فتح المتشابهات</button>
+            <button type="button" class="btn btn-outline" onclick="switchTab('mutashabihat')">فتح المتشابهات</button>
           </div>
         </div>
       `;
@@ -1529,7 +1529,7 @@ export function renderQuizCard() {
           <div class="pq-secondary-links">
             <button type="button" class="pq-text-link" onclick="skipQuizQuestion()">تخطّي السؤال</button>
             <span aria-hidden="true" style="color:var(--border-strong);">·</span>
-            <button type="button" class="pq-text-link" onclick="quizDeps.openPageReader(${item.p1}${item.ayah1Key ? `, '${escapeAttr(item.ayah1Key)}'` : ''})">فتح في المصحف</button>
+            <button type="button" class="pq-text-link" onclick="openPageReader(${item.p1}${item.ayah1Key ? `, '${escapeAttr(item.ayah1Key)}'` : ''})">فتح في المصحف</button>
           </div>
         `;
       } else {
@@ -1583,9 +1583,9 @@ export function renderQuizCard() {
           <div class="pq-secondary-links">
             <button type="button" class="pq-text-link" onclick="skipQuizQuestion()">تخطّي دون تقييم</button>
             <span aria-hidden="true" style="color:var(--border-strong);">·</span>
-            <button type="button" class="pq-text-link" onclick="quizDeps.openPageReader(${item.p1}${item.ayah1Key ? `, '${escapeAttr(item.ayah1Key)}'` : ''})">فتح ص ${item.p1}</button>
+            <button type="button" class="pq-text-link" onclick="openPageReader(${item.p1}${item.ayah1Key ? `, '${escapeAttr(item.ayah1Key)}'` : ''})">فتح ص ${item.p1}</button>
             <span aria-hidden="true" style="color:var(--border-strong);">·</span>
-            <button type="button" class="pq-text-link" onclick="quizDeps.openPageReader(${item.p2}${item.ayah2Key ? `, '${escapeAttr(item.ayah2Key)}'` : ''})">فتح ص ${item.p2}</button>
+            <button type="button" class="pq-text-link" onclick="openPageReader(${item.p2}${item.ayah2Key ? `, '${escapeAttr(item.ayah2Key)}'` : ''})">فتح ص ${item.p2}</button>
           </div>
         `;
       }
@@ -1710,7 +1710,7 @@ export function renderQuizCard() {
           ` : `
             <div class="actions-row" style="justify-content:center;margin-bottom:8px;">
               <button type="button" class="btn btn-soft btn-sm" onclick="playSingleAyah(${bm.surah}, ${bm.ayah}, '${escapeAttr(bm.key)}', false)">▶ سماع الآية</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="quizDeps.openPageReader(${bm.page}, '${escapeAttr(bm.key)}')">فتح ص ${bm.page}</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${bm.page}, '${escapeAttr(bm.key)}')">فتح ص ${bm.page}</button>
             </div>
             <div class="cleanup-action-row">
               <button type="button" class="btn btn-primary" onclick="gradeCleanupAyah(true)">أتممتها صح ✓</button>
@@ -1739,7 +1739,7 @@ export function renderQuizCard() {
         </div>
         <div class="actions-row" style="justify-content:center;">
           <button type="button" class="btn btn-primary" onclick="resetQuiz()">اختبار جديد</button>
-          <button type="button" class="btn btn-outline" onclick="quizDeps.switchTab('review')">الذهاب لورد المراجعة</button>
+          <button type="button" class="btn btn-outline" onclick="switchTab('review')">الذهاب لورد المراجعة</button>
         </div>
       </div>
     `;
@@ -1828,7 +1828,7 @@ export function renderQuizCard() {
           <div class="actions-row" style="justify-content:center;margin-top:10px;">
             <button type="button" class="btn btn-soft btn-sm" onclick="playSingleAyah(${opening.surah}, ${opening.ayah}, '${escapeAttr(opening.key)}', false)">▶ سماع بداية ص ${nextP}</button>
             <button type="button" class="btn ${isFlagged ? 'btn-outline' : 'btn-gold'} btn-sm" onclick="flagBridgeOpeningAyah()">${isFlagged ? 'معلّمة كبداية آية ✓' : 'علّم كبداية آية / ربط'}</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="quizDeps.openPageReader(${nextP}, '${escapeAttr(opening.key)}')">فتح ص ${nextP}</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${nextP}, '${escapeAttr(opening.key)}')">فتح ص ${nextP}</button>
           </div>
         ` : ''}
       `;
@@ -1939,7 +1939,7 @@ export function renderQuizCard() {
         <div class="pq-secondary-links">
           <button type="button" class="pq-text-link" onclick="skipQuizQuestion()">${revealed > 0 ? 'تخطّي دون تقييم' : 'تخطّي السؤال'}</button>
           <span aria-hidden="true" style="color:var(--border-strong);">·</span>
-          <button type="button" class="pq-text-link" onclick="quizDeps.openPageReader(${pq.startPage}, '${escapeAttr(firstAyah.key)}')">${hideLocation ? 'فتح في المصحف' : `فتح ص ${pq.startPage} في المصحف`}</button>
+          <button type="button" class="pq-text-link" onclick="openPageReader(${pq.startPage}, '${escapeAttr(firstAyah.key)}')">${hideLocation ? 'فتح في المصحف' : `فتح ص ${pq.startPage} في المصحف`}</button>
         </div>
       `;
     }
@@ -2021,7 +2021,7 @@ export function renderQuizCard() {
         <div class="actions-row" style="justify-content:center;margin-top:10px;">
           ${revealBtnLabel && followAyahs.length ? `<button type="button" class="btn btn-gold btn-sm" onclick="advanceAyahQuizReveal()">${revealBtnLabel}</button>` : ''}
           <button type="button" class="btn btn-soft btn-sm" onclick="playSingleAyah(${promptAyah.surah}, ${promptAyah.ayah}, '${escapeAttr(promptAyah.key)}', false)">▶ سماع الآية</button>
-          <button type="button" class="btn btn-soft btn-sm" onclick="quizDeps.openPageReader(${isTurn ? nextP : p}, '${escapeAttr(isTurn ? (followAyahs[0]?.key || '') : promptAyah.key)}')">${isTurn ? `فتح ص ${nextP}` : 'فتح الصفحة كاملة'}</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="openPageReader(${isTurn ? nextP : p}, '${escapeAttr(isTurn ? (followAyahs[0]?.key || '') : promptAyah.key)}')">${isTurn ? `فتح ص ${nextP}` : 'فتح الصفحة كاملة'}</button>
           ${!isTurn ? `<button type="button" class="btn btn-outline btn-sm" onclick="loadAyahQuizQuestion(true)">آية أخرى من الصفحة</button>` : ''}
         </div>
       `;
@@ -2059,7 +2059,7 @@ export function renderQuizCard() {
         <div style="font-size:0.78rem;color:var(--muted);">الحالة السابقة: ${statusArabic(pd.status)}</div>
 
         <div class="actions-row" style="justify-content:center;margin-top:14px;">
-          <button type="button" class="btn btn-soft btn-sm" onclick="quizDeps.openPageReader(${p})">فتح نص الصفحة للتحقق وتحديد الأخطاء</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="openPageReader(${p})">فتح نص الصفحة للتحقق وتحديد الأخطاء</button>
           ${(pd.note || muts.length || bms.length) && !quizState.showHint ? `<button type="button" class="btn btn-outline btn-sm" onclick="showQuizHint()">إظهار ملاحظاتي</button>` : ''}
         </div>
 

@@ -788,7 +788,7 @@ export function renderReview(resetLimit = false) {
           <h3>ما شاء الله! أتممت وردك اليومي (${doneToday} / ${target} صفحة)</h3>
           <p>بارك الله في حفظك ووقتك. يمكنك الاستمرار في التثبيت أو الانتقال إلى «اختبرني».</p>
         </div>
-        <button type="button" class="btn btn-soft btn-sm" onclick="wirdDeps.switchTab('quiz')">اختبر حفظك الآن</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="switchTab('quiz')">اختبر حفظك الآن</button>
       </div>
     ` : '';
   }
@@ -799,11 +799,11 @@ export function renderReview(resetLimit = false) {
   dirtyTabs.review = false;
 
   if (getUnitStats(1, 604).memorized === 0) {
-    container.innerHTML = `<div class="card empty-state">حدّد ما تحفظه أولاً، وسيظهر وردك هنا كل يوم.<div style="margin-top:12px;"><button type="button" class="btn btn-primary" onclick="wirdDeps.openQuickFill()">حدّد محفوظك</button></div></div>`;
+    container.innerHTML = `<div class="card empty-state">حدّد ما تحفظه أولاً، وسيظهر وردك هنا كل يوم.<div style="margin-top:12px;"><button type="button" class="btn btn-primary" onclick="openQuickFill()">حدّد محفوظك</button></div></div>`;
     return;
   }
   if (!top.length) {
-    container.innerHTML = `<div class="card empty-state"><div style="font-weight:800;font-size:0.95rem;color:var(--text);margin-bottom:4px;">أنهيت مراجعتك لليوم</div><p class="help-text">كل صفحاتك مثبّتة ولا توجد صفحات متأخرة اليوم.</p><div style="margin-top:12px;"><button type="button" class="btn btn-primary btn-sm" onclick="wirdDeps.switchTab('quiz')">اختبر حفظك الآن</button></div></div>`;
+    container.innerHTML = `<div class="card empty-state"><div style="font-weight:800;font-size:0.95rem;color:var(--text);margin-bottom:4px;">أنهيت مراجعتك لليوم</div><p class="help-text">كل صفحاتك مثبّتة ولا توجد صفحات متأخرة اليوم.</p><div style="margin-top:12px;"><button type="button" class="btn btn-primary btn-sm" onclick="switchTab('quiz')">اختبر حفظك الآن</button></div></div>`;
     return;
   }
 
