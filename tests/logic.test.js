@@ -664,7 +664,7 @@ test('Share Card RTL ratio and Arabic days pluralization helpers format cleanly 
   assert.equal(run(`formatArabicDays(11)`), '11 يوماً');
   assert.equal(run(`formatArabicDays(30)`), '30 يوماً');
   assert.equal(run(`formatArabicDays(-2)`), '0 أيام');
-  assert.equal(run(`isFeedbackConfigured()`), false);
+  assert.equal(run(`isFeedbackConfigured()`), true);
 });
 
 test('computeMapGridNavPage navigates 604-page RTL map grid cleanly and clamps bounds', () => {

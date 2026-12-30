@@ -27,7 +27,7 @@ import {
 } from './state.js';
 
 // ضع رابط نموذج الملاحظات هنا (Google Form أو Tally) — سطر واحد يحدّث جميع أزرار الملاحظات في التطبيق
-export const FEEDBACK_URL = 'https://forms.gle/REPLACE_WITH_YOUR_FORM_ID';
+export const FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSe-q-BzDt57yn5JsvFnh0sqqfZ-BdNSFuIOQ_0vxvBtm72Yjg/viewform';
 
 export let wakeLockSentinel = null;
 export let celebratedGoalDate = '';
@@ -66,62 +66,62 @@ let uiDeps = {
   getReaderTajweedMode: () => false,
   getReaderActiveTjRule: () => null,
   getReaderMobileTray: () => null,
-  clearMobileReaderTray: () => {},
-  setReaderReturnOrigin: () => {},
+  clearMobileReaderTray: () => { },
+  setReaderReturnOrigin: () => { },
   getMushafFocusMode: () => false,
-  setMushafFocusMode: () => {},
+  setMushafFocusMode: () => { },
   getMushafDrawerOpen: () => false,
   getListenerSession: () => ({ active: false }),
   getQuizState: () => null,
   getAudioState: () => ({ playing: false }),
   getActiveUnit: () => null,
-  applyPresetRange: () => {},
-  applyPreset110: () => {},
+  applyPresetRange: () => { },
+  applyPreset110: () => { },
   buildReviewQueue: () => [],
-  openPageReader: async () => {},
-  renderAll: () => {},
-  renderUnitModal: () => {},
-  syncReaderHeader: () => {},
-  renderReaderSheet: () => {},
-  syncReaderPaperUI: () => {},
-  syncReaderReturnBar: () => {},
-  syncMobileFloatingHud: () => {},
+  openPageReader: async () => { },
+  renderAll: () => { },
+  renderUnitModal: () => { },
+  syncReaderHeader: () => { },
+  renderReaderSheet: () => { },
+  syncReaderPaperUI: () => { },
+  syncReaderReturnBar: () => { },
+  syncMobileFloatingHud: () => { },
   isMushafDrawerVisible: () => false,
-  renderMushaf: () => {},
-  updateDrawerCurrentRowHighlight: () => {},
-  fitMushafToViewport: () => {},
-  renderReview: () => {},
-  syncQuizSetupUI: () => {},
-  renderRadarTab: () => {},
-  renderMutLibrary: () => {},
-  renderMyMutashabihat: () => {},
-  refreshReportPreview: () => {},
-  renderOfflineAudioManager: () => {},
-  stopAudioPlayback: () => {},
-  toggleFocusMode: () => {},
-  closeMushafDrawer: () => {},
-  openMushafDrawer: () => {},
-  setMushafMode: () => {},
-  closeReaderToolsSheet: () => {},
-  closeListenerSummary: () => {},
-  closeRadarDiffModal: () => {},
-  closeTafsirModal: () => {},
-  closeShareCardModal: () => {},
-  closeFullMapModal: () => {},
-  closeUnitModal: () => {},
-  closeQuickFill: () => {},
+  renderMushaf: () => { },
+  updateDrawerCurrentRowHighlight: () => { },
+  fitMushafToViewport: () => { },
+  renderReview: () => { },
+  syncQuizSetupUI: () => { },
+  renderRadarTab: () => { },
+  renderMutLibrary: () => { },
+  renderMyMutashabihat: () => { },
+  refreshReportPreview: () => { },
+  renderOfflineAudioManager: () => { },
+  stopAudioPlayback: () => { },
+  toggleFocusMode: () => { },
+  closeMushafDrawer: () => { },
+  openMushafDrawer: () => { },
+  setMushafMode: () => { },
+  closeReaderToolsSheet: () => { },
+  closeListenerSummary: () => { },
+  closeRadarDiffModal: () => { },
+  closeTafsirModal: () => { },
+  closeShareCardModal: () => { },
+  closeFullMapModal: () => { },
+  closeUnitModal: () => { },
+  closeQuickFill: () => { },
   getListenerCounts: () => ({ total: 0 }),
-  openListenerSummary: () => {},
-  cancelListenerMode: () => {},
-  closeTajweedExplain: () => {},
-  closeAyahEditor: () => {},
-  closeMobileReaderTray: () => {},
+  openListenerSummary: () => { },
+  cancelListenerMode: () => { },
+  closeTajweedExplain: () => { },
+  closeAyahEditor: () => { },
+  closeMobileReaderTray: () => { },
   normalizeTajweedClass: () => '',
   doesRuleMatchFilter: () => false,
-  renderTajweedExplain: () => {},
-  handleReaderAyahClick: () => {},
-  navigateReaderPage: () => {},
-  toggleReaderMask: () => {}
+  renderTajweedExplain: () => { },
+  handleReaderAyahClick: () => { },
+  navigateReaderPage: () => { },
+  toggleReaderMask: () => { }
 };
 
 export function initUiModule(deps = {}) {
@@ -147,7 +147,7 @@ export function getDismissedHints() {
 export function dismissHint(name) {
   const map = getDismissedHints();
   map[name] = 1;
-  try { localStorage.setItem(HINTS_STORAGE_KEY, JSON.stringify(map)); } catch {}
+  try { localStorage.setItem(HINTS_STORAGE_KEY, JSON.stringify(map)); } catch { }
   const el = document.getElementById('hint-' + name);
   if (el) el.style.display = 'none';
 }
@@ -215,7 +215,7 @@ export function onboardingStartReview() {
 export function haptic(pattern = 10) {
   try {
     if (navigator.vibrate) navigator.vibrate(pattern);
-  } catch {}
+  } catch { }
 }
 
 export async function acquireWakeLock() {
@@ -224,7 +224,7 @@ export async function acquireWakeLock() {
       wakeLockSentinel = await navigator.wakeLock.request('screen');
       wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
     }
-  } catch {}
+  } catch { }
 }
 
 export function releaseWakeLock() {
@@ -232,9 +232,9 @@ export function releaseWakeLock() {
     if (wakeLockSentinel) {
       const s = wakeLockSentinel;
       wakeLockSentinel = null;
-      s.release().catch(() => {});
+      s.release().catch(() => { });
     }
-  } catch {}
+  } catch { }
 }
 
 export function syncWakeLock() {
@@ -283,7 +283,7 @@ export function getStreakData() {
   for (let i = 6; i >= 0; i--) {
     const d = new Date(today);
     d.setDate(today.getDate() - i);
-    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const count = (state.dailyLog[key] || []).length;
     days.push({ key, letter: i === 0 ? 'اليوم' : arAbbr[d.getDay()], done: count > 0, count, isToday: i === 0 });
   }
@@ -295,7 +295,7 @@ export function getStreakData() {
     check.setDate(check.getDate() - 1);
   }
   for (let i = 0; i < 365; i++) {
-    const k = `${check.getFullYear()}-${String(check.getMonth()+1).padStart(2,'0')}-${String(check.getDate()).padStart(2,'0')}`;
+    const k = `${check.getFullYear()}-${String(check.getMonth() + 1).padStart(2, '0')}-${String(check.getDate()).padStart(2, '0')}`;
     if ((state.dailyLog[k] || []).length > 0) {
       streak++;
       check.setDate(check.getDate() - 1);
@@ -985,13 +985,13 @@ export function initLayers() {
     const openCount = layers.filter(l => l.classList.contains('open')).length;
     while (openCount > pushedDepth) {
       pushedDepth++;
-      try { history.pushState({ layer: 1, layerDepth: pushedDepth }, ''); } catch {}
+      try { history.pushState({ layer: 1, layerDepth: pushedDepth }, ''); } catch { }
     }
     if (openCount < pushedDepth) {
       const diff = pushedDepth - openCount;
       pushedDepth = openCount;
       ignorePopCount += diff;
-      try { history.go(-diff); } catch {}
+      try { history.go(-diff); } catch { }
     }
     syncLayerInertState();
   }
@@ -1063,85 +1063,85 @@ let _globalKeysBound = false;
 export function bindGlobalKeyboardShortcuts() {
   if (_globalKeysBound || typeof document === 'undefined') return;
   _globalKeysBound = true;
-// Desktop Keyboard Shortcuts (Esc, ArrowLeft/ArrowRight, Space in Reader)
-document.addEventListener('keydown', (e) => {
-  const tag = (document.activeElement?.tagName || '').toLowerCase();
-  const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+  // Desktop Keyboard Shortcuts (Esc, ArrowLeft/ArrowRight, Space in Reader)
+  document.addEventListener('keydown', (e) => {
+    const tag = (document.activeElement?.tagName || '').toLowerCase();
+    const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
 
-  if (e.key === 'Escape') { closeTopLayer(); return; }
+    if (e.key === 'Escape') { closeTopLayer(); return; }
 
-  if (typing) return;
-  if ((e.key === 'Enter' || e.code === 'Space') && tag === 'tajweed') {
-    e.preventDefault();
-    e.stopPropagation();
-    const tjEl = document.activeElement;
-    const ayahEl = tjEl.closest?.('.ayah-span');
-    const key = ayahEl?.dataset?.key;
-    const ruleKey = tjEl.dataset?.tj || uiDeps.normalizeTajweedClass(tjEl.getAttribute('class'));
-    const activeFilter = state.settings.tajweedFilter || 'all';
-    if (key && ruleKey && uiDeps.getReaderTajweedMode() && !uiDeps.getReaderMaskMode() && uiDeps.doesRuleMatchFilter(ruleKey, activeFilter)) {
-      const ayahObj = uiDeps.getReaderAyahs().find(a => a.key === key);
-      if (ayahObj) uiDeps.renderTajweedExplain(ayahObj, ruleKey, tjEl.textContent || '');
-    }
-    return;
-  }
-  if ((e.key === 'Enter' || e.code === 'Space') && document.activeElement?.classList.contains('ayah-span')) {
-    e.preventDefault();
-    const k = document.activeElement.dataset?.key;
-    if (k) uiDeps.handleReaderAyahClick(k, e, true);
-    return;
-  }
-  if (getActiveTabName() === 'mushaf' && !getActiveTopDialog() && uiDeps.getReaderPage() && !uiDeps.getListenerSession().active) {
-    if (e.key === 'ArrowLeft') { e.preventDefault(); uiDeps.navigateReaderPage(1); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); uiDeps.navigateReaderPage(-1); }
-    else if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (typing) return;
+    if ((e.key === 'Enter' || e.code === 'Space') && tag === 'tajweed') {
       e.preventDefault();
-      uiDeps.toggleFocusMode();
+      e.stopPropagation();
+      const tjEl = document.activeElement;
+      const ayahEl = tjEl.closest?.('.ayah-span');
+      const key = ayahEl?.dataset?.key;
+      const ruleKey = tjEl.dataset?.tj || uiDeps.normalizeTajweedClass(tjEl.getAttribute('class'));
+      const activeFilter = state.settings.tajweedFilter || 'all';
+      if (key && ruleKey && uiDeps.getReaderTajweedMode() && !uiDeps.getReaderMaskMode() && uiDeps.doesRuleMatchFilter(ruleKey, activeFilter)) {
+        const ayahObj = uiDeps.getReaderAyahs().find(a => a.key === key);
+        if (ayahObj) uiDeps.renderTajweedExplain(ayahObj, ruleKey, tjEl.textContent || '');
+      }
+      return;
     }
-    else if (e.code === 'Space' && tag !== 'button' && document.activeElement?.getAttribute('role') !== 'button') {
+    if ((e.key === 'Enter' || e.code === 'Space') && document.activeElement?.classList.contains('ayah-span')) {
       e.preventDefault();
-      uiDeps.toggleReaderMask();
+      const k = document.activeElement.dataset?.key;
+      if (k) uiDeps.handleReaderAyahClick(k, e, true);
+      return;
     }
-  }
-});
+    if (getActiveTabName() === 'mushaf' && !getActiveTopDialog() && uiDeps.getReaderPage() && !uiDeps.getListenerSession().active) {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); uiDeps.navigateReaderPage(1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); uiDeps.navigateReaderPage(-1); }
+      else if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        uiDeps.toggleFocusMode();
+      }
+      else if (e.code === 'Space' && tag !== 'button' && document.activeElement?.getAttribute('role') !== 'button') {
+        e.preventDefault();
+        uiDeps.toggleReaderMask();
+      }
+    }
+  });
 
 }
 let _pwaListenersBound = false;
 export function bindPwaAndSwListeners() {
   if (_pwaListenersBound || typeof window === 'undefined') return;
   _pwaListenersBound = true;
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  deferredInstallPrompt = e;
-  setInstallButton(!isStandalone());
-});
-
-// Not proof that an icon was created (a browser can fire this for a shortcut the launcher drops)
-window.addEventListener('appinstalled', () => {
-  deferredInstallPrompt = null;
-  setInstallButton(false);
-  showInstallHelp('ابحث عن أيقونة «أتقن» في جهازك. إن لم تظهر خلال دقيقة فافتح الرابط في Chrome وثبّته منه.');
-});
-
-
-window.addEventListener('load', () => setInstallButton(!isStandalone()));
-
-if ('serviceWorker' in navigator) {
-  const hadController = Boolean(navigator.serviceWorker.controller);
-  let swReloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || swReloaded) return;
-    swReloaded = true;
-    try { window.location.reload(); } catch {}
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    setInstallButton(!isStandalone());
   });
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
-      .then((reg) => { try { reg.update(); } catch {} })
-      .catch(() => {});
+
+  // Not proof that an icon was created (a browser can fire this for a shortcut the launcher drops)
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    setInstallButton(false);
+    showInstallHelp('ابحث عن أيقونة «أتقن» في جهازك. إن لم تظهر خلال دقيقة فافتح الرابط في Chrome وثبّته منه.');
   });
-}
 
 
-// ========================
+  window.addEventListener('load', () => setInstallButton(!isStandalone()));
+
+  if ('serviceWorker' in navigator) {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let swReloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || swReloaded) return;
+      swReloaded = true;
+      try { window.location.reload(); } catch { }
+    });
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+        .then((reg) => { try { reg.update(); } catch { } })
+        .catch(() => { });
+    });
+  }
+
+
+  // ========================
 }
 
