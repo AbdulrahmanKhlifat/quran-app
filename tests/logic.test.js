@@ -28,8 +28,8 @@ function loadApp(saved = {}, extraGlobals = {}) {
   ctx.addEventListener = () => {};
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const bundle = [
-    read('data.js'),
-    read('scripts/mutashabihat-core.js'),
+    read('js/data.js'),
+    read('js/mutashabihat-core.js'),
     stripEsmForVm(read('js/state.js')),
     stripEsmForVm(read('js/ui.js')),
     stripEsmForVm(read('js/tajweed.js')),
@@ -40,7 +40,7 @@ function loadApp(saved = {}, extraGlobals = {}) {
     stripEsmForVm(read('js/wird.js')),
     stripEsmForVm(read('js/backup.js')),
     stripEsmForVm(read('js/mushaf.js')),
-    stripEsmForVm(read('app.js'))
+    stripEsmForVm(read('js/main.js'))
   ].join('\n;\n');
   vm.runInContext(bundle, ctx);
   return {
@@ -1067,7 +1067,7 @@ test('Mutashabihat Radar integration: memorized-scope filtering, exact next-ayah
   assert.equal(run('resolveEffectiveRadarScope({ radarScope: "memorized" }, { 1: { status: "mastered" } })'), 'memorized');
 
   // 2. Memorized-scope filtering on real bundled radar graph (6:151 <-> 17:31 on pages 148 & 285)
-  const core = require('../scripts/mutashabihat-core');
+  const core = require('../js/mutashabihat-core');
   const byKey = new Map();
   for (const [p, tuples] of Object.entries(mushaf.pages)) {
     for (const t of tuples) {
@@ -1111,7 +1111,7 @@ test('Mutashabihat Radar integration: memorized-scope filtering, exact next-ayah
 
   // 3. sw.js precaches both mutashabihat-core.js and mutashabihat-radar.json while preserving offline audio cache
   const swSrc = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-  assert.ok(swSrc.includes('./scripts/mutashabihat-core.js'));
+  assert.ok(swSrc.includes('./js/mutashabihat-core.js'));
   assert.ok(swSrc.includes('./data/mutashabihat-radar.json'));
   assert.ok(swSrc.includes('k !== AUDIO_OFFLINE_CACHE'));
 });
@@ -1142,7 +1142,7 @@ test('Mobile polish: span-scoped Radar diff on 15:58 <-> 11:70 & hudHidden cache
   const { run } = loadApp();
   const mushaf = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'mushaf-uthmani-604.json'), 'utf8'));
   const radar = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'mutashabihat-radar.json'), 'utf8'));
-  const core = require('../scripts/mutashabihat-core');
+  const core = require('../js/mutashabihat-core');
 
   const findAyah = (key) => {
     for (const tuples of Object.values(mushaf.pages)) {
@@ -1340,13 +1340,16 @@ test('Drawer optimization: drawerCurrentOnly on page flips & single-row in-place
 });
 
 test('Waves 1-3 ES Modules: all js/*.js native Node ESM import, named-export check, missing-import scan, acyclic DAG, sw.js precache & window bridge coverage', async () => {
-  // 1. Dynamically discover EVERY module under js/*.js and import natively in Node
+  // 1. Dynamically discover EVERY ES feature module under js/*.js and import natively in Node
   const root = path.join(__dirname, '..');
-  const modPaths = fs.readdirSync(path.join(root, 'js'))
+  const nonLibJs = new Set(['data.js', 'mutashabihat-core.js', 'main.js']);
+  const allJsFiles = fs.readdirSync(path.join(root, 'js'))
     .filter(f => f.endsWith('.js'))
-    .sort()
+    .sort();
+  const modPaths = allJsFiles
+    .filter(f => !nonLibJs.has(f))
     .map(f => 'js/' + f);
-  assert.equal(modPaths.length, 10, `expected 10 modules under js/, got ${modPaths.join(', ')}`);
+  assert.equal(modPaths.length, 10, `expected 10 feature modules under js/, got ${modPaths.join(', ')}`);
 
   const exportedByRel = new Map();
   for (const rel of modPaths) {
@@ -1364,8 +1367,8 @@ test('Waves 1-3 ES Modules: all js/*.js native Node ESM import, named-export che
   assert.ok(exportedByRel.get('js/backup.js').has('generateAnalysisReport'));
   assert.ok(exportedByRel.get('js/mushaf.js').has('fitMushafToViewport'));
 
-  // 2. Strictly relative paths, exact named-export verification & acyclic dependency graph across all 7 ESM files
-  const moduleFiles = ['app.js', ...modPaths];
+  // 2. Strictly relative paths, exact named-export verification & acyclic dependency graph across all ESM files
+  const moduleFiles = ['js/main.js', ...modPaths];
   const edges = new Map();
   for (const rel of moduleFiles) {
     const src = fs.readFileSync(path.join(root, rel), 'utf8');
@@ -1453,13 +1456,15 @@ test('Waves 1-3 ES Modules: all js/*.js native Node ESM import, named-export che
   const missing = run(`(${JSON.stringify([...requiredHandlers])}).filter(fn => typeof window[fn] !== 'function')`);
   assert.deepEqual(missing, [], `Missing window bridge handlers: ${missing.join(', ')}`);
 
-  // 4. sw.js precaches all Wave 1 & Wave 2 ES modules & styles.css never puts contain:layout on .view-section (would trap position:fixed descendants)
+  // 4. sw.js precaches all js/*.js, css/styles.css & icons, and styles.css never puts contain:layout on .view-section
   const swSrc = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  for (const rel of modPaths) {
-    assert.ok(swSrc.includes('./' + rel), `sw.js missing precache entry for ./${rel}`);
+  for (const f of allJsFiles) {
+    assert.ok(swSrc.includes('./js/' + f), `sw.js missing precache entry for ./js/${f}`);
   }
-  const cssSrc = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  assert.ok(swSrc.includes('./css/styles.css'), 'sw.js missing precache entry for ./css/styles.css');
+  assert.ok(swSrc.includes('./assets/icon.png') && swSrc.includes('./assets/icon-192.png'), 'sw.js missing precache entries for ./assets/icon*.png');
+  const cssSrc = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
   const viewSecMatch = cssSrc.match(/\.view-section\s*\{[^}]*\}/);
-  assert.ok(viewSecMatch, '.view-section rule must exist in styles.css');
+  assert.ok(viewSecMatch, '.view-section rule must exist in css/styles.css');
   assert.ok(!/\bcontain\s*:\s*[^;]*(?:layout|paint|strict|content)/i.test(viewSecMatch[0]), '.view-section must NOT use contain: layout/paint/strict (traps position:fixed overlays)');
 });

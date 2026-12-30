@@ -617,8 +617,8 @@ export function syncMediaSession(item) {
         artist: getActiveReciterName(),
         album: 'أتقن — مقياس حفظ القرآن',
         artwork: [
-          { src: './icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: './icon.png', sizes: '512x512', type: 'image/png' }
+          { src: './assets/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: './assets/icon.png', sizes: '512x512', type: 'image/png' }
         ]
       });
     }

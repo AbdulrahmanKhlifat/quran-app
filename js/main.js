@@ -1,12 +1,12 @@
 // ========================
 // ATQIN (أتقن) — NATIVE ES MODULE ENTRY POINT & ORCHESTRATOR
-// Zero build step, strictly relative ./js/*.js imports, strictly acyclic 10-module DAG.
+// Zero build step, strictly relative ./*.js imports, strictly acyclic 10-module DAG.
 // ========================
 
 import {
   dirtyTabs, enterDemoMode, exitDemoMode, getLastReadPage, initStateModule,
   initStoragePersistenceGuard, markTabsDirty, purgeOldCaches, resolveInitialMushafPage, state
-} from './js/state.js';
+} from './state.js';
 
 import {
   applyTheme, buildRatingButtonsHtml, checkDailyGoalCelebration, closeDailyQuoteModal,
@@ -17,18 +17,18 @@ import {
   resetOnboardingDoneLabel, runNativeInstall, runToastUndo, showToast, splitFirstTwoWords,
   switchTab, syncDailyQuoteSettingUI, syncFeedbackVisibility, syncHintVisibility, syncWakeLock,
   toastWithUndo, toggleDailyQuoteSetting, toggleTheme, triggerPwaInstall
-} from './js/ui.js';
+} from './ui.js';
 
 import {
   closeTajweedExplain, doesRuleMatchFilter, initTajweedModule, normalizeTajweedClass,
   readerActiveTjRule, readerTajweedMode, renderTajweedExplain, setReaderTajweedMap,
   setTajweedFilter, toggleTajweedMode
-} from './js/tajweed.js';
+} from './tajweed.js';
 
 import {
   clearDrawerSearch, initSearchModule, jumpToSearchAyah, loadMoreDrawerAyahSearch, onSearchInput,
   setDrawerAyahSearchScope
-} from './js/search.js';
+} from './search.js';
 
 import {
   audioState, buildReciterOptionsHtml, cancelOfflineAudioDownload, changeReciter, clearAllOfflineSurahAudio, cycleAudioSpeed,
@@ -36,7 +36,7 @@ import {
   initReciterSelect, onAudioAyahRepeatChange, onAudioRangeChange, onAudioRangeRepeatChange,
   playSingleAyah, renderOfflineAudioManager, stepAudioAyah, stopAudioPlayback, syncAudioBarUI,
   toggleAudioBar, toggleAudioPlay
-} from './js/audio.js';
+} from './audio.js';
 
 import {
   addLibraryCategory, addLibraryItem, addManualMutashabih, closeRadarDiffModal,
@@ -45,7 +45,7 @@ import {
   radarGraphData, renderMutLibrary, renderMyMutashabihat, renderRadarTab, reviewMutPair,
   runSmartExtract, saveRadarPairToMyMut, selectRadarModalTwin, setMutSub, setRadarScope,
   setRadarTabType, syncRadarUI, toggleAllPreview, toggleRadarLayer, updatePreviewMutItem
-} from './js/radar.js';
+} from './radar.js';
 
 import {
   advanceAyahQuizReveal, flagBridgeOpeningAyah, gradeCleanupAyah, gradeEndingsQuiz, gradeMutQuiz,
@@ -55,7 +55,7 @@ import {
   revealMutQuizAnswer, revealNextPassageAyah, setQuizIncludeRadar, setQuizMode, setQuizShowSurah,
   showQuizHint, skipQuizQuestion, startErrorCleaningSession, startQuiz, switchQuizToPagesMode,
   syncQuizSetupUI
-} from './js/quiz.js';
+} from './quiz.js';
 
 import {
   applyBacklogSpread, buildReviewQueue, cancelKhatmahEdit, clearReviewDeferrals, editKhatmahPlan,
@@ -63,7 +63,7 @@ import {
   navigateWirdOrMushaf, quickReviewGrade, recordKhatmahPageReview, renderReview,
   returnToCurrentWirdPage, saveKhatmahPlan, setKhatmahQuickDays, setKhatmahScope, startWirdSession,
   syncKhatmahToDailyTarget, updateKhatmahPreview, updateSettings
-} from './js/wird.js';
+} from './wird.js';
 
 import {
   applyMultiQuickFill, applyPreset110, applyPresetRange, clearQuickFillSelection, clearQuranCache,
@@ -74,7 +74,7 @@ import {
   quickLinkMutashabih, refreshReportPreview, renderQuickFillSurahs, renderUnitModal, resetAllData,
   savePageNote, selectAllQuickFill, selectBrush, setMapFilter, setQuickFillTab, setSinglePageStatus,
   setUnitTool, shareAchievementCard, toggleQuickFillId, updateQuickFillSummary, updateStorageUsageUI
-} from './js/backup.js';
+} from './backup.js';
 
 import {
   adjustReaderFont, applyAudioTurnedPage, bundledMushafPages, cancelListenerMode,
@@ -99,7 +99,7 @@ import {
   toggleMutLinkManual, toggleReaderMask, toggleReaderMutPanel, toggleReaderPaper,
   toggleReaderToolsSheet, toggleReadingRibbon, updateDrawerCurrentRowHighlight,
   updateDrawerRowsInPlaceForPage
-} from './js/mushaf.js';
+} from './mushaf.js';
 
 function renderAll() {
   markTabsDirty();

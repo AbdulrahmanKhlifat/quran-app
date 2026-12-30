@@ -1,11 +1,11 @@
-const CACHE_NAME = 'atqin-cache-v49';
+const CACHE_NAME = 'atqin-cache-v50';
 const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './data.js',
-  './scripts/mutashabihat-core.js',
+  './css/styles.css',
+  './js/data.js',
+  './js/mutashabihat-core.js',
   './js/state.js',
   './js/ui.js',
   './js/tajweed.js',
@@ -16,12 +16,12 @@ const ASSETS = [
   './js/wird.js',
   './js/backup.js',
   './js/mushaf.js',
-  './app.js',
+  './js/main.js',
   './data/mushaf-uthmani-604.json',
   './data/mutashabihat-radar.json',
   './manifest.json',
-  './icon.png',
-  './icon-192.png',
+  './assets/icon.png',
+  './assets/icon-192.png',
   './fonts/amiri-400-arabic.woff2',
   './fonts/amiri-400-latin.woff2',
   './fonts/amiri-700-arabic.woff2',
@@ -31,7 +31,7 @@ const ASSETS = [
 ];
 
 // Atomic Cache-First strategy keyed strictly to CACHE_NAME:
-// Every shell file (index.html, styles.css, app.js, js/*.js, data.js, JSON, fonts) is precached
+// Every shell file (index.html, css/styles.css, js/*.js, JSON, fonts, assets) is precached
 // together during install with { cache: 'reload' } and served from the exact same CACHE_NAME,
 // guaranteeing instant startup and zero mixed-version ES modules across updates.
 self.addEventListener('install', (event) => {

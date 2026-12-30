@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./icon.png" alt="Atqin Logo" width="120" style="border-radius: 24px;" />
+  <img src="./assets/icon.png" alt="Atqin Logo" width="120" style="border-radius: 24px;" />
   <h1>أتقن (Atqin) — Quran Memorization & Mastery Tracker</h1>
   <p>
     <strong>An offline-first Progressive Web App (PWA) for tracking, testing, and retaining Quran memorization using a hybrid Surah/Page model and weighted spaced repetition.</strong>

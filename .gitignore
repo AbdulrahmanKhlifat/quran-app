@@ -1,0 +1,13 @@
+# Dependencies & OS noise
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Local agent / IDE tooling
+skills-lock.json
+AGENTS.md
+
+# Temporary QA / verification outputs
+audit-screenshots/
+*.tmp.png
+W[0-9]-*.png

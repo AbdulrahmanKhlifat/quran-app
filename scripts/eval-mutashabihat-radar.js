@@ -3,7 +3,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const core = require('./mutashabihat-core');
+const core = require('../js/mutashabihat-core');
 
 const ROOT = path.join(__dirname, '..');
 const MUSHAF_PATH = path.join(ROOT, 'data', 'mushaf-uthmani-604.json');
