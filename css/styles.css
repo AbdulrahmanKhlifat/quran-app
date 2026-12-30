@@ -1519,7 +1519,11 @@ svg { display: block; flex-shrink: 0; }
   border-radius: 4px;
 }
 .mushaf-page-15 .ayah-end {
-  margin-inline: 1px 2px;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', serif;
+  font-size: 1.04em;
+  font-weight: 400;
+  margin-inline: 0.08em 0.05em;
+  vertical-align: baseline;
 }
 .mushaf-page-15 .is-surah-line {
   display: flex;
@@ -1528,17 +1532,17 @@ svg { display: block; flex-shrink: 0; }
 }
 .mushaf-page-15 .surah-banner {
   width: 100%;
-  margin: 0.14em 0 0.24em;
-  padding: 0.15em 0.6em;
-  font-size: 0.84em;
-  line-height: 1.42;
+  margin: 0.08em 0 0.14em;
+  padding: 0.12em 0.55em;
+  font-size: 0.82em;
+  line-height: 1.36;
 }
 .mushaf-page-15 .basmala-line {
   font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', serif;
-  font-size: 0.96em;
-  line-height: var(--reader-lh, 1.92);
-  padding-top: 0.14em;
-  margin: 0 0 0.08em;
+  font-size: 0.94em;
+  line-height: var(--reader-lh, 1.88);
+  padding-top: 0.1em;
+  margin: 0 0 0.04em;
   text-align: center;
 }
 @media (min-width: 1024px) {
@@ -5351,16 +5355,16 @@ body.mushaf-focus-mode #wirdGradePrompt,
     overflow-x: hidden;
     overflow-y: hidden;
     contain: layout style;
-    padding: calc(54px + env(safe-area-inset-top, 0px)) 10px calc(120px + env(safe-area-inset-bottom, 0px));
+    padding: calc(52px + env(safe-area-inset-top, 0px)) 6px calc(116px + env(safe-area-inset-bottom, 0px));
     box-sizing: border-box;
   }
   body.tab-mushaf-active.has-demo-banner:not(.listener-fullscreen) #readerBody {
-    padding-top: calc(92px + env(safe-area-inset-top, 0px));
+    padding-top: calc(90px + env(safe-area-inset-top, 0px));
   }
-  /* Hidden-HUD Printed-Mushaf Safe Zone: slim margins so Quran fills ~86-90% of viewport */
+  /* Hidden-HUD Printed-Mushaf Safe Zone: slim margins so Quran fills ~90%+ of viewport */
   body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) #readerBody {
-    padding-top: calc(36px + env(safe-area-inset-top, 0px));
-    padding-bottom: calc(34px + env(safe-area-inset-bottom, 0px));
+    padding-top: calc(34px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
   }
   /* Subtle Printed-Mushaf Running Header & Footer (visible ONLY when HUD is hidden) */
   body.tab-mushaf-active:not(.listener-fullscreen) .mushaf-running-head {
@@ -5503,19 +5507,41 @@ body.mushaf-focus-mode #wirdGradePrompt,
     line-height: 1.72;
   }
   body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line {
-    padding: 2px 3px 4px;
+    padding: 0 2px;
+    margin-block: 0;
+  }
+  body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line:not(.has-opening-page) {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line.has-opening-page {
+    flex: 0 0 auto;
+    margin-block: auto;
+  }
+  body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line:not(.has-opening-page) .mushaf-page-15 {
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
+  body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line.is-fitting,
+  body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line.is-fitting .mushaf-page-15 {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+  }
+  body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line .ayah-end {
+    padding: 0 1px;
   }
   body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line .surah-banner {
-    font-size: 0.84em;
-    padding: 0.12em 0.55em;
-    margin: 0.1em 0 0.18em;
-    line-height: 1.38;
+    font-size: 0.80em;
+    padding: 0.09em 0.5em;
+    margin: 0.04em 0 0.1em;
+    line-height: 1.32;
   }
   body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line .basmala-line {
-    font-size: 0.94em;
-    padding-top: 0.12em;
-    margin-bottom: 0.06em;
-    line-height: var(--reader-lh, 1.85);
+    font-size: 0.92em;
+    padding-top: 0.06em;
+    margin-bottom: 0.02em;
+    line-height: var(--reader-lh, 1.82);
   }
 
   /* Floating Location & Quick-Tray Strip (just above Floating Rounded Dock) */

@@ -1118,6 +1118,28 @@ export function seededBinarySearchFitSize(minRem, maxRem, precision, seedRem, fi
   return Math.round(best * 100) / 100;
 }
 
+function applyLineCondensations(ayahLines, adjustments, baseRem, baseLh) {
+  if (!ayahLines || !ayahLines.length) return;
+  for (let i = 0; i < ayahLines.length; i++) {
+    const el = ayahLines[i];
+    el.style.wordSpacing = '';
+    el.style.fontSize = '';
+    el.style.lineHeight = '';
+  }
+  if (!Array.isArray(adjustments) || !adjustments.length) return;
+  const fixedLineHeight = `${(baseRem * baseLh).toFixed(3)}rem`;
+  for (let k = 0; k < adjustments.length; k++) {
+    const adj = adjustments[k];
+    const el = ayahLines[adj.idx];
+    if (!el) continue;
+    if (adj.ws) el.style.wordSpacing = adj.ws;
+    if (adj.scale && adj.scale < 1) {
+      el.style.fontSize = `${(baseRem * adj.scale).toFixed(3)}rem`;
+      el.style.lineHeight = fixedLineHeight;
+    }
+  }
+}
+
 export function fitMushafToViewport(forceRecalc = false) {
   const sheet = document.getElementById('mushafSheet');
   const body = document.getElementById('readerBody');
@@ -1136,7 +1158,7 @@ export function fitMushafToViewport(forceRecalc = false) {
   const radarOn = Boolean(state.settings.radarLayerEnabled && radarGraphData && !readerMaskMode && !listenerSession.active);
   const mutOn = Boolean(document.getElementById('readerMutBar')?.childElementCount);
   const flags = [
-    is15Line ? '15l-v2' : 'flow',
+    is15Line ? '15l-v3' : 'flow',
     tajweedOn ? 'tj' : '',
     radarOn ? 'rd' : '',
     mutOn ? (readerMutExpanded ? 'mutX' : 'mut') : '',
@@ -1147,11 +1169,14 @@ export function fitMushafToViewport(forceRecalc = false) {
 
   document.body?.classList?.remove('mushaf-manual-zoom');
 
+  const ayahLines = is15Line ? sheet.querySelectorAll('.mushaf-line.is-ayah-line') : null;
+
   // FAST PATH (ZERO layout reads / ZERO forced reflows on cache hit!)
   if (!forceRecalc && mushafFitCache.has(cacheKey)) {
     const cached = mushafFitCache.get(cacheKey);
     sheet.style.setProperty('--reader-font', cached.fontRem.toFixed(2) + 'rem');
     sheet.style.setProperty('--reader-lh', String(cached.lineHeight));
+    if (is15Line) applyLineCondensations(ayahLines, cached.lineAdjustments, cached.fontRem, cached.lineHeight);
     lastAutoFittedFontRem = cached.fontRem;
     return cached;
   }
@@ -1159,8 +1184,8 @@ export function fitMushafToViewport(forceRecalc = false) {
   if (body.clientHeight <= 0) return null;
 
   const cs = typeof getComputedStyle === 'function' ? getComputedStyle(body) : null;
-  const padTop = cs ? (parseFloat(cs.paddingTop) || 0) : 54;
-  const padBottom = cs ? (parseFloat(cs.paddingBottom) || 0) : 120;
+  const padTop = cs ? (parseFloat(cs.paddingTop) || 0) : 52;
+  const padBottom = cs ? (parseFloat(cs.paddingBottom) || 0) : 116;
   let siblingsH = 0;
   for (let i = 0; i < body.children.length; i++) {
     const ch = body.children[i];
@@ -1193,28 +1218,81 @@ export function fitMushafToViewport(forceRecalc = false) {
   const rootFontPx = (typeof getComputedStyle === 'function' && document.documentElement)
     ? (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
     : 16;
-  const ayahLines = is15Line ? sheet.querySelectorAll('.mushaf-line.is-ayah-line') : null;
-  const fitMinRem = is15Line ? 0.74 : MUSHAF_FIT_BOUNDS.minRem;
+  const fitMinRem = is15Line ? 0.82 : MUSHAF_FIT_BOUNDS.minRem;
+  const CONDENSE_SCALES = [0.96, 0.92, 0.89, 0.86];
+  const maxScaledLines = ayahLines ? Math.max(2, Math.ceil(ayahLines.length * 0.45)) : 0;
+
+  // Measure natural unstretched height during binary search
+  if (is15Line) sheet.classList.add('is-fitting');
+
+  let lastAcceptedAdjustments = [];
 
   const fitsAt = (rem, customLh = null) => {
     const lh = customLh != null ? customLh : computeAutoFitLineHeight(rem);
     sheet.style.setProperty('--reader-font', rem.toFixed(2) + 'rem');
     sheet.style.setProperty('--reader-lh', String(lh));
+    if (is15Line) applyLineCondensations(ayahLines, null, rem, lh);
+
+    // 1. Check horizontal single-line fit with per-line micro-condensation for outlier dense lines
+    const adjustments = [];
+    if (ayahLines && ayahLines.length) {
+      const linePx = rem * rootFontPx * lh;
+      const maxSingleLineH = linePx * 1.45;
+      const fixedLhCss = `${(rem * lh).toFixed(3)}rem`;
+      let scaledCount = 0;
+
+      for (let i = 0; i < ayahLines.length; i++) {
+        const lnEl = ayahLines[i];
+        const r0 = lnEl.getBoundingClientRect();
+        if (r0.height <= maxSingleLineH && lnEl.scrollWidth <= lnEl.clientWidth + 1) continue;
+
+        // Step A: gentle word-spacing condensation on this line only
+        let lineFits = false;
+        let chosenWs = '';
+        for (const ws of ['-0.04em', '-0.08em']) {
+          lnEl.style.wordSpacing = ws;
+          const rWs = lnEl.getBoundingClientRect();
+          if (rWs.height <= maxSingleLineH && lnEl.scrollWidth <= lnEl.clientWidth + 1) {
+            chosenWs = ws;
+            lineFits = true;
+            break;
+          }
+        }
+        if (lineFits) {
+          adjustments.push({ idx: i, ws: chosenWs, scale: 1 });
+          continue;
+        }
+
+        // Step B: gentle per-line font-size step-down (down to 0.86x) while preserving uniform line-height
+        if (scaledCount >= maxScaledLines) return false;
+        lnEl.style.wordSpacing = '-0.06em';
+        lnEl.style.lineHeight = fixedLhCss;
+        let chosenScale = 1;
+        for (let si = 0; si < CONDENSE_SCALES.length; si++) {
+          const sc = CONDENSE_SCALES[si];
+          lnEl.style.fontSize = `${(rem * sc).toFixed(3)}rem`;
+          const rSc = lnEl.getBoundingClientRect();
+          if (rSc.height <= maxSingleLineH && lnEl.scrollWidth <= lnEl.clientWidth + 1) {
+            chosenScale = sc;
+            lineFits = true;
+            break;
+          }
+        }
+        if (!lineFits) return false;
+        scaledCount++;
+        adjustments.push({ idx: i, ws: '-0.06em', scale: chosenScale });
+      }
+    }
+
+    // 2. Check vertical fit inside safe viewport zone (0px vertical scroll)
     const sheetH = sheet.scrollHeight;
     if (sheetH > availableH || body.scrollHeight > body.clientHeight) return false;
     if (sheetH >= availableH - 18) {
       const lastEl = sheet.lastElementChild;
       if (lastEl && lastEl.getBoundingClientRect().bottom > safeBottomLimit) return false;
     }
-    if (ayahLines && ayahLines.length) {
-      const linePx = rem * rootFontPx * lh;
-      const maxSingleLineH = linePx * 1.45;
-      for (let i = 0; i < ayahLines.length; i++) {
-        const lnEl = ayahLines[i];
-        const rect = lnEl.getBoundingClientRect();
-        if (rect.height > maxSingleLineH || lnEl.scrollWidth > lnEl.clientWidth + 1) return false;
-      }
-    }
+
+    lastAcceptedAdjustments = adjustments;
     return true;
   };
 
@@ -1223,30 +1301,28 @@ export function fitMushafToViewport(forceRecalc = false) {
     fitMinRem,
     MUSHAF_FIT_BOUNDS.maxRem,
     is15Line ? 0.02 : 0.04,
-    Math.max(fitMinRem, Math.min(MUSHAF_FIT_BOUNDS.maxRem, is15Line ? seedRem * 0.9 : seedRem)),
+    Math.max(fitMinRem, Math.min(MUSHAF_FIT_BOUNDS.maxRem, seedRem)),
     fitsAt
   );
   let bestLh = computeAutoFitLineHeight(bestRem);
-  sheet.style.setProperty('--reader-font', bestRem.toFixed(2) + 'rem');
-  sheet.style.setProperty('--reader-lh', String(bestLh));
-
-  if (is15Line && readerPage >= 3) {
-    // Gently distribute spare vertical height across the 15 lines (capped for visual harmony)
-    const curH = sheet.scrollHeight;
-    if (curH > 0 && curH < availableH - 24) {
-      const ratio = (availableH - 10) / curH;
-      const expandedLh = Math.min(2.38, Math.round(bestLh * ratio * 100) / 100);
-      if (expandedLh > bestLh + 0.04 && fitsAt(bestRem, expandedLh)) {
-        bestLh = expandedLh;
-      } else {
-        sheet.style.setProperty('--reader-lh', String(bestLh));
-      }
-    }
-  }
+  // Finalize styles + exact adjustments for bestRem
+  lastAcceptedAdjustments = [];
+  fitsAt(bestRem, bestLh);
+  let finalAdjustments = lastAcceptedAdjustments;
 
   if (bestRem <= fitMinRem && Math.max(sheet.scrollHeight, sheet.offsetHeight) > availableH) {
-    bestLh = 1.58;
+    bestLh = 1.60;
+    lastAcceptedAdjustments = [];
+    fitsAt(bestRem, bestLh);
+    finalAdjustments = lastAcceptedAdjustments;
+  }
+
+  if (is15Line) {
+    sheet.classList.remove('is-fitting');
+    // Re-apply cleanly after restoring flex space-between vertical distribution
+    sheet.style.setProperty('--reader-font', bestRem.toFixed(2) + 'rem');
     sheet.style.setProperty('--reader-lh', String(bestLh));
+    applyLineCondensations(ayahLines, finalAdjustments, bestRem, bestLh);
   }
 
   lastAutoFittedFontRem = bestRem;
@@ -1254,7 +1330,7 @@ export function fitMushafToViewport(forceRecalc = false) {
     const firstKey = mushafFitCache.keys().next().value;
     mushafFitCache.delete(firstKey);
   }
-  const result = { fontRem: bestRem, lineHeight: bestLh };
+  const result = { fontRem: bestRem, lineHeight: bestLh, lineAdjustments: finalAdjustments };
   mushafFitCache.set(cacheKey, result);
   return result;
 }
@@ -2538,7 +2614,7 @@ function build15LineSheetHtml(pageLines, ayahMeta) {
 
       if (m.stage === 0) {
         const segTxt = formatMushafDisplayHtml(escapeHtml(m.rawWords.slice(startIdx, endIdx).join(' ')));
-        const segBody = isLastSeg ? attachAyahEndMarker(segTxt, m.endMarkerBase) : segTxt;
+        const segBody = isLastSeg ? attachAyahEndMarker(segTxt, m.endMarker15Base) : segTxt;
         segsHtml += `${sep}<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} masked-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${segBody}</span>`;
       } else if (m.stage === 1) {
         const revealEnd = Math.max(startIdx, Math.min(endIdx, 2));
@@ -2549,15 +2625,15 @@ function build15LineSheetHtml(pageLines, ayahMeta) {
           const headHtml = formatMushafDisplayHtml(escapeHtml(revealedWords.join(' ')));
           const restFormatted = formatMushafDisplayHtml(escapeHtml(hiddenWords.join(' ')));
           stage1Html = isLastSeg
-            ? `${headHtml} ${attachMaskedRestWithEndMarker(restFormatted, m.endMarkerBase)}`
+            ? `${headHtml} ${attachMaskedRestWithEndMarker(restFormatted, m.endMarker15Base)}`
             : `${headHtml} <span class="ayah-hint-rest">${restFormatted}</span>`;
         } else if (revealedWords.length) {
           const headHtml = formatMushafDisplayHtml(escapeHtml(revealedWords.join(' ')));
-          stage1Html = isLastSeg ? attachAyahEndMarker(headHtml, m.endMarkerBase) : headHtml;
+          stage1Html = isLastSeg ? attachAyahEndMarker(headHtml, m.endMarker15Base) : headHtml;
         } else {
           const restFormatted = formatMushafDisplayHtml(escapeHtml(hiddenWords.join(' ')));
           stage1Html = isLastSeg
-            ? attachMaskedRestWithEndMarker(restFormatted, m.endMarkerBase)
+            ? attachMaskedRestWithEndMarker(restFormatted, m.endMarker15Base)
             : `<span class="ayah-hint-rest">${restFormatted}</span>`;
         }
         segsHtml += `${sep}<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} hinted-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${segRibbonMark}${stage1Html}</span>`;
@@ -2566,7 +2642,7 @@ function build15LineSheetHtml(pageLines, ayahMeta) {
           ? m.tjWords.slice(startIdx, endIdx).join(' ')
           : escapeHtml(m.rawWords.slice(startIdx, endIdx).join(' '));
         const formatted = formatMushafDisplayHtml(rawSegHtml);
-        const innerHtml = isLastSeg ? attachAyahEndMarker(formatted, m.endMarkerFull) : formatted;
+        const innerHtml = isLastSeg ? attachAyahEndMarker(formatted, m.endMarker15Full) : formatted;
         segsHtml += `${sep}<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.radarClass} ${m.listenerClass} ${m.activeClass} ${m.playClass}" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${segRibbonMark}${innerHtml}</span>`;
       }
     }
@@ -2635,20 +2711,24 @@ export function renderReaderSheet() {
       radarClass,
       stage,
       endMarkerBase: `<span class="ayah-end">﴿${ayahNumAr}﴾</span>`,
-      endMarkerFull: `<span class="ayah-end">﴿${ayahNumAr}﴾${radarDot}</span>`
+      endMarkerFull: `<span class="ayah-end">﴿${ayahNumAr}﴾${radarDot}</span>`,
+      // Compact native KFGQPC Madinah ornate rosette (bare Arabic-Indic digits ligature into 1 compact medallion)
+      endMarker15Base: `<span class="ayah-end ayah-end-hafs" aria-label="آية ${a.ayah}">${ayahNumAr}</span>`,
+      endMarker15Full: `<span class="ayah-end ayah-end-hafs" aria-label="آية ${a.ayah}">${ayahNumAr}${radarDot}</span>`
     };
   });
 
   const pageLines = bundledMushafLines?.[String(readerPage)];
   if (canUse15LineLayout(pageLines, ayahMeta)) {
     sheet.classList.add('is-15line');
+    sheet.classList.toggle('has-opening-page', readerPage === 1 || readerPage === 2);
     sheet.innerHTML = build15LineSheetHtml(pageLines, ayahMeta);
     fitMushafToViewport();
     return;
   }
 
   // Safe fallback: classic continuous flow layout if mushaf-lines-604.json is unavailable
-  sheet.classList.remove('is-15line');
+  sheet.classList.remove('is-15line', 'has-opening-page', 'is-fitting');
   let html = '';
   let lastSurah = null;
 
