@@ -31,11 +31,15 @@ function loadApp(saved = {}, extraGlobals = {}) {
     read('data.js'),
     read('scripts/mutashabihat-core.js'),
     stripEsmForVm(read('js/state.js')),
+    stripEsmForVm(read('js/ui.js')),
+    stripEsmForVm(read('js/tajweed.js')),
     stripEsmForVm(read('js/search.js')),
     stripEsmForVm(read('js/audio.js')),
     stripEsmForVm(read('js/radar.js')),
     stripEsmForVm(read('js/quiz.js')),
     stripEsmForVm(read('js/wird.js')),
+    stripEsmForVm(read('js/backup.js')),
+    stripEsmForVm(read('js/mushaf.js')),
     stripEsmForVm(read('app.js'))
   ].join('\n;\n');
   vm.runInContext(bundle, ctx);
@@ -1335,21 +1339,30 @@ test('Drawer optimization: drawerCurrentOnly on page flips & single-row in-place
   assert.deepEqual(res.afterBulk, { dataDirty: true });
 });
 
-test('Wave 1 & Wave 2 ES Modules: native Node ESM import, named-export check, relative-only specifiers, zero circular deps & full window bridge coverage', async () => {
-  // 1. Native ESM imports succeed cleanly in Node for all 6 modules
+test('Waves 1-3 ES Modules: all js/*.js native Node ESM import, named-export check, missing-import scan, acyclic DAG, sw.js precache & window bridge coverage', async () => {
+  // 1. Dynamically discover EVERY module under js/*.js and import natively in Node
   const root = path.join(__dirname, '..');
-  const modPaths = ['js/state.js', 'js/search.js', 'js/audio.js', 'js/radar.js', 'js/quiz.js', 'js/wird.js'];
+  const modPaths = fs.readdirSync(path.join(root, 'js'))
+    .filter(f => f.endsWith('.js'))
+    .sort()
+    .map(f => 'js/' + f);
+  assert.equal(modPaths.length, 10, `expected 10 modules under js/, got ${modPaths.join(', ')}`);
+
   const exportedByRel = new Map();
   for (const rel of modPaths) {
     const mod = await import('../' + rel);
     exportedByRel.set(rel, new Set(Object.keys(mod)));
   }
   assert.ok(exportedByRel.get('js/state.js').has('loadState'));
+  assert.ok(exportedByRel.get('js/ui.js').has('switchTab'));
+  assert.ok(exportedByRel.get('js/tajweed.js').has('parseTajweedFilters'));
   assert.ok(exportedByRel.get('js/search.js').has('searchAllOfflineAyahs'));
   assert.ok(exportedByRel.get('js/audio.js').has('createAudioPrefetchCache'));
   assert.ok(exportedByRel.get('js/radar.js').has('renderRadarDiffPairHtml'));
   assert.ok(exportedByRel.get('js/quiz.js').has('buildRecitationPassage'));
   assert.ok(exportedByRel.get('js/wird.js').has('buildReviewQueue'));
+  assert.ok(exportedByRel.get('js/backup.js').has('generateAnalysisReport'));
+  assert.ok(exportedByRel.get('js/mushaf.js').has('fitMushafToViewport'));
 
   // 2. Strictly relative paths, exact named-export verification & acyclic dependency graph across all 7 ESM files
   const moduleFiles = ['app.js', ...modPaths];
@@ -1383,7 +1396,7 @@ test('Wave 1 & Wave 2 ES Modules: native Node ESM import, named-export check, re
   }
   for (const f of moduleFiles) dfs(f);
 
-  // 2b. Verify no ESM file calls an exported function from another module without importing it
+  // 2b. Verify no ESM file calls an exported function OR references an exported state variable from another module without importing it
   for (const rel of moduleFiles) {
     const src = fs.readFileSync(path.join(root, rel), 'utf8');
     const localImports = new Set();
@@ -1393,18 +1406,25 @@ test('Wave 1 & Wave 2 ES Modules: native Node ESM import, named-export check, re
     const localDefs = new Set();
     for (const m of src.matchAll(/^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/gm)) localDefs.add(m[1]);
     for (const m of src.matchAll(/^(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/gm)) localDefs.add(m[1]);
-    const bodyOnly = src.replace(/^\s*import\s+[\s\S]*?\s+from\s+['"][^'"]+['"];?\s*$/gm, '');
-    const missingCalls = [];
+    const bodyOnly = src
+      .replace(/^\s*import\s+[\s\S]*?\s+from\s+['"][^'"]+['"];?\s*$/gm, '')
+      .replace(/\bon(?:click|change|input|submit|keydown|keyup|focus|blur)="[^"]*"/gi, '')
+      .replace(/\/\/[^\n]*/g, '');
+    const missingRefs = [];
     for (const [modRel, exSet] of exportedByRel.entries()) {
       if (modRel === rel) continue;
       for (const sym of exSet) {
         if (localImports.has(sym) || localDefs.has(sym)) continue;
-        // Look for direct bare function calls `sym(` (not property access `.sym(` and not in strings/comments)
         const callRe = new RegExp(`(?<![.\\w$'"\`])\\b${sym}\\s*\\(`);
-        if (callRe.test(bodyOnly)) missingCalls.push(`${sym} (from ${modRel})`);
+        if (callRe.test(bodyOnly)) {
+          missingRefs.push(`${sym}() (from ${modRel})`);
+        } else if (/^(?:reader|mushaf|audio|quiz|wird|radar|listener|bundled|hydrated|offline|dirty|onboarding|fullMap|activeUnit|unitTool|currentBrush|selectedDetail|tafsir|wakeLock|celebrated|deferredInstall|MODAL_Z|FEEDBACK_|BUNDLED_|QURAN_|TAJWEED_|STORAGE_|LAST_PAGE|HINTS_|AUDIO_|RADAR_)/.test(sym)) {
+          const varRe = new RegExp(`(?<![.\\w$'"\`])\\b${sym}\\b(?!\\s*:)`);
+          if (varRe.test(bodyOnly)) missingRefs.push(`${sym} (from ${modRel})`);
+        }
       }
     }
-    assert.deepEqual(missingCalls, [], `${rel} calls module exports without importing them: ${missingCalls.join(', ')}`);
+    assert.deepEqual(missingRefs, [], `${rel} references module exports without importing them: ${missingRefs.join(', ')}`);
   }
 
   // 3. Every inline HTML/template handler function exists on window bridge

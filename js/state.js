@@ -9,12 +9,17 @@ export const TAJWEED_CACHE_KEY = 'miqyas_tajweed_cache_v2';
 export const LAST_PAGE_KEY = 'miqyas_last_page_v1';
 export const HINTS_STORAGE_KEY = 'atqin_hints_v1';
 export const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
+export const QURAN_CACHE_MAX = 65;
+export const TAJWEED_CACHE_MAX = 40;
+export const TAJWEED_CACHE_MS = 7 * 86400000; // Quran Foundation terms: keep their content one week at most
 
 export const getSurahsTable = () => (typeof SURAHS !== 'undefined' ? SURAHS : (globalThis.SURAHS || []));
 export const getJuzsTable = () => (typeof JUZS !== 'undefined' ? JUZS : (globalThis.JUZS || []));
 export const getMutLibrary = () => (typeof MUTASHABIHAT_LIBRARY !== 'undefined' ? MUTASHABIHAT_LIBRARY : (globalThis.MUTASHABIHAT_LIBRARY || []));
 export const getBookmarkReasons = () => (typeof BOOKMARK_REASONS !== 'undefined' ? BOOKMARK_REASONS : (globalThis.BOOKMARK_REASONS || {}));
 export const getTajweedSubtypes = () => (typeof TAJWEED_SUBTYPES !== 'undefined' ? TAJWEED_SUBTYPES : (globalThis.TAJWEED_SUBTYPES || {}));
+export const getTajweedRules = () => (typeof TAJWEED_RULES !== 'undefined' ? TAJWEED_RULES : (globalThis.TAJWEED_RULES || {}));
+export const getDailyQuranQuotes = () => (typeof DAILY_QURAN_QUOTES !== 'undefined' ? DAILY_QURAN_QUOTES : (globalThis.DAILY_QURAN_QUOTES || []));
 
 let stateDeps = {
   showToast: () => {},
@@ -720,6 +725,64 @@ export function saveLastReadPage(p) {
   if (state && state.settings) state.settings.lastReadPage = page;
   try { localStorage.setItem(LAST_PAGE_KEY, String(page)); } catch {}
   if (!isDemoMode) scheduleNavSave(page, 450);
+}
+
+// --- LocalStorage LRU cache helpers (shared by Mushaf, Tajweed & Backup Storage UI) ---
+export function _readCacheObj(storageKey) {
+  try {
+    if (typeof localStorage === 'undefined') return {};
+    const parsed = JSON.parse(localStorage.getItem(storageKey) || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch { return {}; }
+}
+
+export function _writeCacheLRU(storageKey, maxEntries, pageNum, value) {
+  if (typeof localStorage === 'undefined') return;
+  const k = String(pageNum);
+  const cache = _readCacheObj(storageKey);
+  if (Object.prototype.hasOwnProperty.call(cache, k)) delete cache[k];
+  cache[k] = value;
+  const keys = Object.keys(cache);
+  while (keys.length > maxEntries) {
+    delete cache[keys.shift()];
+  }
+  while (keys.length >= 0) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(cache));
+      return;
+    } catch {
+      if (!keys.length) return;
+      delete cache[keys.shift()];
+    }
+  }
+}
+
+export function _touchCacheLRU(storageKey, pageNum) {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const cache = _readCacheObj(storageKey);
+    const k = String(pageNum);
+    if (!Object.prototype.hasOwnProperty.call(cache, k)) return null;
+    const val = cache[k];
+    const keys = Object.keys(cache);
+    if (keys[keys.length - 1] !== k) {
+      delete cache[k];
+      cache[k] = val;
+      try { localStorage.setItem(storageKey, JSON.stringify(cache)); } catch {}
+    }
+    return val;
+  } catch { return null; }
+}
+
+export function savePageToCache(pageNum, ayahs) { _writeCacheLRU(QURAN_CACHE_KEY, QURAN_CACHE_MAX, pageNum, ayahs); }
+export function saveTajweedToCache(pageNum, map) { _writeCacheLRU(TAJWEED_CACHE_KEY, TAJWEED_CACHE_MAX, pageNum, { at: Date.now(), map }); }
+export function purgeOldCaches() {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    ['miqyas_quran_page_cache_v1', 'miqyas_tajweed_cache_v1'].forEach(k => localStorage.removeItem(k));
+    const fresh = Object.entries(_readCacheObj(TAJWEED_CACHE_KEY)).filter(([, v]) => Date.now() - v.at < TAJWEED_CACHE_MS);
+    localStorage.setItem(TAJWEED_CACHE_KEY, JSON.stringify(Object.fromEntries(fresh)));
+  } catch {}
 }
 
 export function initStoragePersistenceGuard() {
