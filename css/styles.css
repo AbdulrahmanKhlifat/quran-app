@@ -1580,6 +1580,9 @@ svg { display: block; flex-shrink: 0; }
 }
 
 /* KFGQPC QCF V1 (1405H Madinah Print) Page Typography */
+.mushaf-page-qcf .mushaf-line {
+  overflow: visible;
+}
 .mushaf-page-qcf .surah-banner {
   width: var(--qcf-content-w, 100%);
   max-width: 100%;
@@ -1588,6 +1591,9 @@ svg { display: block; flex-shrink: 0; }
 }
 .mushaf-page-qcf .mushaf-line.is-ayah-line {
   font-family: var(--qcf-font, 'KFGQPC Uthmanic Script HAFS', 'Amiri', serif);
+  color: #0a0a0a;
+  -webkit-text-stroke: 0.22px currentColor;
+  paint-order: stroke fill;
   white-space: nowrap;
   text-align: center;
   text-align-last: center;
@@ -1595,7 +1601,15 @@ svg { display: block; flex-shrink: 0; }
   justify-content: center;
   align-items: center;
   direction: rtl;
-  line-height: var(--reader-lh, 1.56);
+  line-height: var(--reader-lh, 1.32);
+}
+[data-theme="dark"] .mushaf-sheet:not(.paper-cream) .mushaf-page-qcf .mushaf-line.is-ayah-line {
+  color: var(--text);
+  -webkit-text-stroke: 0;
+}
+.mushaf-page-qcf .ayah-span.masked-ayah,
+.mushaf-page-qcf .ayah-hint-rest {
+  -webkit-text-stroke: 0;
 }
 .mushaf-page-qcf .ayah-span {
   display: inline;
@@ -1607,6 +1621,7 @@ svg { display: block; flex-shrink: 0; }
   font-family: inherit;
   font-size: 1em;
   font-weight: 400;
+  -webkit-text-stroke: 0;
   margin-inline: 0;
   vertical-align: baseline;
   color: #735412;
@@ -5461,7 +5476,7 @@ body.mushaf-focus-mode #wirdGradePrompt,
     overflow-x: hidden;
     overflow-y: hidden;
     contain: layout style;
-    padding: calc(52px + env(safe-area-inset-top, 0px)) 6px calc(122px + env(safe-area-inset-bottom, 0px));
+    padding: calc(52px + env(safe-area-inset-top, 0px)) 4px calc(122px + env(safe-area-inset-bottom, 0px));
     box-sizing: border-box;
   }
   body.tab-mushaf-active.has-demo-banner:not(.listener-fullscreen) #readerBody {
@@ -5615,6 +5630,9 @@ body.mushaf-focus-mode #wirdGradePrompt,
   body.tab-mushaf-active:not(.listener-fullscreen) #mushafSheet.is-15line {
     padding: 0 2px;
     margin-block: 0;
+  }
+  body.tab-mushaf-active:not(.listener-fullscreen) #mushafSheet.is-qcf {
+    padding: 0 1px;
   }
   body.tab-mushaf-active:not(.listener-fullscreen) #mushafSheet.is-15line:not(.has-opening-page) {
     flex: 1 1 auto;

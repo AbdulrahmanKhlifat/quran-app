@@ -1272,7 +1272,7 @@ export function fitMushafToViewport(forceRecalc = false) {
   const radarOn = Boolean(state.settings.radarLayerEnabled && radarGraphData && !readerMaskMode && !listenerSession.active);
   const mutOn = Boolean(document.getElementById('readerMutBar')?.childElementCount);
   const flags = [
-    isQcf ? 'qcf-v2' : (is15Line ? '15l-v3' : 'flow'),
+    isQcf ? 'qcf-v3' : (is15Line ? '15l-v3' : 'flow'),
     tajweedOn ? 'tj' : '',
     radarOn ? 'rd' : '',
     mutOn ? (readerMutExpanded ? 'mutX' : 'mut') : '',
@@ -1347,12 +1347,12 @@ export function fitMushafToViewport(forceRecalc = false) {
   sheet.style.removeProperty('--qcf-content-w');
   if (is15Line) sheet.classList.add('is-fitting');
 
-  // Dedicated QCF V1 Auto-Fit (width-driven with compact min line-height 1.48):
-  // All 15 lines share uniform calligraphic width (~14.58em), so font size scales cleanly to fill
-  // ~94-96% of mobile viewport width, aligns .surah-banner to exact line width, and fills vertical height.
+  // Dedicated QCF V1 Auto-Fit (width-driven with compact min line-height 1.05):
+  // QCF V1 fonts already bake generous vertical ascender/descender padding into glyph metrics,
+  // so 1.05 lets font-size scale to ~95-96% of viewport width even when HUD + browser chrome are open.
   if (isQcf) {
     const isOpening = readerPage === 1 || readerPage === 2;
-    const qcfMinLh = isOpening ? 1.72 : 1.48;
+    const qcfMinLh = isOpening ? 1.42 : 1.05;
     const sheetCs = typeof getComputedStyle === 'function' ? getComputedStyle(sheet) : null;
     const sheetPadX = sheetCs ? ((parseFloat(sheetCs.paddingLeft) || 0) + (parseFloat(sheetCs.paddingRight) || 0)) : 4;
     const maxLineW = Math.max(180, sheet.clientWidth - sheetPadX - 1);

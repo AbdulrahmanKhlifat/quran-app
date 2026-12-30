@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atqin-cache-v58';
+const CACHE_NAME = 'atqin-cache-v59';
 const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
 const QCF_FONT_CACHE = 'atqin-qcf-fonts-v1';
 const ASSETS = [
