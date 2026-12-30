@@ -3212,14 +3212,14 @@ tajweed { color: inherit; border-radius: 3px; cursor: pointer; }
   z-index: 130;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 200ms var(--ease-out);
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .mushaf-drawer-backdrop.open {
   opacity: 1;
   pointer-events: auto;
 }
 
-/* Mobile & Tablet (< 1024px): Right-side RTL Slide-Over Drawer */
+/* Mobile & Tablet (< 1024px): Right-side RTL GPU-Composited Slide-Over Drawer */
 .mushaf-drawer {
   position: fixed;
   top: 0;
@@ -3232,16 +3232,17 @@ tajweed { color: inherit; border-radius: 3px; cursor: pointer; }
   z-index: 135;
   display: flex;
   flex-direction: column;
-  transform: translateX(102%);
+  contain: layout style paint;
+  transform: translate3d(102%, 0, 0);
   visibility: hidden;
-  transition: transform 240ms var(--ease-out), visibility 240ms;
-  box-shadow: -8px 0 32px rgba(0, 0, 0, 0.18);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), visibility 220ms;
+  box-shadow: -8px 0 28px rgba(0, 0, 0, 0.18);
   padding-top: env(safe-area-inset-top, 0px);
 }
 .mushaf-drawer.open {
-  transform: translateX(0);
+  transform: translate3d(0, 0, 0);
   visibility: visible;
-  transition: transform 240ms var(--ease-out), visibility 0s;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
 }
 
 .mushaf-drawer-head {
@@ -3666,6 +3667,7 @@ tajweed { color: inherit; border-radius: 3px; cursor: pointer; }
     width: 100%;
     height: calc(100dvh - 96px);
     max-height: calc(100dvh - 96px);
+    contain: layout style;
     transform: none !important;
     visibility: visible !important;
     z-index: 10;

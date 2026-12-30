@@ -738,7 +738,8 @@ function mergeBackup(cur, inc) {
 
 let appStateVersion = 1;
 const dirtyTabs = {
-  drawer: true,
+  drawerDataDirty: true,
+  drawerCurrentOnly: false,
   review: true,
   quiz: true,
   mutashabihat: true,
@@ -747,11 +748,13 @@ const dirtyTabs = {
 const renderedMutSubVersion = { radar: 0, lib: 0, my: 0 };
 let _pendingNavSaveTimer = null;
 let _pendingNavPage = null;
+let _drawerRowsMeta = [];
 
 function markTabsDirty(tabs = null) {
   appStateVersion++;
   if (!tabs) {
-    dirtyTabs.drawer = true;
+    dirtyTabs.drawerDataDirty = true;
+    dirtyTabs.drawerCurrentOnly = false;
     dirtyTabs.review = true;
     dirtyTabs.quiz = true;
     dirtyTabs.mutashabihat = true;
@@ -787,7 +790,7 @@ function scheduleNavSave(page, delayMs = 450) {
   }, delayMs);
 }
 
-function saveState(markDirty = true) {
+function saveState(markDirty = true, opts = null) {
   if (_pendingNavSaveTimer !== null) {
     clearTimeout(_pendingNavSaveTimer);
     _pendingNavSaveTimer = null;
@@ -797,7 +800,14 @@ function saveState(markDirty = true) {
     _pendingNavPage = null;
     try { localStorage.setItem(LAST_PAGE_KEY, String(p)); } catch {}
   }
-  if (markDirty) markTabsDirty();
+  if (markDirty) {
+    const singleP = opts && isPageNumber(opts.singlePage) ? Number(opts.singlePage) : 0;
+    if (singleP && updateDrawerRowsInPlaceForPage(singleP)) {
+      markTabsDirty(['review', 'quiz', 'mutashabihat', 'backup']);
+    } else {
+      markTabsDirty();
+    }
+  }
   if (isDemoMode) return; // Never overwrite real user localStorage while in Demo Mode!
   const payload = JSON.stringify(state);
   try {
@@ -917,7 +927,7 @@ function setPageData(p, patch, logToday = false, skipSave = false) {
       delete state.reviewDeferrals[key];
     }
   }
-  if (!skipSave) saveState();
+  if (!skipSave) saveState(true, { singlePage: Number(p) });
 }
 
 function removePageFromTodayLog(p) {
@@ -1193,13 +1203,20 @@ function syncMushafDrawerA11y() {
 }
 
 function scrollCurrentRowIntoView() {
-  requestAnimationFrame(() => {
-    const cur = document.querySelector('#mushafDrawer .mushaf-row.is-current');
-    if (cur && typeof cur.scrollIntoView === 'function') {
-      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      cur.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
+  const listWrap = document.getElementById('mushafDrawerList');
+  if (!listWrap) return;
+  let activeIdx = -1;
+  for (let i = 0; i < _drawerRowsMeta.length; i++) {
+    if (_drawerRowsMeta[i].isCurrent) {
+      activeIdx = i;
+      break;
     }
-  });
+  }
+  if (activeIdx < 0) return;
+  // Direct scrollTop calculation avoids synchronous layout reads & smooth-scroll animation jank during slide-in
+  const ROW_STRIDE_PX = 71;
+  const targetTop = Math.max(0, activeIdx * ROW_STRIDE_PX - 150);
+  listWrap.scrollTop = targetTop;
 }
 
 const HUD_TAP_HINT_KEY = 'atqin_hud_tap_hint_seen';
@@ -1210,8 +1227,21 @@ function isMushafDrawerVisible() {
 }
 
 function updateDrawerCurrentRowHighlight(pageNum) {
+  dirtyTabs.drawerCurrentOnly = false;
+  if (!pageNum) return;
+  if (_drawerRowsMeta.length) {
+    for (let i = 0; i < _drawerRowsMeta.length; i++) {
+      const m = _drawerRowsMeta[i];
+      const isCur = pageNum >= m.start && pageNum <= m.end;
+      if (isCur !== m.isCurrent) {
+        m.isCurrent = isCur;
+        m.el.classList.toggle('is-current', isCur);
+      }
+    }
+    return;
+  }
   const grid = document.getElementById('mushafGrid');
-  if (!grid || !pageNum) return;
+  if (!grid) return;
   const rows = grid.children;
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
@@ -1228,13 +1258,13 @@ function updateDrawerCurrentRowHighlight(pageNum) {
 function openMushafDrawer(focusTargetId = 'mushafDrawerCloseBtn') {
   if (mushafFocusMode) toggleFocusMode(false);
   if (readerToolsOpen) closeReaderToolsSheet();
+  const grid = document.getElementById('mushafGrid');
+  const needsFullRender = dirtyTabs.drawerDataDirty || !grid || !grid.children.length;
+
   if (isDesktopDrawerMode()) {
     desktopSidebarCollapsed = false;
-    if (dirtyTabs.drawer || !document.getElementById('mushafGrid')?.children?.length) {
-      renderMushaf();
-    } else {
-      updateDrawerCurrentRowHighlight(readerPage);
-    }
+    if (needsFullRender) renderMushaf();
+    else if (dirtyTabs.drawerCurrentOnly) updateDrawerCurrentRowHighlight(readerPage);
     syncMushafDrawerA11y();
     scrollCurrentRowIntoView();
     if (focusTargetId === 'searchInput') {
@@ -1248,16 +1278,26 @@ function openMushafDrawer(focusTargetId = 'mushafDrawerCloseBtn') {
   }
   mushafDrawerOpener = document.activeElement;
   mushafDrawerOpen = true;
-  if (dirtyTabs.drawer || !document.getElementById('mushafGrid')?.children?.length) {
-    renderMushaf();
+
+  if (!needsFullRender) {
+    // Instant O(1) path: 0 innerHTML rebuild, 0 layout reads, pure GPU slide-in!
+    if (dirtyTabs.drawerCurrentOnly) updateDrawerCurrentRowHighlight(readerPage);
+    syncMushafDrawerA11y();
+    requestAnimationFrame(() => {
+      if (!mushafDrawerOpen) return;
+      scrollCurrentRowIntoView();
+      document.getElementById(focusTargetId || 'mushafDrawerCloseBtn')?.focus({ preventScroll: true });
+    });
   } else {
-    updateDrawerCurrentRowHighlight(readerPage);
+    // Unwarmed / bulk-mutated fallback: open drawer shell first so slide-in starts on frame 1, then populate
+    syncMushafDrawerA11y();
+    requestAnimationFrame(() => {
+      if (!mushafDrawerOpen) return;
+      renderMushaf();
+      scrollCurrentRowIntoView();
+      document.getElementById(focusTargetId || 'mushafDrawerCloseBtn')?.focus({ preventScroll: true });
+    });
   }
-  syncMushafDrawerA11y();
-  scrollCurrentRowIntoView();
-  const focusEl = () => document.getElementById(focusTargetId || 'mushafDrawerCloseBtn')?.focus({ preventScroll: true });
-  focusEl();
-  requestAnimationFrame(focusEl);
 }
 
 function openDrawerAndFocusSearch() {
@@ -1281,8 +1321,12 @@ function closeMushafDrawer() {
 function toggleMushafDrawer(force) {
   if (isDesktopDrawerMode()) {
     desktopSidebarCollapsed = typeof force === 'boolean' ? !force : !desktopSidebarCollapsed;
-    if (!desktopSidebarCollapsed && (dirtyTabs.drawer || !document.getElementById('mushafGrid')?.children?.length)) {
-      renderMushaf();
+    if (!desktopSidebarCollapsed) {
+      if (dirtyTabs.drawerDataDirty || !document.getElementById('mushafGrid')?.children?.length) {
+        renderMushaf();
+      } else if (dirtyTabs.drawerCurrentOnly) {
+        updateDrawerCurrentRowHighlight(readerPage);
+      }
     }
     syncMushafDrawerA11y();
     if (!desktopSidebarCollapsed) scrollCurrentRowIntoView();
@@ -1488,7 +1532,7 @@ function toggleReaderPaper() {
 
 function toggleTheme() {
   state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
-  saveState();
+  saveState(false);
   applyTheme();
 }
 
@@ -1517,8 +1561,8 @@ function switchTab(tab, skipScroll = false, preserveReturn = false) {
 
   if (tab === 'mushaf') {
     if (isMushafDrawerVisible()) {
-      if (dirtyTabs.drawer || !document.getElementById('mushafGrid')?.children?.length) renderMushaf();
-      else updateDrawerCurrentRowHighlight(readerPage);
+      if (dirtyTabs.drawerDataDirty || !document.getElementById('mushafGrid')?.children?.length) renderMushaf();
+      else if (dirtyTabs.drawerCurrentOnly) updateDrawerCurrentRowHighlight(readerPage);
     }
     if (!readerPage) openPageReader(resolveInitialMushafPage(state, getLastReadPage()));
     else fitMushafToViewport();
@@ -1996,59 +2040,18 @@ async function jumpToReadingRibbon() {
   });
 }
 
-function renderMushaf() {
-  renderDrawerRibbon();
-  const searchEl = document.getElementById('searchInput');
-  const rawQ = searchEl ? searchEl.value : '';
-  const clr = document.getElementById('searchClearBtn');
-  if (clr) clr.style.display = rawQ.length > 0 ? 'inline-flex' : 'none';
-  updateQuickJumpBar(rawQ);
-  if (mushafMode === 'bookmarks') {
-    const ayahHost = document.getElementById('drawerAyahSearchResults');
-    if (ayahHost) { ayahHost.style.display = 'none'; ayahHost.innerHTML = ''; }
-    renderBookmarksList();
-    return;
-  }
-  const qNormDigits = rawQ.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-  const q = normalizeAr(qNormDigits);
-  const qNum = parseInt(q, 10);
-  const list = mushafMode === 'surahs' ? SURAHS : JUZS;
-  const type = mushafMode === 'surahs' ? 'surah' : 'juz';
-  const bmMap = getBookmarksCountMap();
-  const container = document.getElementById('mushafGrid');
-  if (!container) return;
-  const curPage = readerPage || resolveInitialMushafPage(state, getLastReadPage());
-  let html = '';
-
-  list.forEach(item => {
-    const st = getUnitStats(item.start, item.end);
-    const bmInUnit = countBookmarksInRange(item.start, item.end, bmMap);
-
-    if (currentFilter === 'needsWork' && (st.weak + st.shaky === 0)) return;
-    if (currentFilter === 'bookmarks' && bmInUnit === 0) return;
-    if (currentFilter === 'overdue' && st.overdue === 0) return;
-    if (currentFilter === 'mastered' && !(st.mastered === st.total)) return;
-    if (currentFilter === 'unmemorized' && st.none === 0) return;
-
-    if (q) {
-      const matchName = normalizeAr(item.name).includes(q);
-      const matchId = !isNaN(qNum) && item.id === qNum;
-      const matchPage = !isNaN(qNum) && qNum >= item.start && qNum <= item.end;
-      if (!matchName && !matchId && !matchPage) return;
-    }
-
-    const mPct = (st.mastered / st.total * 100).toFixed(1);
-    const sPct = (st.shaky / st.total * 100).toFixed(1);
-    const wPct = (st.weak / st.total * 100).toFixed(1);
-    const pctColor = st.score >= 85 ? 'var(--mastered)' : st.score >= 50 ? 'var(--shaky)' : st.score > 0 ? 'var(--weak)' : 'var(--muted)';
-    const smart = getSmartPageForUnit(item.start, item.end, bmMap);
-    const isCurrent = curPage >= item.start && curPage <= item.end;
-    const titlePrefix = mushafMode === 'surahs' ? 'سورة ' : '';
-    const unitDisplayName = `${titlePrefix}${item.name}`;
-    const pageRangeTxt = `ص ${item.start}${item.end > item.start ? '–' + item.end : ''}`;
-
-    html += `
-      <div class="mushaf-row ${isCurrent ? 'is-current' : ''}" data-start="${item.start}" data-end="${item.end}">
+function buildDrawerRowInnerHtml(item, type, bmMap) {
+  const st = getUnitStats(item.start, item.end);
+  const bmInUnit = countBookmarksInRange(item.start, item.end, bmMap);
+  const mPct = (st.mastered / st.total * 100).toFixed(1);
+  const sPct = (st.shaky / st.total * 100).toFixed(1);
+  const wPct = (st.weak / st.total * 100).toFixed(1);
+  const pctColor = st.score >= 85 ? 'var(--mastered)' : st.score >= 50 ? 'var(--shaky)' : st.score > 0 ? 'var(--weak)' : 'var(--muted)';
+  const smart = getSmartPageForUnit(item.start, item.end, bmMap);
+  const titlePrefix = type === 'surah' ? 'سورة ' : '';
+  const unitDisplayName = `${titlePrefix}${item.name}`;
+  const pageRangeTxt = `ص ${item.start}${item.end > item.start ? '–' + item.end : ''}`;
+  return `
         <button type="button" class="mushaf-row-main" onclick="selectDrawerUnit(${smart.page})">
           <span class="mushaf-row-num" aria-hidden="true">${item.id}</span>
           <span class="mushaf-row-info">
@@ -2077,15 +2080,97 @@ function renderMushaf() {
           <div class="seg-m" style="width:${mPct}%"></div>
           <div class="seg-s" style="width:${sPct}%"></div>
           <div class="seg-w" style="width:${wPct}%"></div>
-        </div>
+        </div>`;
+}
+
+function updateDrawerRowsInPlaceForPage(pageNum) {
+  if (dirtyTabs.drawerDataDirty || !_drawerRowsMeta.length) return false;
+  if (mushafMode === 'bookmarks' || currentFilter !== 'all') return false;
+  const searchEl = document.getElementById('searchInput');
+  if (searchEl && searchEl.value.trim()) return false;
+  const list = mushafMode === 'surahs' ? SURAHS : JUZS;
+  const type = mushafMode === 'surahs' ? 'surah' : 'juz';
+  const bmMap = getBookmarksCountMap();
+  let updatedAny = false;
+  for (let i = 0; i < _drawerRowsMeta.length; i++) {
+    const m = _drawerRowsMeta[i];
+    if (pageNum >= m.start && pageNum <= m.end) {
+      const item = list[m.listIdx];
+      if (item && m.el) {
+        m.el.innerHTML = buildDrawerRowInnerHtml(item, type, bmMap);
+        updatedAny = true;
+      }
+    }
+  }
+  return updatedAny;
+}
+
+function renderMushaf() {
+  renderDrawerRibbon();
+  const searchEl = document.getElementById('searchInput');
+  const rawQ = searchEl ? searchEl.value : '';
+  const clr = document.getElementById('searchClearBtn');
+  if (clr) clr.style.display = rawQ.length > 0 ? 'inline-flex' : 'none';
+  updateQuickJumpBar(rawQ);
+  if (mushafMode === 'bookmarks') {
+    _drawerRowsMeta = [];
+    const ayahHost = document.getElementById('drawerAyahSearchResults');
+    if (ayahHost) { ayahHost.style.display = 'none'; ayahHost.innerHTML = ''; }
+    renderBookmarksList();
+    dirtyTabs.drawerDataDirty = false;
+    dirtyTabs.drawerCurrentOnly = false;
+    return;
+  }
+  const qNormDigits = rawQ.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const q = normalizeAr(qNormDigits);
+  const qNum = parseInt(q, 10);
+  const list = mushafMode === 'surahs' ? SURAHS : JUZS;
+  const type = mushafMode === 'surahs' ? 'surah' : 'juz';
+  const bmMap = getBookmarksCountMap();
+  const container = document.getElementById('mushafGrid');
+  if (!container) return;
+  const curPage = readerPage || resolveInitialMushafPage(state, getLastReadPage());
+  let html = '';
+  const renderedMeta = [];
+
+  list.forEach((item, listIdx) => {
+    const st = getUnitStats(item.start, item.end);
+    const bmInUnit = countBookmarksInRange(item.start, item.end, bmMap);
+
+    if (currentFilter === 'needsWork' && (st.weak + st.shaky === 0)) return;
+    if (currentFilter === 'bookmarks' && bmInUnit === 0) return;
+    if (currentFilter === 'overdue' && st.overdue === 0) return;
+    if (currentFilter === 'mastered' && !(st.mastered === st.total)) return;
+    if (currentFilter === 'unmemorized' && st.none === 0) return;
+
+    if (q) {
+      const matchName = normalizeAr(item.name).includes(q);
+      const matchId = !isNaN(qNum) && item.id === qNum;
+      const matchPage = !isNaN(qNum) && qNum >= item.start && qNum <= item.end;
+      if (!matchName && !matchId && !matchPage) return;
+    }
+
+    const isCurrent = curPage >= item.start && curPage <= item.end;
+    renderedMeta.push({ start: item.start, end: item.end, isCurrent, listIdx });
+
+    html += `
+      <div class="mushaf-row ${isCurrent ? 'is-current' : ''}" data-start="${item.start}" data-end="${item.end}">
+        ${buildDrawerRowInnerHtml(item, type, bmMap)}
       </div>
     `;
   });
 
   const hasAyahTextQuery = normalizeQuranSearch(rawQ, true).length >= 2 || Boolean(parseSurahAyahRef(rawQ));
   container.innerHTML = html || (hasAyahTextQuery ? '' : `<div class="empty-state">لا توجد نتائج مطابقة للبحث أو الفلتر الحالي.</div>`);
+  _drawerRowsMeta = [];
+  if (renderedMeta.length && container.children.length === renderedMeta.length) {
+    for (let i = 0; i < renderedMeta.length; i++) {
+      _drawerRowsMeta.push({ ...renderedMeta[i], el: container.children[i] });
+    }
+  }
   renderDrawerAyahSearch(rawQ);
-  dirtyTabs.drawer = false;
+  dirtyTabs.drawerDataDirty = false;
+  dirtyTabs.drawerCurrentOnly = false;
 }
 
 function renderBookmarksList() {
@@ -2195,7 +2280,7 @@ function closeUnitModal() {
   activeUnit = null;
   renderGlobalStats();
   if (isMushafDrawerVisible()) renderMushaf();
-  else dirtyTabs.drawer = true;
+  else dirtyTabs.drawerDataDirty = true;
 }
 
 function setUnitTool(tool) {
@@ -5149,10 +5234,10 @@ async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
   if (audioState.barOpen) syncAudioBarUI();
   renderReaderMutBar();
   if (isMushafDrawerVisible()) {
-    if (dirtyTabs.drawer || !document.getElementById('mushafGrid')?.children?.length) renderMushaf();
+    if (dirtyTabs.drawerDataDirty || !document.getElementById('mushafGrid')?.children?.length) renderMushaf();
     else updateDrawerCurrentRowHighlight(readerPage);
   } else {
-    dirtyTabs.drawer = true;
+    dirtyTabs.drawerCurrentOnly = true;
   }
   syncWakeLock();
 
@@ -11215,7 +11300,7 @@ function openDailyQuoteModal(manual = false) {
   renderDailyQuoteContent(idx);
   if (!manual && !isDemoMode && state?.settings) {
     state.settings.lastDailyQuoteDate = today;
-    saveState();
+    saveState(false);
   }
   document.getElementById('dailyQuoteModal')?.classList.add('open');
 }
@@ -11230,7 +11315,7 @@ function closeDailyQuoteModal() {
   const today = todayStr();
   if (!isDemoMode && state?.settings && state.settings.lastDailyQuoteDate !== today) {
     state.settings.lastDailyQuoteDate = today;
-    saveState();
+    saveState(false);
   }
   document.getElementById('dailyQuoteModal')?.classList.remove('open');
 }
@@ -11243,7 +11328,7 @@ function syncDailyQuoteSettingUI() {
 function toggleDailyQuoteSetting(enabled) {
   if (!state?.settings) return;
   state.settings.dailyQuoteEnabled = Boolean(enabled);
-  saveState();
+  saveState(false);
   showToast(enabled ? 'تم تفعيل إشراقة اليوم عند الفتح' : 'تم إيقاف إشراقة اليوم التلقائية');
 }
 
@@ -11628,8 +11713,16 @@ if (typeof fetch === 'function') {
   setTimeout(() => safeBootStep('dailyQuote', maybeShowDailyQuoteOnBoot), 450);
 }
 
-// Non-blocking background hydration of bundled 604-page Mushaf (and Radar if enabled) after initial paint
+// Non-blocking background hydration of bundled 604-page Mushaf, Drawer pre-warm & Radar after initial paint
 (() => {
+  const prewarmDrawer = () => {
+    if (!isDesktopDrawerMode() && !mushafDrawerOpen && dirtyTabs.drawerDataDirty) {
+      safeBootStep('prewarmMushafDrawer', renderMushaf);
+    }
+  };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(prewarmDrawer, { timeout: 1400 });
+  else setTimeout(prewarmDrawer, 700);
+
   const warm = () => {
     if (typeof fetch !== 'function') return;
     loadBundledMushaf().then(() => {

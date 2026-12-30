@@ -1272,3 +1272,46 @@ test('Performance helpers: seeded fit binary search, debounced nav save & dirty-
   assert.equal(res.memoInvalidatedRef, true);
   assert.ok(res.memoLen >= 1);
 });
+
+test('Drawer optimization: drawerCurrentOnly on page flips & single-row in-place update on page grade', () => {
+  const { run } = loadApp();
+  const res = run(`(() => {
+    // Simulate rendered drawer meta with two Surah rows (p.1 and p.2-49)
+    const row1 = { classList: { _s: new Set(['is-current']), toggle(c, v){ v ? this._s.add(c) : this._s.delete(c); }, contains(c){ return this._s.has(c); } }, innerHTML: 'init1' };
+    const row2 = { classList: { _s: new Set(), toggle(c, v){ v ? this._s.add(c) : this._s.delete(c); }, contains(c){ return this._s.has(c); } }, innerHTML: 'init2' };
+    _drawerRowsMeta = [
+      { start: 1, end: 1, isCurrent: true, listIdx: 0, el: row1 },
+      { start: 2, end: 49, isCurrent: false, listIdx: 1, el: row2 }
+    ];
+    dirtyTabs.drawerDataDirty = false;
+    dirtyTabs.drawerCurrentOnly = true;
+
+    // 1. O(1) current highlight move clears drawerCurrentOnly without dirtying data
+    updateDrawerCurrentRowHighlight(12);
+    const afterFlip = {
+      row1Cur: row1.classList.contains('is-current'),
+      row2Cur: row2.classList.contains('is-current'),
+      dataDirty: dirtyTabs.drawerDataDirty,
+      curOnly: dirtyTabs.drawerCurrentOnly
+    };
+
+    // 2. Single-page grade updates ONLY row2 in-place, leaving row1 untouched and drawerDataDirty === false
+    setPageData(12, { status: 'mastered', lastReviewed: '2026-12-30' }, false);
+    const afterSingleGrade = {
+      row1Unchanged: row1.innerHTML === 'init1',
+      row2Updated: row2.innerHTML !== 'init2' && row2.innerHTML.includes('البقرة'),
+      dataDirty: dirtyTabs.drawerDataDirty,
+      reviewDirty: dirtyTabs.review
+    };
+
+    // 3. Bulk markTabsDirty() sets drawerDataDirty = true
+    markTabsDirty();
+    const afterBulk = { dataDirty: dirtyTabs.drawerDataDirty };
+
+    return { afterFlip, afterSingleGrade, afterBulk };
+  })()`);
+
+  assert.deepEqual(res.afterFlip, { row1Cur: false, row2Cur: true, dataDirty: false, curOnly: false });
+  assert.deepEqual(res.afterSingleGrade, { row1Unchanged: true, row2Updated: true, dataDirty: false, reviewDirty: true });
+  assert.deepEqual(res.afterBulk, { dataDirty: true });
+});
