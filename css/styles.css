@@ -2517,6 +2517,18 @@ body.listener-fullscreen .toast.show,
 body.mushaf-focus-mode .toast.show {
   transform: translateX(-50%) translateY(0);
 }
+body.has-open-modal .toast,
+body.tab-mushaf-active.has-open-modal .toast,
+body.mushaf-focus-mode.has-open-modal .toast {
+  top: auto;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%) translateY(12px);
+}
+body.has-open-modal .toast.show,
+body.tab-mushaf-active.has-open-modal .toast.show,
+body.mushaf-focus-mode.has-open-modal .toast.show {
+  transform: translateX(-50%) translateY(0);
+}
 .toast-msg { min-width: 0; }
 .toast-undo {
   background: rgba(43, 160, 116, 0.22);
@@ -3475,14 +3487,23 @@ tajweed { color: inherit; border-radius: 3px; cursor: pointer; }
 }
 .onb-banner-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 8px;
+  flex-wrap: nowrap;
   margin-bottom: 8px;
 }
+.onb-banner-title-wrap {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.onb-skip-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 5px 11px;
+}
 .onb-banner-sub {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--muted);
   margin: 2px 0 0;
 }
@@ -5211,14 +5232,26 @@ body.mushaf-focus-mode #wirdGradePrompt,
     position: fixed;
     left: 10px;
     right: 10px;
-    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
     z-index: 108;
     margin: 0;
-    max-height: 60dvh;
+    padding: 11px 12px 10px;
+    max-height: 52dvh;
     overflow-y: auto;
     overscroll-behavior: contain;
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.24);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.2), 0 0 0 100vmax rgba(14, 24, 19, 0.16);
     border-radius: 18px;
+  }
+  body.tab-mushaf-active:not(.listener-fullscreen) .onb-banner .onb-chips {
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  body.tab-mushaf-active:not(.listener-fullscreen) .onb-banner .onb-chip {
+    min-height: 44px;
+    padding: 6px 11px;
+    font-size: 0.78rem;
   }
 
   /* Zero-Scroll Reading Zone (exact safe bounds between floating top pills & bottom dock) */
@@ -5357,8 +5390,9 @@ body.mushaf-focus-mode #wirdGradePrompt,
     user-select: text;
     -webkit-user-select: text;
   }
-  #ayahEditorContainer.long-press-shield {
-    pointer-events: none;
+  #ayahEditorContainer.long-press-shield,
+  #readerSheetBackdrop.long-press-shield {
+    pointer-events: none !important;
   }
   body.tab-mushaf-active:not(.listener-fullscreen) #mushafSheet .ayah-end {
     padding: 1px 2px;
@@ -5596,11 +5630,11 @@ body.mushaf-focus-mode #wirdGradePrompt,
   }
 
   /* Toast positioned safely below the floating top pills */
-  body.tab-mushaf-active:not(.listener-fullscreen) .toast {
+  body.tab-mushaf-active:not(.listener-fullscreen):not(.has-open-modal) .toast {
     top: calc(58px + env(safe-area-inset-top, 0px));
     bottom: auto;
   }
-  body.tab-mushaf-active.has-demo-banner:not(.listener-fullscreen) .toast {
+  body.tab-mushaf-active.has-demo-banner:not(.listener-fullscreen):not(.has-open-modal) .toast {
     top: calc(96px + env(safe-area-inset-top, 0px));
   }
 
@@ -6216,12 +6250,33 @@ body.mushaf-focus-mode #wirdGradePrompt,
   background: rgba(214, 178, 103, 0.26);
   color: #fde6b0;
 }
+/* Crisp inline Rub El Hizb (۞ U+06DE) Islamic 8-point star ornament (never falls back to *) */
+.rub-el-hizb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.88em;
+  height: 0.88em;
+  vertical-align: -0.1em;
+  margin-inline: 0.12em;
+  color: var(--gold);
+}
+[data-theme="dark"] .mushaf-sheet:not(.paper-cream) .rub-el-hizb {
+  color: #d6b267;
+}
+.rub-el-hizb svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
 @keyframes searchHitPulse {
-  0%   { background: rgba(184, 147, 74, 0.48); box-shadow: inset 0 -2.5px 0 var(--gold); }
+  0%   { background: rgba(184, 147, 74, 0.52); box-shadow: inset 0 -2.5px 0 var(--gold); }
   70%  { background: rgba(184, 147, 74, 0.28); box-shadow: inset 0 -2px 0 var(--gold); }
   100% { background: transparent; box-shadow: none; }
 }
-.ayah-span.search-hit-pulse {
+.ayah-span.search-hit-pulse,
+.ayah-span.ayah-search-pulse {
   animation: searchHitPulse 2.4s var(--ease-out);
   border-radius: 5px;
 }

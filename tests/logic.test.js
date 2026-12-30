@@ -1468,3 +1468,39 @@ test('Waves 1-3 ES Modules: all js/*.js native Node ESM import, named-export che
   assert.ok(viewSecMatch, '.view-section rule must exist in css/styles.css');
   assert.ok(!/\bcontain\s*:\s*[^;]*(?:layout|paint|strict|content)/i.test(viewSecMatch[0]), '.view-section must NOT use contain: layout/paint/strict (traps position:fixed overlays)');
 });
+
+test('Pre-video polish: Rub El Hizb inline SVG helper, Listener two-tap cancel without window.confirm, and backdrop click-suppression guard', () => {
+  const { run } = loadApp();
+
+  // 1. formatRubElHizbHtml replaces U+06DE with inline SVG span while leaving Uthmani text untouched
+  const rubOut = run(`formatRubElHizbHtml('۞ ٱللَّهُ ٱلَّذِى')`);
+  assert.ok(rubOut.includes('class="rub-el-hizb"') && rubOut.includes('<svg'));
+  assert.ok(rubOut.includes('ٱللَّهُ ٱلَّذِى'));
+  assert.ok(!rubOut.includes('\u06DE'));
+
+  // 2. Listener cancel uses two-tap inline confirmation instead of native confirm() when marks exist
+  let nativeConfirmCalled = false;
+  const { run: runListener } = loadApp({}, { confirm: () => { nativeConfirmCalled = true; return false; } });
+  const cancelFlow = runListener(`(() => {
+    listenerSession = createListenerSessionState(499);
+    listenerSession.active = true;
+    toggleListenerAyahMark(listenerSession, 499, { key: '45:1', surah: 45, ayah: 1, text: 'حم' });
+    cancelListenerMode(false);
+    const activeAfterFirstTap = listenerSession.active;
+    cancelListenerMode(false);
+    const activeAfterSecondTap = listenerSession.active;
+    return { activeAfterFirstTap, activeAfterSecondTap };
+  })()`);
+  assert.equal(nativeConfirmCalled, false);
+  assert.equal(cancelFlow.activeAfterFirstTap, true);
+  assert.equal(cancelFlow.activeAfterSecondTap, false);
+
+  // 3. closeReaderSheets respects _readerSuppressClickUntil right after a long-press
+  const keptOpen = run(`(() => {
+    readerSelectedKey = '1:2';
+    _readerSuppressClickUntil = Date.now() + 500;
+    closeReaderSheets();
+    return readerSelectedKey;
+  })()`);
+  assert.equal(keptOpen, '1:2');
+});

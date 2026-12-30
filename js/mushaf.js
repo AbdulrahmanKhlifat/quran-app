@@ -1751,6 +1751,7 @@ export function syncReaderSheetBackdrop() {
 }
 
 export function closeReaderSheets() {
+  if (Date.now() < _readerSuppressClickUntil) return;
   if (readerToolsOpen) closeReaderToolsSheet();
   if (readerActiveTjRule) closeTajweedExplain();
   if (readerSelectedKey) closeAyahEditor();
@@ -1942,14 +1943,40 @@ export async function navigateListenerPage(delta) {
   }
 }
 
+let _listenerCancelArmed = false;
+let _listenerCancelTimer = 0;
+
+function resetListenerCancelConfirm() {
+  _listenerCancelArmed = false;
+  if (_listenerCancelTimer) {
+    clearTimeout(_listenerCancelTimer);
+    _listenerCancelTimer = 0;
+  }
+  const btn = document.getElementById('listenerCancelBtn');
+  if (btn) {
+    btn.textContent = 'إلغاء';
+    btn.classList.remove('btn-danger');
+    btn.classList.add('btn-outline');
+  }
+}
+
 export function cancelListenerMode(force = false) {
   const { total } = getListenerCounts();
-  if (!force && total > 0) {
-    const msg = listenerSession.visitedPages.length > 1
-      ? 'لديك ملاحظات مسجّلة على عدة صفحات. هل تريد الخروج دون حفظ؟'
-      : 'لديك ملاحظات مسجّلة في هذه الجلسة. هل تريد الخروج دون حفظ؟';
-    if (!confirm(msg)) return;
+  if (!force && total > 0 && !_listenerCancelArmed) {
+    _listenerCancelArmed = true;
+    const btn = document.getElementById('listenerCancelBtn');
+    if (btn) {
+      btn.textContent = 'تأكيد الإلغاء؟';
+      btn.classList.remove('btn-outline');
+      btn.classList.add('btn-danger');
+    }
+    if (_listenerCancelTimer) clearTimeout(_listenerCancelTimer);
+    _listenerCancelTimer = setTimeout(resetListenerCancelConfirm, 4000);
+    haptic(8);
+    showToast('اضغط «تأكيد الإلغاء؟» مجدداً للخروج دون حفظ');
+    return;
   }
+  resetListenerCancelConfirm();
   closeListenerSummary();
   resetListenerSessionState();
   syncAudioRangeSelectors(false);
@@ -2210,6 +2237,12 @@ export function finishMultiPageListenerSession() {
   toastWithUndo(msg, before);
 }
 
+const RUB_EL_HIZB_SVG = '<span class="rub-el-hizb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="1"/><rect x="5" y="5" width="14" height="14" rx="1" transform="rotate(45 12 12)"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg></span>';
+
+function formatRubElHizbHtml(htmlStr) {
+  return String(htmlStr || '').replace(/\u06DE/g, RUB_EL_HIZB_SVG);
+}
+
 export function renderReaderSheet() {
   const sheet = document.getElementById('mushafSheet');
   if (!readerAyahs.length) return;
@@ -2244,14 +2277,15 @@ export function renderReaderSheet() {
     const ayahNumAr = toArabicIndic(a.ayah);
 
     if (stage === 0) {
-      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${activeClass} ${playClass} masked-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${escapeHtml(a.text)}<span class="ayah-end">﴿${ayahNumAr}﴾</span></span> `;
+      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${activeClass} ${playClass} masked-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${formatRubElHizbHtml(escapeHtml(a.text))}<span class="ayah-end">﴿${ayahNumAr}﴾</span></span> `;
     } else if (stage === 1) {
       const parts = splitFirstTwoWords(a.text);
-      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${activeClass} ${playClass} hinted-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${ribbonMark}${escapeHtml(parts.head)}${parts.rest ? ` <span class="ayah-hint-rest">${escapeHtml(parts.rest)}</span>` : ''}<span class="ayah-end">﴿${ayahNumAr}﴾</span></span> `;
+      html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${activeClass} ${playClass} hinted-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${ribbonMark}${formatRubElHizbHtml(escapeHtml(parts.head))}${parts.rest ? ` <span class="ayah-hint-rest">${formatRubElHizbHtml(escapeHtml(parts.rest))}</span>` : ''}<span class="ayah-end">﴿${ayahNumAr}﴾</span></span> `;
     } else {
-      const innerHtml = (!listenerSession.active && readerTajweedMode && !readerMaskMode && readerTajweedMap && readerTajweedMap[a.key])
+      const rawInnerHtml = (!listenerSession.active && readerTajweedMode && !readerMaskMode && readerTajweedMap && readerTajweedMap[a.key])
         ? readerTajweedMap[a.key]
         : escapeHtml(a.text);
+      const innerHtml = formatRubElHizbHtml(rawInnerHtml);
       html += `<span class="ayah-span ${bmClass} ${ribbonClass} ${radarClass} ${listenerClass} ${activeClass} ${playClass}" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${ribbonMark}${innerHtml}<span class="ayah-end">﴿${ayahNumAr}﴾${radarDot}</span></span> `;
     }
   });
@@ -2263,6 +2297,7 @@ export function renderReaderSheet() {
 export function handleReaderAyahClick(key, ev, fromKeyboard = false) {
   if (!fromKeyboard && Date.now() < _readerSuppressClickUntil) return;
   if (listenerSession.active) {
+    resetListenerCancelConfirm();
     const ayahObj = readerAyahs.find(a => a.key === key);
     if (!ayahObj) return;
     toggleListenerAyahMark(listenerSession, readerPage, ayahObj);
@@ -2941,6 +2976,7 @@ export function bindMushafTouchGestures() {
   const body = document.getElementById('readerBody');
   const sheet = document.getElementById('mushafSheet');
   const editorBox = document.getElementById('ayahEditorContainer');
+  const sheetBackdrop = document.getElementById('readerSheetBackdrop');
   if (!body || !sheet) return;
   let startX = 0, startY = 0, tracking = false, moved = false, longPressTimer = null, shieldTimer = null;
 
@@ -2951,6 +2987,7 @@ export function bindMushafTouchGestures() {
   function releaseEditorShield() {
     if (shieldTimer) { clearTimeout(shieldTimer); shieldTimer = null; }
     editorBox?.classList.remove('long-press-shield');
+    sheetBackdrop?.classList.remove('long-press-shield');
   }
 
   function clearLongPress() {
@@ -2976,14 +3013,13 @@ export function bindMushafTouchGestures() {
         longPressTimer = setTimeout(() => {
           longPressTimer = null;
           if (!tracking || moved) return;
-          _readerSuppressClickUntil = Date.now() + 500;
+          _readerSuppressClickUntil = Date.now() + 550;
           clearNativeSelection();
           haptic(12);
-          if (editorBox) {
-            editorBox.classList.add('long-press-shield');
-            if (shieldTimer) clearTimeout(shieldTimer);
-            shieldTimer = setTimeout(releaseEditorShield, 360);
-          }
+          editorBox?.classList.add('long-press-shield');
+          sheetBackdrop?.classList.add('long-press-shield');
+          if (shieldTimer) clearTimeout(shieldTimer);
+          shieldTimer = setTimeout(releaseEditorShield, 420);
           selectReaderAyah(key);
           clearNativeSelection();
         }, 400);
@@ -3002,11 +3038,16 @@ export function bindMushafTouchGestures() {
   }
 
   function endGesture(clientX, clientY, isTouch) {
-    releaseEditorShield();
+    if (Date.now() < _readerSuppressClickUntil) {
+      if (shieldTimer) clearTimeout(shieldTimer);
+      shieldTimer = setTimeout(releaseEditorShield, 100);
+      clearNativeSelection();
+    } else {
+      releaseEditorShield();
+    }
     if (!tracking) return;
     tracking = false;
     clearLongPress();
-    if (Date.now() < _readerSuppressClickUntil) clearNativeSelection();
     const dx = clientX - startX;
     const dy = clientY - startY;
     if (isTouch && readerPage && !listenerSession.active && Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.6) {

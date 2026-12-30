@@ -215,6 +215,7 @@ export function updateQuickJumpBar(rawQ) {
       }).catch(() => {});
     }
     bar.classList.remove('show');
+    bar.innerHTML = '';
     return;
   }
 
@@ -227,6 +228,7 @@ export function updateQuickJumpBar(rawQ) {
     bar.classList.add('show');
   } else {
     bar.classList.remove('show');
+    bar.innerHTML = '';
   }
 }
 
@@ -348,14 +350,17 @@ export async function renderDrawerAyahSearch(rawQ) {
 export async function jumpToSearchAyah(pageNum, ayahKey) {
   if (!searchDeps.isDesktopDrawerMode() && searchDeps.isMushafDrawerOpen()) searchDeps.closeMushafDrawer();
   await searchDeps.openPageReader(pageNum, null, 0);
-  requestAnimationFrame(() => {
-    const el = document.querySelector(`#mushafSheet .ayah-span[data-key="${CSS.escape(ayahKey)}"]`);
-    if (el) {
+  const applyPulse = () => {
+    const el = document.querySelector(`#mushafSheet .ayah-span[data-key="${CSS.escape ? CSS.escape(ayahKey) : ayahKey}"]`);
+    if (!el) return;
+    const body = document.getElementById('readerBody');
+    if (searchDeps.isDesktopDrawerMode() || (body && body.scrollHeight > body.clientHeight + 2)) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.classList.remove('search-hit-pulse');
-      void el.offsetWidth;
-      el.classList.add('search-hit-pulse');
-      setTimeout(() => el.classList.remove('search-hit-pulse'), 2500);
     }
-  });
+    el.classList.remove('search-hit-pulse', 'ayah-search-pulse');
+    void el.offsetWidth;
+    el.classList.add('search-hit-pulse', 'ayah-search-pulse');
+    setTimeout(() => el.classList.remove('search-hit-pulse', 'ayah-search-pulse'), 2400);
+  };
+  requestAnimationFrame(() => requestAnimationFrame(applyPulse));
 }

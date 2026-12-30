@@ -367,11 +367,11 @@
           <div class="onb-banner" id="heroOnboarding" style="display:none;" role="region" aria-label="إعداد سريع للحفظ">
             <div id="onbStep1">
               <div class="onb-banner-head">
-                <div>
+                <div class="onb-banner-title-wrap">
                   <div class="onb-step-label">أهلاً بك في أتقن · ابدأ في 10 ثوانٍ</div>
-                  <p class="onb-banner-sub">اختر مقدار حفظك لنجهّز لك وردك اليومي، أو ابدأ القراءة مباشرة أدناه.</p>
+                  <p class="onb-banner-sub">اختر نقطة البداية أو تخطَّ للقراءة مباشرة.</p>
                 </div>
-                <button type="button" class="btn btn-outline btn-sm" onclick="dismissOnboardingBanner()">تخطّي والقراءة الآن</button>
+                <button type="button" class="btn btn-outline btn-sm onb-skip-btn" onclick="dismissOnboardingBanner()">تخطّي</button>
               </div>
               <div class="onb-chips">
                 <button type="button" class="onb-chip" onclick="onboardingQuickPick(582, 604, 'جزء عمّ')">جزء عمّ</button>
@@ -458,7 +458,7 @@
                 <button type="button" onclick="adjustReaderFont(-1)" aria-label="تصغير الخط">أ-</button>
               </div>
               <button type="button" class="btn btn-primary btn-sm" onclick="openListenerSummary()">إنهاء التسميع</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="cancelListenerMode()">إلغاء</button>
+              <button type="button" class="btn btn-outline btn-sm" id="listenerCancelBtn" onclick="cancelListenerMode()">إلغاء</button>
             </div>
           </div>
 
@@ -831,7 +831,7 @@
       </div>
 
       <div class="subtabs">
-        <button type="button" class="subtab active" id="mSubRadar" onclick="setMutSub('radar')">رادار المتشابهات</button>
+        <button type="button" class="subtab active" id="mSubRadar" onclick="setMutSub('radar')">الرادار</button>
         <button type="button" class="subtab" id="mSubLib" onclick="setMutSub('lib')">المكتبة (30)</button>
         <button type="button" class="subtab" id="mSubMy" onclick="setMutSub('my')">متشابهاتي</button>
       </div>
