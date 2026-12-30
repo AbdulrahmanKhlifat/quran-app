@@ -1277,7 +1277,7 @@ export function fitMushafToViewport(forceRecalc = false) {
   const radarOn = Boolean(state.settings.radarLayerEnabled && radarGraphData && !readerMaskMode && !listenerSession.active);
   const mutOn = Boolean(document.getElementById('readerMutBar')?.childElementCount);
   const flags = [
-    isQcf ? 'qcf-v2' : (is15Line ? '15l-v3' : 'flow'),
+    isQcf ? 'qcf-v2-k0' : (is15Line ? '15l-v3' : 'flow'),
     tajweedOn ? 'tj' : '',
     radarOn ? 'rd' : '',
     mutOn ? (readerMutExpanded ? 'mutX' : 'mut') : '',

@@ -1623,6 +1623,9 @@ svg { display: block; flex-shrink: 0; }
 }
 .mushaf-page-qcf .mushaf-line.is-ayah-line {
   font-family: var(--qcf-font, 'KFGQPC Uthmanic Script HAFS', 'Amiri', serif);
+  /* Disable legacy QCF V2 GPOS kern pair on (U+FC41, U+FC42) that overlaps Word 1 & Word 2 on Line 1 */
+  font-kerning: none;
+  font-feature-settings: "kern" 0;
   color: #111111;
   white-space: nowrap;
   text-align: center;

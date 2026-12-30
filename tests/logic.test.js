@@ -1700,4 +1700,11 @@ test('KFGQPC QCF V2 (1441H): SW cross-origin persistent font cache, QCF V2 rende
   assert.equal(res.tjIsQcf, false);
   assert.ok(!res.tjHtml.includes('mushaf-page-qcf'));
   assert.ok(res.tjHtml.includes('<tajweed class="ghunnah">'));
+
+  // 7. CSS disables legacy QCF V2 GPOS kern pair on (U+FC41, U+FC42) so Word 1 & Word 2 never overlap
+  const cssSrc = fs.readFileSync(path.join(__dirname, '..', 'css/styles.css'), 'utf8');
+  const qcfRuleMatch = cssSrc.match(/\.mushaf-page-qcf\s+\.mushaf-line\.is-ayah-line\s*\{([^}]+)\}/);
+  assert.ok(qcfRuleMatch, 'css/styles.css should define .mushaf-page-qcf .mushaf-line.is-ayah-line');
+  assert.match(qcfRuleMatch[1], /font-kerning:\s*none\s*;/, 'QCF V2 ayah lines must disable font-kerning');
+  assert.match(qcfRuleMatch[1], /font-feature-settings:\s*"kern"\s*0\s*;/, 'QCF V2 ayah lines must disable OpenType kern feature');
 });
