@@ -458,7 +458,8 @@ export function toggleFocusMode(force, fromCanvasTap = false) {
   }
   syncMobileFloatingHud();
   if (typeof syncLayerInertState === 'function') syncLayerInertState();
-  // Re-run cached Auto-Fit so hidden-HUD fills printed-Mushaf viewport (~86-90%) instantly (<2ms)
+  refreshViewportMetricsCache();
+  // Re-run cached Auto-Fit so hidden-HUD fills printed-Mushaf viewport cleanly (<2ms cached)
   fitMushafToViewport();
 }
 
@@ -1105,6 +1106,24 @@ export function isMobileAutoFitActive() {
     state.settings.readerAutoFit !== false;
 }
 
+function measureQcfContentWidth(sheet) {
+  if (!sheet || !sheet.classList?.contains('is-qcf')) return 0;
+  const ayahLines = sheet.querySelectorAll('.mushaf-line.is-ayah-line');
+  let maxW = 0;
+  for (let i = 0; i < ayahLines.length; i++) {
+    const lnEl = ayahLines[i];
+    const firstCh = lnEl.firstElementChild;
+    const lastCh = lnEl.lastElementChild;
+    if (firstCh && lastCh) {
+      const r1 = firstCh.getBoundingClientRect();
+      const r2 = lastCh.getBoundingClientRect();
+      const cw = Math.max(r1.right, r2.right) - Math.min(r1.left, r2.left);
+      if (cw > maxW) maxW = cw;
+    }
+  }
+  return Math.round(maxW);
+}
+
 export function applyReaderFontSize() {
   const sheet = document.getElementById('mushafSheet');
   if (!sheet) return;
@@ -1116,10 +1135,18 @@ export function applyReaderFontSize() {
   const sz = Math.max(1.2, Math.min(2.25, Number(state.settings.readerFontSize) || 1.56));
   sheet.style.setProperty('--reader-font', sz.toFixed(2) + 'rem');
   sheet.style.removeProperty('--reader-lh');
+  sheet.style.removeProperty('--qcf-page-h');
   if (!isDesktopDrawerMode() && getActiveTabName() === 'mushaf' && !listenerSession.active) {
     document.body?.classList?.add('mushaf-manual-zoom');
   } else {
     document.body?.classList?.remove('mushaf-manual-zoom');
+  }
+  if (sheet.classList.contains('is-qcf')) {
+    const cw = measureQcfContentWidth(sheet);
+    if (cw > 60) sheet.style.setProperty('--qcf-content-w', cw + 'px');
+    else sheet.style.removeProperty('--qcf-content-w');
+  } else {
+    sheet.style.removeProperty('--qcf-content-w');
   }
 }
 
@@ -1230,6 +1257,12 @@ export function fitMushafToViewport(forceRecalc = false) {
     return null;
   }
 
+  if (typeof window !== 'undefined' && window.innerWidth && window.innerHeight) {
+    const cur = getCachedViewportSize();
+    if (Math.abs(cur.vw - Math.round(window.innerWidth)) > 1 || Math.abs(cur.vh - Math.round(window.innerHeight)) > 1) {
+      refreshViewportMetricsCache();
+    }
+  }
   const { vw, vh } = getCachedViewportSize();
   if (vw <= 0 || vh <= 0) return null;
 
@@ -1239,7 +1272,7 @@ export function fitMushafToViewport(forceRecalc = false) {
   const radarOn = Boolean(state.settings.radarLayerEnabled && radarGraphData && !readerMaskMode && !listenerSession.active);
   const mutOn = Boolean(document.getElementById('readerMutBar')?.childElementCount);
   const flags = [
-    isQcf ? 'qcf-v1' : (is15Line ? '15l-v3' : 'flow'),
+    isQcf ? 'qcf-v2' : (is15Line ? '15l-v3' : 'flow'),
     tajweedOn ? 'tj' : '',
     radarOn ? 'rd' : '',
     mutOn ? (readerMutExpanded ? 'mutX' : 'mut') : '',
@@ -1257,7 +1290,16 @@ export function fitMushafToViewport(forceRecalc = false) {
     const cached = mushafFitCache.get(cacheKey);
     sheet.style.setProperty('--reader-font', cached.fontRem.toFixed(2) + 'rem');
     sheet.style.setProperty('--reader-lh', String(cached.lineHeight));
-    if (is15Line && !isQcf) applyLineCondensations(ayahLines, cached.lineAdjustments, cached.fontRem, cached.lineHeight);
+    if (isQcf) {
+      if (cached.contentWidthPx > 60) sheet.style.setProperty('--qcf-content-w', cached.contentWidthPx + 'px');
+      else sheet.style.removeProperty('--qcf-content-w');
+      if (cached.pageHeightPx > 0) sheet.style.setProperty('--qcf-page-h', cached.pageHeightPx + 'px');
+      else sheet.style.removeProperty('--qcf-page-h');
+    } else {
+      sheet.style.removeProperty('--qcf-content-w');
+      sheet.style.removeProperty('--qcf-page-h');
+      if (is15Line) applyLineCondensations(ayahLines, cached.lineAdjustments, cached.fontRem, cached.lineHeight);
+    }
     lastAutoFittedFontRem = cached.fontRem;
     return cached;
   }
@@ -1300,21 +1342,24 @@ export function fitMushafToViewport(forceRecalc = false) {
     ? (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
     : 16;
 
-  // Measure natural unstretched height during binary search
+  // Measure natural unstretched height during binary search (clear any prior page's QCF size vars first!)
+  sheet.style.removeProperty('--qcf-page-h');
+  sheet.style.removeProperty('--qcf-content-w');
   if (is15Line) sheet.classList.add('is-fitting');
 
-  // Dedicated QCF V1 Auto-Fit: all lines share uniform calligraphic width (~350px +- 1px),
-  // so one clean binary search finds the exact largest crisp font filling both width & height.
+  // Dedicated QCF V1 Auto-Fit (width-driven with compact min line-height 1.48):
+  // All 15 lines share uniform calligraphic width (~14.58em), so font size scales cleanly to fill
+  // ~94-96% of mobile viewport width, aligns .surah-banner to exact line width, and fills vertical height.
   if (isQcf) {
     const isOpening = readerPage === 1 || readerPage === 2;
-    const qcfLh = isOpening ? 1.86 : 1.66;
+    const qcfMinLh = isOpening ? 1.72 : 1.48;
     const sheetCs = typeof getComputedStyle === 'function' ? getComputedStyle(sheet) : null;
     const sheetPadX = sheetCs ? ((parseFloat(sheetCs.paddingLeft) || 0) + (parseFloat(sheetCs.paddingRight) || 0)) : 4;
     const maxLineW = Math.max(180, sheet.clientWidth - sheetPadX - 1);
 
     const fitsAtQcf = (rem) => {
       sheet.style.setProperty('--reader-font', rem.toFixed(2) + 'rem');
-      sheet.style.setProperty('--reader-lh', String(qcfLh));
+      sheet.style.setProperty('--reader-lh', String(qcfMinLh));
       if (ayahLines && ayahLines.length) {
         for (let i = 0; i < ayahLines.length; i++) {
           const lnEl = ayahLines[i];
@@ -1331,28 +1376,50 @@ export function fitMushafToViewport(forceRecalc = false) {
       }
       const sheetH = sheet.scrollHeight;
       if (sheetH > availableH || body.scrollHeight > body.clientHeight) return false;
-      if (sheetH >= availableH - 12) {
+      if (sheetH >= availableH - 8) {
         const lastEl = sheet.lastElementChild;
         if (lastEl && lastEl.getBoundingClientRect().bottom > safeBottomLimit) return false;
       }
       return true;
     };
 
-    const seedQcf = isOpening ? Math.min(2.25, vw / 195) : Math.min(1.85, maxLineW / 238);
-    const bestRem = seededBinarySearchFitSize(0.90, 2.35, 0.02, seedQcf, fitsAtQcf);
-    sheet.classList.remove('is-fitting');
+    const seedQcf = isOpening
+      ? Math.min(2.45, maxLineW / (10.2 * rootFontPx))
+      : Math.min(2.25, maxLineW / (14.6 * rootFontPx));
+    const bestRem = seededBinarySearchFitSize(0.90, 2.60, 0.02, seedQcf, fitsAtQcf);
     sheet.style.setProperty('--reader-font', bestRem.toFixed(2) + 'rem');
-    sheet.style.setProperty('--reader-lh', String(qcfLh));
+    sheet.style.setProperty('--reader-lh', String(qcfMinLh));
+
+    // Measure exact rendered width of QCF text block to align .surah-banner and cap ultra-tall aspect ratio
+    const contentW = measureQcfContentWidth(sheet);
+    const targetPageH = (!isOpening && contentW > 60)
+      ? Math.min(availableH, Math.round(contentW * 2.02))
+      : 0;
+
+    sheet.classList.remove('is-fitting');
+    if (contentW > 60) sheet.style.setProperty('--qcf-content-w', contentW + 'px');
+    else sheet.style.removeProperty('--qcf-content-w');
+    if (targetPageH > 0) sheet.style.setProperty('--qcf-page-h', targetPageH + 'px');
+    else sheet.style.removeProperty('--qcf-page-h');
 
     lastAutoFittedFontRem = bestRem;
     if (mushafFitCache.size >= MUSHAF_FIT_CACHE_MAX) {
       const firstKey = mushafFitCache.keys().next().value;
       mushafFitCache.delete(firstKey);
     }
-    const result = { fontRem: bestRem, lineHeight: qcfLh, lineAdjustments: [] };
+    const result = {
+      fontRem: bestRem,
+      lineHeight: qcfMinLh,
+      contentWidthPx: contentW,
+      pageHeightPx: targetPageH,
+      lineAdjustments: []
+    };
     mushafFitCache.set(cacheKey, result);
     return result;
   }
+
+  sheet.style.removeProperty('--qcf-content-w');
+  sheet.style.removeProperty('--qcf-page-h');
 
   const fitMinRem = is15Line ? 0.82 : MUSHAF_FIT_BOUNDS.minRem;
   const CONDENSE_SCALES = [0.96, 0.92, 0.89, 0.86];

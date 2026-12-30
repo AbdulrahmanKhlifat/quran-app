@@ -1580,6 +1580,12 @@ svg { display: block; flex-shrink: 0; }
 }
 
 /* KFGQPC QCF V1 (1405H Madinah Print) Page Typography */
+.mushaf-page-qcf .surah-banner {
+  width: var(--qcf-content-w, 100%);
+  max-width: 100%;
+  margin-inline: auto;
+  box-sizing: border-box;
+}
 .mushaf-page-qcf .mushaf-line.is-ayah-line {
   font-family: var(--qcf-font, 'KFGQPC Uthmanic Script HAFS', 'Amiri', serif);
   white-space: nowrap;
@@ -1589,7 +1595,7 @@ svg { display: block; flex-shrink: 0; }
   justify-content: center;
   align-items: center;
   direction: rtl;
-  line-height: var(--reader-lh, 1.72);
+  line-height: var(--reader-lh, 1.56);
 }
 .mushaf-page-qcf .ayah-span {
   display: inline;
@@ -5455,16 +5461,16 @@ body.mushaf-focus-mode #wirdGradePrompt,
     overflow-x: hidden;
     overflow-y: hidden;
     contain: layout style;
-    padding: calc(52px + env(safe-area-inset-top, 0px)) 6px calc(116px + env(safe-area-inset-bottom, 0px));
+    padding: calc(52px + env(safe-area-inset-top, 0px)) 6px calc(122px + env(safe-area-inset-bottom, 0px));
     box-sizing: border-box;
   }
   body.tab-mushaf-active.has-demo-banner:not(.listener-fullscreen) #readerBody {
     padding-top: calc(90px + env(safe-area-inset-top, 0px));
   }
-  /* Hidden-HUD Printed-Mushaf Safe Zone: slim margins so Quran fills ~90%+ of viewport */
+  /* Hidden-HUD Printed-Mushaf Safe Zone: zero reserved HUD padding, spans cleanly from running header to page number */
   body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) #readerBody {
-    padding-top: calc(34px + env(safe-area-inset-top, 0px));
-    padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+    padding-top: calc(32px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px));
   }
   /* Subtle Printed-Mushaf Running Header & Footer (visible ONLY when HUD is hidden) */
   body.tab-mushaf-active:not(.listener-fullscreen) .mushaf-running-head {
@@ -5606,27 +5612,47 @@ body.mushaf-focus-mode #wirdGradePrompt,
     margin-bottom: 0.28em;
     line-height: 1.72;
   }
-  body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line {
+  body.tab-mushaf-active:not(.listener-fullscreen) #mushafSheet.is-15line {
     padding: 0 2px;
     margin-block: 0;
   }
-  body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line:not(.has-opening-page) {
+  body.tab-mushaf-active:not(.listener-fullscreen) #mushafSheet.is-15line:not(.has-opening-page) {
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
   }
-  body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line.has-opening-page {
+  body.tab-mushaf-active:not(.listener-fullscreen) #mushafSheet.is-15line.has-opening-page {
     flex: 0 0 auto;
     margin-block: auto;
   }
-  body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line:not(.has-opening-page) .mushaf-page-15 {
+  body.tab-mushaf-active:not(.listener-fullscreen) #mushafSheet.is-15line:not(.has-opening-page) .mushaf-page-15 {
     flex: 1 1 auto;
     justify-content: space-between;
   }
-  body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line.is-fitting,
-  body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line.is-fitting .mushaf-page-15 {
+  body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-qcf:not(.has-opening-page) .mushaf-page-qcf {
     flex: 0 0 auto;
-    justify-content: flex-start;
+    height: var(--qcf-page-h, 100%);
+    max-height: 100%;
+    margin-block: auto;
+    justify-content: space-between;
+  }
+  body.tab-mushaf-active.mushaf-manual-zoom:not(.listener-fullscreen) #mushafSheet.is-qcf:not(.has-opening-page) {
+    min-height: 100%;
+    padding: 4px 2px 14px;
+  }
+  body.tab-mushaf-active.mushaf-manual-zoom:not(.listener-fullscreen) #mushafSheet.is-qcf:not(.has-opening-page) .mushaf-page-qcf {
+    flex: 1 1 auto;
+    min-height: 100%;
+    justify-content: space-between;
+  }
+  body.tab-mushaf-active:not(.listener-fullscreen) #mushafSheet.is-15line.is-fitting,
+  body.tab-mushaf-active:not(.listener-fullscreen) #mushafSheet.is-15line.is-fitting .mushaf-page-15,
+  body.tab-mushaf-active:not(.listener-fullscreen) #mushafSheet.is-qcf.is-fitting .mushaf-page-qcf {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin-block: 0 !important;
+    justify-content: flex-start !important;
   }
   body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line .ayah-end {
     padding: 0 1px;
