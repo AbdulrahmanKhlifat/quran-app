@@ -7,6 +7,7 @@ import {
   state,
   isDemoMode,
   QURAN_CACHE_KEY,
+  QCF_FONT_CACHE,
   dirtyTabs,
   _touchCacheLRU,
   savePageToCache,
@@ -123,10 +124,15 @@ import {
 
 export const BUNDLED_MUSHAF_URL = './data/mushaf-uthmani-604.json';
 export const BUNDLED_MUSHAF_LINES_URL = './data/mushaf-lines-604.json';
+export const BUNDLED_QCF_V1_URL = './data/mushaf-qcf-v1-604.json';
 export let bundledMushafPages = null;
 export let bundledMushafPromise = null;
 export let bundledMushafLines = null;
 export let bundledMushafLinesPromise = null;
+export let qcfV1Pages = null;
+export let qcfV1Promise = null;
+export const loadedQcfPageFonts = new Set();
+const loadingQcfPageFonts = new Map();
 export const hydratedPageCache = new Map();
 
 export let mushafMode = 'surahs';
@@ -866,10 +872,83 @@ export async function loadBundledMushafLines() {
   return bundledMushafLinesPromise;
 }
 
+export async function loadBundledQcfV1() {
+  if (qcfV1Pages) return qcfV1Pages;
+  if (qcfV1Promise) return qcfV1Promise;
+  qcfV1Promise = (async () => {
+    try {
+      const res = await fetch(BUNDLED_QCF_V1_URL);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const pages = json?.pages;
+      if (!pages || typeof pages !== 'object' || Object.keys(pages).length < 604) {
+        throw new Error('Invalid QCF V1 layout data');
+      }
+      qcfV1Pages = pages;
+      return qcfV1Pages;
+    } catch {
+      qcfV1Promise = null;
+      return null;
+    }
+  })();
+  return qcfV1Promise;
+}
+
+export function isQcfPageFontLoaded(pageNum) {
+  const p = Number(pageNum);
+  return isPageNumber(p) && loadedQcfPageFonts.has(p);
+}
+
+export async function ensureQcfPageFont(pageNum, prefetchNeighbors = true) {
+  const p = Number(pageNum);
+  if (!isPageNumber(p)) return false;
+
+  const scheduleNeighbors = () => {
+    if (!prefetchNeighbors) return;
+    if (p < 604 && !loadedQcfPageFonts.has(p + 1) && !loadingQcfPageFonts.has(p + 1)) {
+      ensureQcfPageFont(p + 1, false).catch(() => false);
+    }
+    if (p > 1 && !loadedQcfPageFonts.has(p - 1) && !loadingQcfPageFonts.has(p - 1)) {
+      ensureQcfPageFont(p - 1, false).catch(() => false);
+    }
+  };
+
+  if (loadedQcfPageFonts.has(p)) {
+    scheduleNeighbors();
+    return true;
+  }
+  if (typeof FontFace !== 'function' || typeof document === 'undefined' || !document.fonts || typeof document.fonts.add !== 'function') {
+    return false;
+  }
+  if (loadingQcfPageFonts.has(p)) {
+    return loadingQcfPageFonts.get(p);
+  }
+
+  const prom = (async () => {
+    try {
+      const face = new FontFace(`QCF_P${p}`, `url('./fonts/qcf-v1/p${p}.woff2') format('woff2')`);
+      await face.load();
+      document.fonts.add(face);
+      loadedQcfPageFonts.add(p);
+      scheduleNeighbors();
+      return true;
+    } catch {
+      return false;
+    } finally {
+      loadingQcfPageFonts.delete(p);
+    }
+  })();
+  loadingQcfPageFonts.set(p, prom);
+  return prom;
+}
+
 export async function loadBundledMushaf() {
   if (bundledMushafPages) {
     if (!bundledMushafLines && !bundledMushafLinesPromise) {
       loadBundledMushafLines().catch(() => null);
+    }
+    if (!qcfV1Pages && !qcfV1Promise) {
+      loadBundledQcfV1().catch(() => null);
     }
     return bundledMushafPages;
   }
@@ -878,7 +957,8 @@ export async function loadBundledMushaf() {
     try {
       const [res] = await Promise.all([
         fetch(BUNDLED_MUSHAF_URL),
-        loadBundledMushafLines().catch(() => null)
+        loadBundledMushafLines().catch(() => null),
+        loadBundledQcfV1().catch(() => null)
       ]);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
@@ -1154,11 +1234,12 @@ export function fitMushafToViewport(forceRecalc = false) {
   if (vw <= 0 || vh <= 0) return null;
 
   const is15Line = sheet.classList.contains('is-15line');
+  const isQcf = sheet.classList.contains('is-qcf');
   const tajweedOn = Boolean(readerTajweedMode && !readerMaskMode);
   const radarOn = Boolean(state.settings.radarLayerEnabled && radarGraphData && !readerMaskMode && !listenerSession.active);
   const mutOn = Boolean(document.getElementById('readerMutBar')?.childElementCount);
   const flags = [
-    is15Line ? '15l-v3' : 'flow',
+    isQcf ? 'qcf-v1' : (is15Line ? '15l-v3' : 'flow'),
     tajweedOn ? 'tj' : '',
     radarOn ? 'rd' : '',
     mutOn ? (readerMutExpanded ? 'mutX' : 'mut') : '',
@@ -1176,7 +1257,7 @@ export function fitMushafToViewport(forceRecalc = false) {
     const cached = mushafFitCache.get(cacheKey);
     sheet.style.setProperty('--reader-font', cached.fontRem.toFixed(2) + 'rem');
     sheet.style.setProperty('--reader-lh', String(cached.lineHeight));
-    if (is15Line) applyLineCondensations(ayahLines, cached.lineAdjustments, cached.fontRem, cached.lineHeight);
+    if (is15Line && !isQcf) applyLineCondensations(ayahLines, cached.lineAdjustments, cached.fontRem, cached.lineHeight);
     lastAutoFittedFontRem = cached.fontRem;
     return cached;
   }
@@ -1218,12 +1299,64 @@ export function fitMushafToViewport(forceRecalc = false) {
   const rootFontPx = (typeof getComputedStyle === 'function' && document.documentElement)
     ? (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
     : 16;
-  const fitMinRem = is15Line ? 0.82 : MUSHAF_FIT_BOUNDS.minRem;
-  const CONDENSE_SCALES = [0.96, 0.92, 0.89, 0.86];
-  const maxScaledLines = ayahLines ? Math.max(2, Math.ceil(ayahLines.length * 0.45)) : 0;
 
   // Measure natural unstretched height during binary search
   if (is15Line) sheet.classList.add('is-fitting');
+
+  // Dedicated QCF V1 Auto-Fit: all lines share uniform calligraphic width (~350px +- 1px),
+  // so one clean binary search finds the exact largest crisp font filling both width & height.
+  if (isQcf) {
+    const isOpening = readerPage === 1 || readerPage === 2;
+    const qcfLh = isOpening ? 1.86 : 1.66;
+    const sheetCs = typeof getComputedStyle === 'function' ? getComputedStyle(sheet) : null;
+    const sheetPadX = sheetCs ? ((parseFloat(sheetCs.paddingLeft) || 0) + (parseFloat(sheetCs.paddingRight) || 0)) : 4;
+    const maxLineW = Math.max(180, sheet.clientWidth - sheetPadX - 1);
+
+    const fitsAtQcf = (rem) => {
+      sheet.style.setProperty('--reader-font', rem.toFixed(2) + 'rem');
+      sheet.style.setProperty('--reader-lh', String(qcfLh));
+      if (ayahLines && ayahLines.length) {
+        for (let i = 0; i < ayahLines.length; i++) {
+          const lnEl = ayahLines[i];
+          if (lnEl.scrollWidth > lnEl.clientWidth + 1) return false;
+          const firstCh = lnEl.firstElementChild;
+          const lastCh = lnEl.lastElementChild;
+          if (firstCh && lastCh) {
+            const r1 = firstCh.getBoundingClientRect();
+            const r2 = lastCh.getBoundingClientRect();
+            const contentW = Math.max(r1.right, r2.right) - Math.min(r1.left, r2.left);
+            if (contentW > maxLineW) return false;
+          }
+        }
+      }
+      const sheetH = sheet.scrollHeight;
+      if (sheetH > availableH || body.scrollHeight > body.clientHeight) return false;
+      if (sheetH >= availableH - 12) {
+        const lastEl = sheet.lastElementChild;
+        if (lastEl && lastEl.getBoundingClientRect().bottom > safeBottomLimit) return false;
+      }
+      return true;
+    };
+
+    const seedQcf = isOpening ? Math.min(2.25, vw / 195) : Math.min(1.85, maxLineW / 238);
+    const bestRem = seededBinarySearchFitSize(0.90, 2.35, 0.02, seedQcf, fitsAtQcf);
+    sheet.classList.remove('is-fitting');
+    sheet.style.setProperty('--reader-font', bestRem.toFixed(2) + 'rem');
+    sheet.style.setProperty('--reader-lh', String(qcfLh));
+
+    lastAutoFittedFontRem = bestRem;
+    if (mushafFitCache.size >= MUSHAF_FIT_CACHE_MAX) {
+      const firstKey = mushafFitCache.keys().next().value;
+      mushafFitCache.delete(firstKey);
+    }
+    const result = { fontRem: bestRem, lineHeight: qcfLh, lineAdjustments: [] };
+    mushafFitCache.set(cacheKey, result);
+    return result;
+  }
+
+  const fitMinRem = is15Line ? 0.82 : MUSHAF_FIT_BOUNDS.minRem;
+  const CONDENSE_SCALES = [0.96, 0.92, 0.89, 0.86];
+  const maxScaledLines = ayahLines ? Math.max(2, Math.ceil(ayahLines.length * 0.45)) : 0;
 
   let lastAcceptedAdjustments = [];
 
@@ -1714,6 +1847,9 @@ export async function openPageReader(pageNum, highlightAyahKey = null, slideDir 
   if (audioState.barOpen) syncAudioRangeSelectors(false);
   if (readerTajweedMode) {
     loadTajweedForCurrentPage(true);
+  } else if (isQcfPageFontLoaded(currentReqPage)) {
+    // Already cached in memory: silently warm next/prev page fonts
+    ensureQcfPageFont(currentReqPage, true);
   }
   renderReaderSheet();
   if (slideDir) {
@@ -2582,6 +2718,101 @@ function attachMaskedRestWithEndMarker(restFormatted, endMarkerHtml) {
   return `<span class="ayah-tail-nowrap"><span class="ayah-hint-rest">${s}</span>\u2060${endMarkerHtml}</span>`;
 }
 
+export function buildSurahBannerHtml(surahNum) {
+  const ornSvg = '<svg viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"><path d="M2 12 L9 5 L16 12 L9 19 Z"/><circle cx="9" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M16 12 H27 M19 8 L23 12 L19 16"/></svg>';
+  return `<div class="surah-banner is-ornate"><span class="surah-ornament" aria-hidden="true">${ornSvg}</span><span class="surah-banner-title">سورة ${escapeHtml(getSurahName(surahNum))}</span><span class="surah-ornament is-mirror" aria-hidden="true">${ornSvg}</span></div>`;
+}
+
+export function buildQcfV1SheetHtml(qcfLines, ayahMetaByKey, pageNum) {
+  const isOpeningPage = pageNum === 1 || pageNum === 2;
+  const seenWordCountByKey = new Map();
+  const ribbonPlacedKeys = new Set();
+  let linesHtml = '';
+
+  for (let li = 0; li < qcfLines.length; li++) {
+    const line = qcfLines[li];
+    const type = line[0];
+    const payload = line[1];
+
+    if (type === 's') {
+      linesHtml += `<div class="mushaf-line is-surah-line">${buildSurahBannerHtml(payload)}</div>`;
+      continue;
+    }
+    if (type === 'b') {
+      linesHtml += `<div class="mushaf-line is-basmala-line"><div class="basmala-line">${adaptUthmanicHafsGlyphsHtml('بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ')}</div></div>`;
+      continue;
+    }
+
+    const centeredCls = type === 'c' ? ' is-centered' : '';
+    let segsHtml = '';
+
+    for (let si = 0; si < payload.length; si++) {
+      const [ayahKey, wordGlyphs, endGlyph] = payload[si];
+      const m = ayahMetaByKey.get(ayahKey);
+      if (!m) continue;
+      const a = m.ayah;
+      const hasWords = Array.isArray(wordGlyphs) && wordGlyphs.length > 0;
+      const wordsBefore = seenWordCountByKey.get(ayahKey) || 0;
+      seenWordCountByKey.set(ayahKey, wordsBefore + (hasWords ? wordGlyphs.length : 0));
+
+      const segRibbonMark = (hasWords && m.ribbonMark && !ribbonPlacedKeys.has(ayahKey))
+        ? (ribbonPlacedKeys.add(ayahKey), m.ribbonMark)
+        : '';
+
+      const endHtmlBase = endGlyph
+        ? `<span class="ayah-end ayah-end-qcf" aria-label="آية ${a.ayah}">${escapeHtml(endGlyph)}</span>`
+        : '';
+      const endHtmlFull = endGlyph
+        ? `<span class="ayah-end ayah-end-qcf" aria-label="آية ${a.ayah}">${escapeHtml(endGlyph)}${m.radarDot}</span>`
+        : '';
+
+      // Special 0w+end segment (authentic 1405H medallion wrapping onto the start of next line, e.g. 75:31 on p.578 L05)
+      if (!hasWords) {
+        if (!endGlyph) continue;
+        const stageCls = m.stage === 0 ? 'masked-ayah' : (m.stage === 1 ? 'hinted-ayah' : `${m.radarClass} ${m.listenerClass}`);
+        const endHtml = m.stage === 2 ? endHtmlFull : endHtmlBase;
+        segsHtml += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} ${stageCls} is-end-only" data-key="${ayahKey}" role="button" tabindex="0" onclick="handleReaderAyahClick('${ayahKey}', event)">${endHtml}</span>`;
+        continue;
+      }
+
+      if (m.stage === 0) {
+        const wordsStr = escapeHtml(wordGlyphs.join(''));
+        segsHtml += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} masked-ayah" data-key="${ayahKey}" role="button" tabindex="0" onclick="handleReaderAyahClick('${ayahKey}', event)">${wordsStr}${endHtmlBase}</span>`;
+      } else if (m.stage === 1) {
+        const revealCount = Math.max(0, Math.min(wordGlyphs.length, 2 - wordsBefore));
+        const vis = revealCount > 0 ? escapeHtml(wordGlyphs.slice(0, revealCount).join('')) : '';
+        const hid = revealCount < wordGlyphs.length ? escapeHtml(wordGlyphs.slice(revealCount).join('')) : '';
+        const bodyHtml = `${vis}${hid ? `<span class="ayah-hint-rest">${hid}</span>` : ''}${endHtmlBase}`;
+        segsHtml += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} hinted-ayah" data-key="${ayahKey}" role="button" tabindex="0" onclick="handleReaderAyahClick('${ayahKey}', event)">${segRibbonMark}${bodyHtml}</span>`;
+      } else {
+        const wordsStr = escapeHtml(wordGlyphs.join(''));
+        segsHtml += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.radarClass} ${m.listenerClass} ${m.activeClass} ${m.playClass}" data-key="${ayahKey}" role="button" tabindex="0" onclick="handleReaderAyahClick('${ayahKey}', event)">${segRibbonMark}${wordsStr}${endHtmlFull}</span>`;
+      }
+    }
+
+    linesHtml += `<div class="mushaf-line is-ayah-line${centeredCls}">${segsHtml}</div>`;
+  }
+
+  return `<div class="mushaf-page-15 mushaf-page-qcf${isOpeningPage ? ' is-opening-page' : ''}" style="--qcf-font:'QCF_P${pageNum}','KFGQPC Uthmanic Script HAFS','Amiri',serif;">${linesHtml}</div>`;
+}
+
+function canUseQcfV1Layout(qcfLines, ayahMetaByKey) {
+  if (!Array.isArray(qcfLines) || !qcfLines.length) return false;
+  for (let i = 0; i < qcfLines.length; i++) {
+    const ln = qcfLines[i];
+    if (!Array.isArray(ln) || ln.length < 2) return false;
+    if (ln[0] === 'a' || ln[0] === 'c') {
+      const segs = ln[1];
+      if (!Array.isArray(segs) || !segs.length) return false;
+      for (let j = 0; j < segs.length; j++) {
+        const seg = segs[j];
+        if (!Array.isArray(seg) || seg.length < 3 || !ayahMetaByKey.has(seg[0])) return false;
+      }
+    }
+  }
+  return true;
+}
+
 function build15LineSheetHtml(pageLines, ayahMeta) {
   const isOpeningPage = readerPage === 1 || readerPage === 2;
   let linesHtml = '';
@@ -2592,7 +2823,7 @@ function build15LineSheetHtml(pageLines, ayahMeta) {
     const payload = line[1];
 
     if (type === 's') {
-      linesHtml += `<div class="mushaf-line is-surah-line"><div class="surah-banner">سورة ${escapeHtml(getSurahName(payload))}</div></div>`;
+      linesHtml += `<div class="mushaf-line is-surah-line">${buildSurahBannerHtml(payload)}</div>`;
       continue;
     }
     if (type === 'b') {
@@ -2709,6 +2940,7 @@ export function renderReaderSheet() {
       ribbonClass,
       ribbonMark,
       radarClass,
+      radarDot,
       stage,
       endMarkerBase: `<span class="ayah-end">﴿${ayahNumAr}﴾</span>`,
       endMarkerFull: `<span class="ayah-end">﴿${ayahNumAr}﴾${radarDot}</span>`,
@@ -2718,17 +2950,48 @@ export function renderReaderSheet() {
     };
   });
 
+  // 1. Primary authentic KFGQPC QCF V1 (1405H Madinah print) when Tajweed mode is OFF and page font is loaded
+  const qcfLines = !readerTajweedMode ? qcfV1Pages?.[String(readerPage)] : null;
+  if (qcfLines) {
+    const ayahMetaByKey = new Map(ayahMeta.map(m => [m.ayah.key, m]));
+    if (canUseQcfV1Layout(qcfLines, ayahMetaByKey)) {
+      if (isQcfPageFontLoaded(readerPage)) {
+        sheet.classList.add('is-15line', 'is-qcf');
+        sheet.classList.toggle('has-opening-page', readerPage === 1 || readerPage === 2);
+        sheet.innerHTML = buildQcfV1SheetHtml(qcfLines, ayahMetaByKey, readerPage);
+        fitMushafToViewport();
+        return;
+      }
+      // Font not yet loaded: render UthmanicHafs fallback immediately (zero tofu boxes!) and upgrade cleanly on load
+      const targetPage = readerPage;
+      ensureQcfPageFont(targetPage, true).then((loaded) => {
+        if (loaded && readerPage === targetPage && !readerTajweedMode) {
+          renderReaderSheet();
+        }
+      });
+    }
+  } else if (!readerTajweedMode && !qcfV1Pages && typeof fetch === 'function') {
+    const targetPage = readerPage;
+    Promise.all([loadBundledQcfV1(), ensureQcfPageFont(targetPage, true)]).then(([pages, loaded]) => {
+      if (pages && loaded && readerPage === targetPage && !readerTajweedMode) {
+        renderReaderSheet();
+      }
+    }).catch(() => {});
+  }
+
+  // 2. Seamless 15-line UthmanicHafs fallback (for Tajweed Mode, offline uncached pages, or while QCF font loads)
   const pageLines = bundledMushafLines?.[String(readerPage)];
   if (canUse15LineLayout(pageLines, ayahMeta)) {
     sheet.classList.add('is-15line');
+    sheet.classList.remove('is-qcf');
     sheet.classList.toggle('has-opening-page', readerPage === 1 || readerPage === 2);
     sheet.innerHTML = build15LineSheetHtml(pageLines, ayahMeta);
     fitMushafToViewport();
     return;
   }
 
-  // Safe fallback: classic continuous flow layout if mushaf-lines-604.json is unavailable
-  sheet.classList.remove('is-15line', 'has-opening-page', 'is-fitting');
+  // 3. Safe fallback: classic continuous flow layout if neither 15-line map is available
+  sheet.classList.remove('is-15line', 'is-qcf', 'has-opening-page', 'is-fitting');
   let html = '';
   let lastSurah = null;
 
@@ -3641,6 +3904,162 @@ export function bindDrawerAndViewportListeners() {
       mushafFitCache.clear();
       fitMushafToViewport(true);
     });
+  }
+}
+
+// === OPTIONAL OFFLINE BULK QCF V1 FONT DOWNLOADER (TAB 5 «بياناتي») ===
+let qcfBulkDownload = null; // { active, done, total, failed, controller } | null
+
+export async function countCachedQcfFonts() {
+  if (typeof caches === 'undefined') return 0;
+  try {
+    const cache = await caches.open(QCF_FONT_CACHE);
+    const keys = await cache.keys();
+    let count = 0;
+    for (let i = 0; i < keys.length; i++) {
+      if (/\/fonts\/qcf-v1\/p\d+\.woff2$/i.test(keys[i].url)) count++;
+    }
+    return Math.min(604, count);
+  } catch {
+    return 0;
+  }
+}
+
+export async function renderQcfFontManager() {
+  const host = document.getElementById('offlineQcfFontsBody');
+  if (!host) return;
+  if (typeof caches === 'undefined') {
+    host.innerHTML = `<p class="help-text">التخزين المؤقت غير مدعوم في هذا المتصفح.</p>`;
+    return;
+  }
+
+  if (qcfBulkDownload && qcfBulkDownload.active) {
+    const pct = Math.round((qcfBulkDownload.done / qcfBulkDownload.total) * 100);
+    host.innerHTML = `
+      <div style="font-size:0.84rem;font-weight:700;color:var(--text);">جاري تحميل خط المصحف أوفلاين: ${qcfBulkDownload.done} / ${qcfBulkDownload.total} صفحة (${pct}%)</div>
+      <div class="qcf-font-progress-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
+        <div class="qcf-font-progress-fill" style="width:${pct}%"></div>
+      </div>
+      <div class="actions-row">
+        <button type="button" class="btn btn-outline btn-sm" onclick="cancelQcfFontsDownload()">إلغاء التحميل</button>
+      </div>
+    `;
+    return;
+  }
+
+  const cachedCount = await countCachedQcfFonts();
+  const pct = Math.round((cachedCount / 604) * 100);
+  const statusLine = cachedCount >= 604
+    ? `جميع صفحات المصحف محمّلة أوفلاين (${cachedCount} / 604 صفحة) ✓`
+    : `${cachedCount} / 604 صفحة محمّلة أوفلاين`;
+
+  host.innerHTML = `
+    <div style="font-size:0.84rem;font-weight:700;color:var(--text);">${statusLine}</div>
+    <p class="help-text" style="margin-top:4px;">كل صفحة تقرأها تُحفظ تلقائياً على جهازك؛ ويمكنك تحميل كامل الخطوط دفعة واحدة للقراءة بلا إنترنت في أي وقت.</p>
+    ${cachedCount > 0 && cachedCount < 604 ? `
+      <div class="qcf-font-progress-track" aria-hidden="true">
+        <div class="qcf-font-progress-fill" style="width:${pct}%"></div>
+      </div>
+    ` : ''}
+    <div class="actions-row" style="margin-top:10px;">
+      ${cachedCount < 604 ? `<button type="button" class="btn btn-primary btn-sm" onclick="downloadAllQcfFonts()">تحميل خط المصحف كاملاً أوفلاين (~45 MB)</button>` : ''}
+      ${cachedCount > 0 ? `<button type="button" class="btn btn-outline btn-sm" onclick="clearAllQcfFonts()">مسح الخطوط المحفوظة</button>` : ''}
+    </div>
+  `;
+}
+
+export function cancelQcfFontsDownload() {
+  if (!qcfBulkDownload || !qcfBulkDownload.active) return;
+  qcfBulkDownload.active = false;
+  try { qcfBulkDownload.controller?.abort(); } catch {}
+  renderQcfFontManager();
+  showToast('تم إيقاف تحميل خطوط المصحف');
+}
+
+export async function downloadAllQcfFonts() {
+  if (qcfBulkDownload && qcfBulkDownload.active) return;
+  if (typeof caches === 'undefined') {
+    showToast('التخزين المؤقت غير متاح في هذا المتصفح');
+    return;
+  }
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  qcfBulkDownload = { active: true, done: 0, total: 604, failed: 0, controller };
+  renderQcfFontManager();
+
+  try {
+    const cache = await caches.open(QCF_FONT_CACHE);
+    const existingKeys = await cache.keys();
+    const cachedPages = new Set();
+    for (let i = 0; i < existingKeys.length; i++) {
+      const m = /\/fonts\/qcf-v1\/p(\d+)\.woff2$/i.exec(existingKeys[i].url);
+      if (m) cachedPages.add(Number(m[1]));
+    }
+    qcfBulkDownload.done = cachedPages.size;
+    renderQcfFontManager();
+
+    const missing = [];
+    for (let p = 1; p <= 604; p++) {
+      if (!cachedPages.has(p)) missing.push(p);
+    }
+
+    let cursor = 0;
+    let lastRenderAt = 0;
+    const CONCURRENCY = 6;
+
+    async function worker() {
+      while (qcfBulkDownload && qcfBulkDownload.active) {
+        const idx = cursor++;
+        if (idx >= missing.length) return;
+        const p = missing[idx];
+        const reqUrl = `./fonts/qcf-v1/p${p}.woff2`;
+        try {
+          const res = await fetch(reqUrl, controller ? { signal: controller.signal } : undefined);
+          if (!res || !res.ok) throw new Error(`HTTP ${res?.status || 0}`);
+          await cache.put(reqUrl, res.clone());
+          qcfBulkDownload.done++;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          qcfBulkDownload.failed++;
+        }
+        const now = Date.now();
+        if (now - lastRenderAt > 200 || idx === missing.length - 1) {
+          lastRenderAt = now;
+          renderQcfFontManager();
+        }
+      }
+    }
+
+    await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
+
+    const wasActive = Boolean(qcfBulkDownload && qcfBulkDownload.active);
+    const failed = qcfBulkDownload?.failed || 0;
+    const done = qcfBulkDownload?.done || 0;
+    qcfBulkDownload = null;
+    await renderQcfFontManager();
+    if (wasActive) {
+      if (failed === 0 && done >= 604) {
+        haptic(14);
+        showToast('تم تحميل خط المصحف كاملاً (604 صفحة) للعمل أوفلاين ✓');
+      } else {
+        showToast(`تم تحميل ${done} من 604 صفحة — يمكنك المتابعة لاحقاً`);
+      }
+    }
+  } catch {
+    qcfBulkDownload = null;
+    await renderQcfFontManager();
+    showToast('تعذر إكمال تحميل خطوط المصحف');
+  }
+}
+
+export async function clearAllQcfFonts() {
+  if (qcfBulkDownload && qcfBulkDownload.active) cancelQcfFontsDownload();
+  if (typeof caches === 'undefined') return;
+  try {
+    await caches.delete(QCF_FONT_CACHE);
+    await renderQcfFontManager();
+    showToast('تم مسح خطوط المصحف المحفوظة (لا يمس حفظك)');
+  } catch {
+    showToast('تعذر مسح الخطوط المحفوظة');
   }
 }
 

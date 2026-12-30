@@ -1600,3 +1600,101 @@ test('15-Line Madinah Mushaf Phase 2: SW precache, Tajweed tag-balanced word sli
   assert.ok(!rendered.fallbackHtml.includes('mushaf-page-15'));
   assert.ok(rendered.fallbackHtml.includes('data-key="76:2"'));
 });
+
+test('KFGQPC QCF V1 Phase 2: SW persistent font cache, QCF rendering with 0w+end (75:31), cumulative Stage-1 mask, offline fallback & Tajweed coexistence', () => {
+  const root = path.join(__dirname, '..');
+
+  // 1. sw.js precaches mushaf-qcf-v1-604.json, preserves atqin-qcf-fonts-v1, and does NOT bulk-precache p*.woff2
+  const swSrc = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.ok(swSrc.includes('./data/mushaf-qcf-v1-604.json'), 'sw.js missing ./data/mushaf-qcf-v1-604.json');
+  assert.ok(swSrc.includes("QCF_FONT_CACHE = 'atqin-qcf-fonts-v1'"), 'sw.js missing QCF_FONT_CACHE');
+  assert.ok(swSrc.includes('k !== QCF_FONT_CACHE'), 'sw.js activate must preserve QCF_FONT_CACHE');
+  assert.ok(!swSrc.includes('./fonts/qcf-v1/p1.woff2'), 'sw.js must NOT precache 604 page fonts on install');
+
+  // 2. Render QCF V1 on p.578 with mock DOM
+  const mushaf = JSON.parse(fs.readFileSync(path.join(root, 'data', 'mushaf-uthmani-604.json'), 'utf8'));
+  const linesJson = JSON.parse(fs.readFileSync(path.join(root, 'data', 'mushaf-lines-604.json'), 'utf8'));
+  const qcfJson = JSON.parse(fs.readFileSync(path.join(root, 'data', 'mushaf-qcf-v1-604.json'), 'utf8'));
+
+  const sheetClasses = new Set();
+  const mockSheet = {
+    innerHTML: '',
+    classList: {
+      add: (...cs) => cs.forEach(c => sheetClasses.add(c)),
+      remove: (...cs) => cs.forEach(c => sheetClasses.delete(c)),
+      contains: c => sheetClasses.has(c),
+      toggle: (c, f) => (f === undefined ? (sheetClasses.has(c) ? sheetClasses.delete(c) : sheetClasses.add(c)) : (f ? sheetClasses.add(c) : sheetClasses.delete(c)))
+    },
+    style: { setProperty() {}, removeProperty() {} },
+    addEventListener() {},
+    querySelectorAll: () => []
+  };
+  const noopStub = new Proxy(function () {}, {
+    get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? function* () {} : k === 'length' ? 0 : k === 'value' ? '' : noopStub,
+    set: () => true, apply: () => noopStub, construct: () => noopStub
+  });
+  const docProxy = new Proxy(noopStub, {
+    get: (t, k) => k === 'getElementById' ? (id => id === 'mushafSheet' ? mockSheet : noopStub) : noopStub
+  });
+
+  const { run } = loadApp({}, { document: docProxy });
+  const res = run(`((mPages, lPages, qPages) => {
+    bundledMushafPages = mPages;
+    bundledMushafLines = lPages;
+    qcfV1Pages = qPages;
+    readerPage = 578;
+    readerAyahs = mapBundledPageAyahs(578, mPages['578']);
+
+    // A) Offline / unloaded font -> falls back cleanly to UthmanicHafs 15-line (NO tofu boxes / NO .mushaf-page-qcf)
+    loadedQcfPageFonts.clear();
+    renderReaderSheet();
+    const fallbackHtml = document.getElementById('mushafSheet').innerHTML;
+    const fallbackIsQcf = document.getElementById('mushafSheet').classList.contains('is-qcf');
+
+    // B) Font loaded -> renders QCF V1 with ornate banner, 0w+end segment for 75:31, and ribbon on word-bearing segment ONLY
+    loadedQcfPageFonts.add(578);
+    state.readingRibbon = { page: 578, ayahKey: '75:31', surah: 75, ayah: 31, updatedAt: todayStr() };
+    renderReaderSheet();
+    const qcfHtml = document.getElementById('mushafSheet').innerHTML;
+    const qcfIsQcf = document.getElementById('mushafSheet').classList.contains('is-qcf');
+
+    // C) Stage-1 cumulative Mask Mode on 75:31 (4w on L04 + 0w+end on L05)
+    readerMaskMode = true;
+    readerRevealStage = { '75:31': 1 };
+    renderReaderSheet();
+    const maskHtml = document.getElementById('mushafSheet').innerHTML;
+
+    // D) Tajweed mode ON -> bypasses QCF V1 so interactive <tajweed> tags render cleanly
+    readerMaskMode = false;
+    readerTajweedMode = true;
+    readerTajweedMap = { '75:20': 'كَلَّا بَلْ <tajweed class="ghunnah">تُحِبُّونَ</tajweed> ٱلْعَاجِلَةَ' };
+    renderReaderSheet();
+    const tjHtml = document.getElementById('mushafSheet').innerHTML;
+    const tjIsQcf = document.getElementById('mushafSheet').classList.contains('is-qcf');
+
+    return { fallbackHtml, fallbackIsQcf, qcfHtml, qcfIsQcf, maskHtml, tjHtml, tjIsQcf };
+  })(${JSON.stringify({ 578: mushaf.pages['578'] })}, ${JSON.stringify({ 578: linesJson.pages['578'] })}, ${JSON.stringify({ 578: qcfJson.pages['578'] })})`);
+
+  // A) Unloaded font falls back to UthmanicHafs 15-line
+  assert.equal(res.fallbackIsQcf, false);
+  assert.ok(res.fallbackHtml.includes('mushaf-page-15') && !res.fallbackHtml.includes('mushaf-page-qcf'));
+
+  // B) Loaded font renders QCF V1 with 15 lines, ornate banner, 0w+end on 75:31, and 1 ribbon mark on word segment
+  assert.equal(res.qcfIsQcf, true);
+  assert.ok(res.qcfHtml.includes("mushaf-page-qcf") && res.qcfHtml.includes("--qcf-font:'QCF_P578'"));
+  assert.equal((res.qcfHtml.match(/class="mushaf-line\b/g) || []).length, 15);
+  assert.ok(res.qcfHtml.includes('surah-banner is-ornate'));
+  assert.equal((res.qcfHtml.match(/data-key="75:31"/g) || []).length, 2);
+  assert.ok(res.qcfHtml.includes('is-end-only" data-key="75:31"'));
+  assert.equal((res.qcfHtml.match(/class="ribbon-inline-mark"/g) || []).length, 1);
+
+  // C) Stage-1 mask keeps 75:31 hinted across both L04 & L05, blurring words 3..4 while keeping end medallion clickable
+  assert.ok(res.maskHtml.includes('hinted-ayah" data-key="75:31"'));
+  assert.ok(res.maskHtml.includes('hinted-ayah is-end-only" data-key="75:31"'));
+  assert.ok(res.maskHtml.includes('class="ayah-hint-rest"'));
+
+  // D) Tajweed mode coexists cleanly without QCF PUA override
+  assert.equal(res.tjIsQcf, false);
+  assert.ok(!res.tjHtml.includes('mushaf-page-qcf'));
+  assert.ok(res.tjHtml.includes('<tajweed class="ghunnah">'));
+});

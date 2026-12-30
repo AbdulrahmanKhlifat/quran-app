@@ -1537,6 +1537,106 @@ svg { display: block; flex-shrink: 0; }
   font-size: 0.82em;
   line-height: 1.36;
 }
+.mushaf-page-15 .surah-banner.is-ornate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+  background: linear-gradient(180deg, #f5edd9 0%, #efe3c6 100%);
+  border: 1.25px solid #bfa66b;
+  box-shadow: inset 0 0 0 2px var(--mushaf-paper), inset 0 0 0 3px rgba(184, 147, 74, 0.45);
+  border-radius: 7px;
+  padding: 0.14em 0.65em;
+  color: #4a3a14;
+}
+.mushaf-page-15 .surah-banner.is-ornate .surah-banner-title {
+  flex: 1 1 auto;
+  text-align: center;
+  font-family: 'Amiri', serif;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.mushaf-page-15 .surah-banner.is-ornate .surah-ornament {
+  display: inline-flex;
+  align-items: center;
+  color: #9b7a2f;
+  flex-shrink: 0;
+}
+.mushaf-page-15 .surah-banner.is-ornate .surah-ornament svg {
+  width: 1.45em;
+  height: 1.1em;
+}
+.mushaf-page-15 .surah-banner.is-ornate .surah-ornament.is-mirror {
+  transform: scaleX(-1);
+}
+[data-theme="dark"] .mushaf-sheet:not(.paper-cream) .mushaf-page-15 .surah-banner.is-ornate {
+  background: linear-gradient(180deg, #1d2722 0%, #17201c 100%);
+  border-color: #4a5e52;
+  box-shadow: inset 0 0 0 2px var(--mushaf-paper), inset 0 0 0 3px rgba(214, 178, 103, 0.28);
+  color: #e6d3a7;
+}
+[data-theme="dark"] .mushaf-sheet:not(.paper-cream) .mushaf-page-15 .surah-banner.is-ornate .surah-ornament {
+  color: #c9a45c;
+}
+
+/* KFGQPC QCF V1 (1405H Madinah Print) Page Typography */
+.mushaf-page-qcf .mushaf-line.is-ayah-line {
+  font-family: var(--qcf-font, 'KFGQPC Uthmanic Script HAFS', 'Amiri', serif);
+  white-space: nowrap;
+  text-align: center;
+  text-align-last: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  direction: rtl;
+  line-height: var(--reader-lh, 1.72);
+}
+.mushaf-page-qcf .ayah-span {
+  display: inline;
+  padding: 0;
+  border-radius: 4px;
+  font-family: inherit;
+}
+.mushaf-page-qcf .ayah-end.ayah-end-qcf {
+  font-family: inherit;
+  font-size: 1em;
+  font-weight: 400;
+  margin-inline: 0;
+  vertical-align: baseline;
+  color: #735412;
+}
+[data-theme="dark"] .mushaf-sheet:not(.paper-cream) .mushaf-page-qcf .ayah-end.ayah-end-qcf {
+  color: #d6b267;
+}
+.mushaf-page-qcf .ayah-span.masked-ayah .ayah-end.ayah-end-qcf {
+  color: #15543d;
+  text-shadow: none;
+}
+[data-theme="dark"] .mushaf-sheet:not(.paper-cream) .mushaf-page-qcf .ayah-span.masked-ayah .ayah-end.ayah-end-qcf {
+  color: #3cc490;
+}
+.mushaf-page-qcf .ayah-span.is-end-only {
+  display: inline;
+}
+.mushaf-page-qcf .ribbon-inline-mark {
+  font-family: 'Cairo', sans-serif;
+  font-size: 0.56em;
+  margin-inline-end: 2px;
+}
+.qcf-font-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+  margin: 8px 0;
+}
+.qcf-font-progress-fill {
+  height: 100%;
+  background: var(--primary);
+  border-radius: 999px;
+  transition: width 180ms ease;
+}
 .mushaf-page-15 .basmala-line {
   font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', serif;
   font-size: 0.94em;
@@ -5532,10 +5632,22 @@ body.mushaf-focus-mode #wirdGradePrompt,
     padding: 0 1px;
   }
   body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line .surah-banner {
-    font-size: 0.80em;
-    padding: 0.09em 0.5em;
-    margin: 0.04em 0 0.1em;
-    line-height: 1.32;
+    font-size: 0.78em;
+    padding: 0.1em 0.5em;
+    margin: 0.04em 0 0.08em;
+    line-height: 1.3;
+  }
+  body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-qcf .surah-banner {
+    font-size: 0.72em;
+    padding: 0.1em 0.55em;
+    margin: 0.02em 0 0.04em;
+    line-height: 1.28;
+  }
+  body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-qcf .basmala-line {
+    font-size: 0.84em;
+    padding-top: 0.04em;
+    margin-bottom: 0;
+    line-height: 1.45;
   }
   body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line .basmala-line {
     font-size: 0.92em;

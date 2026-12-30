@@ -1,5 +1,6 @@
-const CACHE_NAME = 'atqin-cache-v56';
+const CACHE_NAME = 'atqin-cache-v57';
 const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
+const QCF_FONT_CACHE = 'atqin-qcf-fonts-v1';
 const ASSETS = [
   './',
   './index.html',
@@ -19,6 +20,7 @@ const ASSETS = [
   './js/main.js',
   './data/mushaf-uthmani-604.json',
   './data/mushaf-lines-604.json',
+  './data/mushaf-qcf-v1-604.json',
   './data/mutashabihat-radar.json',
   './manifest.json',
   './assets/icon.png',
@@ -47,8 +49,8 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      // github.io is shared by all of the owner's sites: only touch this app's caches (preserve offline downloaded Surahs)
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('atqin-') && k !== CACHE_NAME && k !== AUDIO_OFFLINE_CACHE).map((k) => caches.delete(k))))
+      // github.io is shared by all of the owner's sites: only touch this app's caches (preserve offline downloaded Surahs & QCF page fonts)
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('atqin-') && k !== CACHE_NAME && k !== AUDIO_OFFLINE_CACHE && k !== QCF_FONT_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -61,6 +63,24 @@ self.addEventListener('fetch', (event) => {
   // Never intercept cross-origin requests, Range (206) audio seeks, or streaming audio files
   if (url.origin !== self.location.origin) return;
   if (req.headers.has('range') || /\.(mp3|m4a|ogg|wav|aac)$/i.test(url.pathname)) return;
+
+  // Dedicated persistent Cache-First store for KFGQPC QCF V1 page fonts (p1..p604.woff2)
+  if (/\/fonts\/qcf-v1\/p\d+\.woff2$/i.test(url.pathname)) {
+    event.respondWith(
+      caches.open(QCF_FONT_CACHE).then((cache) =>
+        cache.match(req, { ignoreSearch: true }).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((res) => {
+            if (res && res.status === 200 && res.type === 'basic') {
+              cache.put(req, res.clone());
+            }
+            return res;
+          }).catch(() => Response.error());
+        })
+      )
+    );
+    return;
+  }
 
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>

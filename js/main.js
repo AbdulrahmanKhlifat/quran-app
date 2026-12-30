@@ -78,18 +78,19 @@ import {
 
 import {
   adjustReaderFont, applyAudioTurnedPage, bundledMushafPages, cancelListenerMode,
-  clearMobileReaderTray, clearMutLinkTwin, closeAyahEditor, closeListenerSummary,
-  closeMobileReaderTray, closeMushafDrawer, closeReaderSheets, closeReaderToolsSheet,
-  closeTafsirModal, continueLastRead, copyReaderAyah, fetchQuranPage, finishListenerSession,
+  cancelQcfFontsDownload, clearAllQcfFonts, clearMobileReaderTray, clearMutLinkTwin,
+  closeAyahEditor, closeListenerSummary, closeMobileReaderTray, closeMushafDrawer,
+  closeReaderSheets, closeReaderToolsSheet, closeTafsirModal, continueLastRead, copyReaderAyah,
+  downloadAllQcfFonts, fetchQuranPage, finishListenerSession,
   finishMultiPageListenerSession, fitMushafToViewport, getListenerCounts, handleReaderAyahClick,
   initMushafModule, isMushafDrawerVisible, jumpToReadingRibbon, listenerSession, loadBundledMushaf,
   loadMutComparePage, markBookmarkFixed, mushafDrawerOpen, mushafFocusMode, mushafMode,
   navigateListenerPage, navigateReaderPage, onMobileLocationPillClick, onMutLinkSearchInput,
   openDrawerAndFocusSearch, openListenerSummary, openMushafDrawer, openPageReader,
-  openReaderMutCompareFromEditor,
-  pickBookmarkReason, pickMutLinkManual, pickMutLinkTwin, pickTajweedSubtype, prewarmAyahEditor, readerAyahs,
-  readerMaskMode, readerMobileTray, readerPage, readerSelectedKey, readerToolsOpen,
-  rehideReaderAyah, removeBookmark, removeCurrentAyahBookmark, renderMushaf, renderReaderMutBar,
+  openReaderMutCompareFromEditor, pickBookmarkReason, pickMutLinkManual, pickMutLinkTwin,
+  pickTajweedSubtype, prewarmAyahEditor, readerAyahs, readerMaskMode, readerMobileTray,
+  readerPage, readerSelectedKey, readerToolsOpen, rehideReaderAyah, removeBookmark,
+  removeCurrentAyahBookmark, renderMushaf, renderQcfFontManager, renderReaderMutBar,
   renderReaderSheet, resetMushafAutoFit, returnFromMushafReader, saveCurrentAyahBookmark,
   selectDrawerUnit, selectReaderAyah, setBmFilter, setFilter, setListenerPageRating,
   setMushafFocusMode, setMushafMode, setReaderMobileTray, setReaderPageStatus,
@@ -176,7 +177,10 @@ initUiModule({
   renderMutLibrary,
   renderMyMutashabihat,
   refreshReportPreview,
-  renderOfflineAudioManager,
+  renderOfflineAudioManager: () => {
+    renderOfflineAudioManager();
+    renderQcfFontManager();
+  },
   stopAudioPlayback,
   toggleFocusMode,
   closeMushafDrawer,
@@ -353,16 +357,16 @@ if (typeof window !== 'undefined') {
   Object.assign(window, {
     addLibraryCategory, addLibraryItem, addManualMutashabih, adjustReaderFont,
     advanceAyahQuizReveal, applyBacklogSpread, applyMultiQuickFill, applyPresetRange,
-    cancelKhatmahEdit, cancelListenerMode, cancelOfflineAudioDownload, changeReciter,
-    clearAllOfflineSurahAudio, clearDrawerSearch, clearMutLinkTwin, clearQuickFillSelection,
-    clearQuranCache, clearReviewDeferrals, closeAyahEditor, closeDailyQuoteModal, closeFullMapModal,
-    closeGuideModal, closeInstallHelp, closeListenerSummary, closeMobileReaderTray,
-    closeMushafDrawer, closeQuickFill, closeRadarDiffModal, closeReaderSheets,
+    cancelKhatmahEdit, cancelListenerMode, cancelOfflineAudioDownload, cancelQcfFontsDownload,
+    changeReciter, clearAllOfflineSurahAudio, clearAllQcfFonts, clearDrawerSearch, clearMutLinkTwin,
+    clearQuickFillSelection, clearQuranCache, clearReviewDeferrals, closeAyahEditor,
+    closeDailyQuoteModal, closeFullMapModal, closeGuideModal, closeInstallHelp, closeListenerSummary,
+    closeMobileReaderTray, closeMushafDrawer, closeQuickFill, closeRadarDiffModal, closeReaderSheets,
     closeReaderToolsSheet, closeShareCardModal, closeTafsirModal, closeTajweedExplain,
     closeUnitModal, commitPreviewMutashabihat, continueLastRead, copyAnalysisReport, copyAppLink,
     copyReaderAyah, cycleAudioSpeed, cycleDailyQuote, cycleRadarScope, deleteMut,
-    deleteOfflineSurahAudio, dismissHint, dismissOnboardingBanner, downloadCurrentSurahAudio,
-    downloadShareCard, editKhatmahPlan, endKhatmahPlan, endWirdSession, enterDemoMode, exitDemoMode,
+    deleteOfflineSurahAudio, dismissHint, dismissOnboardingBanner, downloadAllQcfFonts,
+    downloadCurrentSurahAudio, downloadShareCard, editKhatmahPlan, endKhatmahPlan, endWirdSession, enterDemoMode, exitDemoMode,
     expandAudioFromMini, exportBackup, finishListenerSession, finishMultiPageListenerSession,
     flagBridgeOpeningAyah, gradeCleanupAyah, gradeEndingsQuiz, gradeMutQuiz, gradeQuiz,
     graduateCleanupAyah, handlePageTileClick, handleReaderAyahClick, importBackup,
@@ -407,6 +411,7 @@ safeBootStep('syncFeedbackVisibility', syncFeedbackVisibility);
 safeBootStep('initQuickFillSelects', initQuickFillSelects);
 safeBootStep('initReciterSelect', initReciterSelect);
 safeBootStep('updateStorageUsageUI', updateStorageUsageUI);
+safeBootStep('renderQcfFontManager', renderQcfFontManager);
 safeBootStep('syncDailyQuoteSettingUI', syncDailyQuoteSettingUI);
 safeBootStep('syncMushafDrawerA11y', syncMushafDrawerA11y);
 safeBootStep('syncMobileFloatingHud', syncMobileFloatingHud);
