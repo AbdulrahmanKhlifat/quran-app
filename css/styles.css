@@ -170,6 +170,9 @@ button, .mtab, .dtab, .pill, .tajweed-pill, .page-tile, .mcell {
 }
 button { cursor: pointer; border: none; background: none; padding: 0; }
 button:disabled { opacity: 0.42; cursor: not-allowed; pointer-events: none; }
+[hidden] {
+  display: none !important;
+}
 svg { display: block; flex-shrink: 0; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
@@ -6029,12 +6032,14 @@ body.mushaf-focus-mode #wirdGradePrompt,
   color: #7ee8bd;
   background-color: rgba(60, 196, 144, 0.20);
 }
-/* 3-tier span-scoped muted context (outside matched span: zero colored boxes, WCAG AA safe ink) */
+/* 3-tier span-scoped muted context (outside matched span: clearly faded vs compared words) */
 .rd-context {
   color: #5e584b;
+  opacity: 0.42;
 }
 [data-theme="dark"] .rd-context {
   color: #9ea8a0;
+  opacity: 0.42;
 }
 .radar-diff-legend {
   display: flex;

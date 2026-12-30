@@ -449,23 +449,32 @@ export function cycleRadarScope() {
   setRadarScope(cur === 'memorized' ? 'all' : 'memorized');
 }
 
+function clearAyahEditorRadarBtn(existingBtn, slot) {
+  if (existingBtn) {
+    existingBtn.hidden = true;
+    delete existingBtn.dataset.ayahKey;
+    const lbl = existingBtn.querySelector('.ae-radar-lbl');
+    if (lbl) lbl.textContent = '';
+  } else if (slot) {
+    slot.innerHTML = '';
+  }
+}
+
 function applyAyahEditorRadarSlot(ayahKey) {
   const slot = document.getElementById('ayahEditorRadarSlot');
   if (!slot) return;
   const existingBtn = document.getElementById('ayahEditorRadarBtn');
   if (!radarGraphData || !ayahKey) {
-    if (existingBtn) existingBtn.hidden = true;
-    else slot.innerHTML = '';
+    clearAyahEditorRadarBtn(existingBtn, slot);
     return;
   }
   const allLinks = getAyahRadarLinks(ayahKey, radarGraphData, state.pages, 'all');
   if (!allLinks.length) {
-    if (existingBtn) existingBtn.hidden = true;
-    else slot.innerHTML = '';
+    clearAyahEditorRadarBtn(existingBtn, slot);
     return;
   }
   const memCount = allLinks.filter(x => x.isMemorized).length;
-  const countLabel = memCount > 0 ? `${allLinks.length} (${memCount} من محفوظك)` : `${allLinks.length}`;
+  const countLabel = memCount > 0 ? `${allLinks.length} · ${memCount} من محفوظك` : `${allLinks.length}`;
   if (existingBtn) {
     existingBtn.dataset.ayahKey = ayahKey;
     const lbl = existingBtn.querySelector('.ae-radar-lbl');
@@ -490,7 +499,7 @@ export function populateAyahEditorRadarSlot(ayahKey) {
     return;
   }
   const existingBtn = document.getElementById('ayahEditorRadarBtn');
-  if (existingBtn) existingBtn.hidden = true;
+  clearAyahEditorRadarBtn(existingBtn, slot);
   loadMutashabihatRadar().then(() => {
     if (radarDeps.getReaderSelectedKey() !== ayahKey) return;
     applyAyahEditorRadarSlot(ayahKey);
@@ -659,7 +668,7 @@ export function renderRadarDiffModal() {
       : `<div class="radar-diff-legend" aria-label="دليل ألوان الفوارق">
           <span class="radar-legend-item"><i class="radar-legend-dot is-a" aria-hidden="true"></i>انفراد هذا الموضع</span>
           <span class="radar-legend-item"><i class="radar-legend-dot is-b" aria-hidden="true"></i>انفراد المتشابه</span>
-          <span class="radar-legend-item">النص العادي: المتطابق</span>
+          <span class="radar-legend-item">الواضح: المتطابق · الباهت: بقية الآية</span>
         </div>`}
     <div class="radar-compare-stack">
       <div class="radar-verse-card">
