@@ -1,6 +1,7 @@
-const CACHE_NAME = 'atqin-cache-v59';
+const CACHE_NAME = 'atqin-cache-v60';
 const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
-const QCF_FONT_CACHE = 'atqin-qcf-fonts-v1';
+const QCF_FONT_CACHE = 'atqin-qcf-v2-fonts-v1';
+const QCF_V2_ORIGIN = 'https://verses.quran.foundation';
 const ASSETS = [
   './',
   './index.html',
@@ -20,7 +21,7 @@ const ASSETS = [
   './js/main.js',
   './data/mushaf-uthmani-604.json',
   './data/mushaf-lines-604.json',
-  './data/mushaf-qcf-v1-604.json',
+  './data/mushaf-qcf-v2-604.json',
   './data/mutashabihat-radar.json',
   './manifest.json',
   './assets/icon.png',
@@ -60,18 +61,15 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Never intercept cross-origin requests, Range (206) audio seeks, or streaming audio files
-  if (url.origin !== self.location.origin) return;
-  if (req.headers.has('range') || /\.(mp3|m4a|ogg|wav|aac)$/i.test(url.pathname)) return;
 
-  // Dedicated persistent Cache-First store for KFGQPC QCF V1 page fonts (p1..p604.woff2)
-  if (/\/fonts\/qcf-v1\/p\d+\.woff2$/i.test(url.pathname)) {
+  // Persistent Cache-First store for cross-origin KFGQPC QCF V2 (1441H) page fonts (p1..p604.woff2)
+  if (url.origin === QCF_V2_ORIGIN && /^\/fonts\/quran\/hafs\/v2\/woff2\/p\d+\.woff2$/i.test(url.pathname)) {
     event.respondWith(
       caches.open(QCF_FONT_CACHE).then((cache) =>
         cache.match(req, { ignoreSearch: true }).then((cached) => {
           if (cached) return cached;
-          return fetch(req).then((res) => {
-            if (res && res.status === 200 && res.type === 'basic') {
+          return fetch(req, { mode: 'cors' }).then((res) => {
+            if (res && res.status === 200) {
               cache.put(req, res.clone());
             }
             return res;
@@ -81,6 +79,10 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
+
+  // Never intercept other cross-origin requests, Range (206) audio seeks, or streaming audio files
+  if (url.origin !== self.location.origin) return;
+  if (req.headers.has('range') || /\.(mp3|m4a|ogg|wav|aac)$/i.test(url.pathname)) return;
 
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>

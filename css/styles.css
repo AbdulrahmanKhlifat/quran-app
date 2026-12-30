@@ -1538,48 +1538,67 @@ svg { display: block; flex-shrink: 0; }
   line-height: 1.36;
 }
 .mushaf-page-15 .surah-banner.is-ornate {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5em;
-  background: linear-gradient(180deg, #f5edd9 0%, #efe3c6 100%);
-  border: 1.25px solid #bfa66b;
-  box-shadow: inset 0 0 0 2px var(--mushaf-paper), inset 0 0 0 3px rgba(184, 147, 74, 0.45);
-  border-radius: 7px;
-  padding: 0.14em 0.65em;
-  color: #4a3a14;
+  gap: 0.35em;
+  background: linear-gradient(180deg, #efe4cd 0%, #e5d4b4 50%, #efe4cd 100%);
+  border: 1.25px solid #b89866;
+  box-shadow: inset 0 0 0 1.5px #faf4e6, inset 0 0 0 2.75px rgba(176, 138, 82, 0.55);
+  border-radius: 6px;
+  padding: 0.08em 0.32em;
+  color: #1f1b14;
+  overflow: hidden;
 }
 .mushaf-page-15 .surah-banner.is-ornate .surah-banner-title {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
+  min-width: 34%;
   text-align: center;
   font-family: 'Amiri', serif;
   font-weight: 700;
+  font-size: 1.05em;
+  letter-spacing: 0.01em;
   white-space: nowrap;
+  padding: 0.04em 0.65em;
+  background: #faf6ec;
+  border-inline: 1px solid rgba(176, 138, 82, 0.65);
+  border-radius: 999px;
+  color: #1a1712;
 }
 .mushaf-page-15 .surah-banner.is-ornate .surah-ornament {
   display: inline-flex;
   align-items: center;
-  color: #9b7a2f;
-  flex-shrink: 0;
+  justify-content: center;
+  color: #a68249;
+  flex: 1 1 0;
+  min-width: 0;
 }
 .mushaf-page-15 .surah-banner.is-ornate .surah-ornament svg {
-  width: 1.45em;
-  height: 1.1em;
+  width: 100%;
+  max-width: 4.8em;
+  height: 1.38em;
+  display: block;
 }
 .mushaf-page-15 .surah-banner.is-ornate .surah-ornament.is-mirror {
   transform: scaleX(-1);
 }
 [data-theme="dark"] .mushaf-sheet:not(.paper-cream) .mushaf-page-15 .surah-banner.is-ornate {
-  background: linear-gradient(180deg, #1d2722 0%, #17201c 100%);
-  border-color: #4a5e52;
-  box-shadow: inset 0 0 0 2px var(--mushaf-paper), inset 0 0 0 3px rgba(214, 178, 103, 0.28);
-  color: #e6d3a7;
+  background: linear-gradient(180deg, #212c26 0%, #19221d 50%, #212c26 100%);
+  border-color: #556b5d;
+  box-shadow: inset 0 0 0 1.5px var(--mushaf-paper), inset 0 0 0 2.75px rgba(214, 178, 103, 0.34);
+  color: #efe2c0;
+}
+[data-theme="dark"] .mushaf-sheet:not(.paper-cream) .mushaf-page-15 .surah-banner.is-ornate .surah-banner-title {
+  background: #161c19;
+  border-inline-color: rgba(214, 178, 103, 0.42);
+  color: #efe2c0;
 }
 [data-theme="dark"] .mushaf-sheet:not(.paper-cream) .mushaf-page-15 .surah-banner.is-ornate .surah-ornament {
   color: #c9a45c;
 }
 
-/* KFGQPC QCF V1 (1405H Madinah Print) Page Typography */
+/* KFGQPC QCF V2 (1441H Madinah Print) Page Typography */
 .mushaf-page-qcf .mushaf-line {
   overflow: visible;
 }
@@ -1589,11 +1608,22 @@ svg { display: block; flex-shrink: 0; }
   margin-inline: auto;
   box-sizing: border-box;
 }
+.mushaf-page-qcf .basmala-line {
+  color: #111111;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', serif;
+  font-size: 0.88em;
+  line-height: 1.38;
+  padding-top: 0.04em;
+  margin: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+[data-theme="dark"] .mushaf-sheet:not(.paper-cream) .mushaf-page-qcf .basmala-line {
+  color: #e8e4d8;
+}
 .mushaf-page-qcf .mushaf-line.is-ayah-line {
   font-family: var(--qcf-font, 'KFGQPC Uthmanic Script HAFS', 'Amiri', serif);
-  color: #0a0a0a;
-  -webkit-text-stroke: 0.22px currentColor;
-  paint-order: stroke fill;
+  color: #111111;
   white-space: nowrap;
   text-align: center;
   text-align-last: center;
@@ -1605,11 +1635,6 @@ svg { display: block; flex-shrink: 0; }
 }
 [data-theme="dark"] .mushaf-sheet:not(.paper-cream) .mushaf-page-qcf .mushaf-line.is-ayah-line {
   color: var(--text);
-  -webkit-text-stroke: 0;
-}
-.mushaf-page-qcf .ayah-span.masked-ayah,
-.mushaf-page-qcf .ayah-hint-rest {
-  -webkit-text-stroke: 0;
 }
 .mushaf-page-qcf .ayah-span {
   display: inline;
@@ -1621,10 +1646,9 @@ svg { display: block; flex-shrink: 0; }
   font-family: inherit;
   font-size: 1em;
   font-weight: 400;
-  -webkit-text-stroke: 0;
   margin-inline: 0;
   vertical-align: baseline;
-  color: #735412;
+  color: #7d5b1f;
 }
 [data-theme="dark"] .mushaf-sheet:not(.paper-cream) .mushaf-page-qcf .ayah-end.ayah-end-qcf {
   color: #d6b267;
@@ -5476,7 +5500,7 @@ body.mushaf-focus-mode #wirdGradePrompt,
     overflow-x: hidden;
     overflow-y: hidden;
     contain: layout style;
-    padding: calc(52px + env(safe-area-inset-top, 0px)) 4px calc(122px + env(safe-area-inset-bottom, 0px));
+    padding: calc(60px + env(safe-area-inset-top, 0px)) 4px calc(124px + env(safe-area-inset-bottom, 0px));
     box-sizing: border-box;
   }
   body.tab-mushaf-active.has-demo-banner:not(.listener-fullscreen) #readerBody {
@@ -5683,15 +5707,15 @@ body.mushaf-focus-mode #wirdGradePrompt,
   }
   body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-qcf .surah-banner {
     font-size: 0.72em;
-    padding: 0.1em 0.55em;
+    padding: 0.08em 0.34em;
     margin: 0.02em 0 0.04em;
-    line-height: 1.28;
+    line-height: 1.24;
   }
   body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-qcf .basmala-line {
-    font-size: 0.84em;
+    font-size: 0.88em;
     padding-top: 0.04em;
     margin-bottom: 0;
-    line-height: 1.45;
+    line-height: 1.38;
   }
   body.tab-mushaf-active:not(.mushaf-manual-zoom):not(.listener-fullscreen) #mushafSheet.is-15line .basmala-line {
     font-size: 0.92em;

@@ -124,13 +124,14 @@ import {
 
 export const BUNDLED_MUSHAF_URL = './data/mushaf-uthmani-604.json';
 export const BUNDLED_MUSHAF_LINES_URL = './data/mushaf-lines-604.json';
-export const BUNDLED_QCF_V1_URL = './data/mushaf-qcf-v1-604.json';
+export const BUNDLED_QCF_V2_URL = './data/mushaf-qcf-v2-604.json';
+export const QCF_V2_FONT_CDN = 'https://verses.quran.foundation/fonts/quran/hafs/v2/woff2';
 export let bundledMushafPages = null;
 export let bundledMushafPromise = null;
 export let bundledMushafLines = null;
 export let bundledMushafLinesPromise = null;
-export let qcfV1Pages = null;
-export let qcfV1Promise = null;
+export let qcfV2Pages = null;
+export let qcfV2Promise = null;
 export const loadedQcfPageFonts = new Set();
 const loadingQcfPageFonts = new Map();
 export const hydratedPageCache = new Map();
@@ -567,8 +568,12 @@ export function setReadingRibbon(ayahObj) {
   };
 }
 
+function findReaderAyahObj(key) {
+  return readerAyahs.find(a => a.key === key) || findOfflineAyahByKey(key);
+}
+
 export function toggleReadingRibbon(key) {
-  const ayahObj = readerAyahs.find(a => a.key === key);
+  const ayahObj = findReaderAyahObj(key);
   if (!ayahObj) return;
   const before = JSON.stringify(state);
   const isSame = state.readingRibbon && state.readingRibbon.ayahKey === key;
@@ -873,26 +878,26 @@ export async function loadBundledMushafLines() {
   return bundledMushafLinesPromise;
 }
 
-export async function loadBundledQcfV1() {
-  if (qcfV1Pages) return qcfV1Pages;
-  if (qcfV1Promise) return qcfV1Promise;
-  qcfV1Promise = (async () => {
+export async function loadBundledQcf() {
+  if (qcfV2Pages) return qcfV2Pages;
+  if (qcfV2Promise) return qcfV2Promise;
+  qcfV2Promise = (async () => {
     try {
-      const res = await fetch(BUNDLED_QCF_V1_URL);
+      const res = await fetch(BUNDLED_QCF_V2_URL);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       const pages = json?.pages;
       if (!pages || typeof pages !== 'object' || Object.keys(pages).length < 604) {
-        throw new Error('Invalid QCF V1 layout data');
+        throw new Error('Invalid QCF V2 layout data');
       }
-      qcfV1Pages = pages;
-      return qcfV1Pages;
+      qcfV2Pages = pages;
+      return qcfV2Pages;
     } catch {
-      qcfV1Promise = null;
+      qcfV2Promise = null;
       return null;
     }
   })();
-  return qcfV1Promise;
+  return qcfV2Promise;
 }
 
 export function isQcfPageFontLoaded(pageNum) {
@@ -927,7 +932,7 @@ export async function ensureQcfPageFont(pageNum, prefetchNeighbors = true) {
 
   const prom = (async () => {
     try {
-      const face = new FontFace(`QCF_P${p}`, `url('./fonts/qcf-v1/p${p}.woff2') format('woff2')`);
+      const face = new FontFace(`QCF_V2_P${p}`, `url('${QCF_V2_FONT_CDN}/p${p}.woff2') format('woff2')`);
       await face.load();
       document.fonts.add(face);
       loadedQcfPageFonts.add(p);
@@ -948,8 +953,8 @@ export async function loadBundledMushaf() {
     if (!bundledMushafLines && !bundledMushafLinesPromise) {
       loadBundledMushafLines().catch(() => null);
     }
-    if (!qcfV1Pages && !qcfV1Promise) {
-      loadBundledQcfV1().catch(() => null);
+    if (!qcfV2Pages && !qcfV2Promise) {
+      loadBundledQcf().catch(() => null);
     }
     return bundledMushafPages;
   }
@@ -959,7 +964,7 @@ export async function loadBundledMushaf() {
       const [res] = await Promise.all([
         fetch(BUNDLED_MUSHAF_URL),
         loadBundledMushafLines().catch(() => null),
-        loadBundledQcfV1().catch(() => null)
+        loadBundledQcf().catch(() => null)
       ]);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
@@ -1272,7 +1277,7 @@ export function fitMushafToViewport(forceRecalc = false) {
   const radarOn = Boolean(state.settings.radarLayerEnabled && radarGraphData && !readerMaskMode && !listenerSession.active);
   const mutOn = Boolean(document.getElementById('readerMutBar')?.childElementCount);
   const flags = [
-    isQcf ? 'qcf-v3' : (is15Line ? '15l-v3' : 'flow'),
+    isQcf ? 'qcf-v2' : (is15Line ? '15l-v3' : 'flow'),
     tajweedOn ? 'tj' : '',
     radarOn ? 'rd' : '',
     mutOn ? (readerMutExpanded ? 'mutX' : 'mut') : '',
@@ -1347,12 +1352,12 @@ export function fitMushafToViewport(forceRecalc = false) {
   sheet.style.removeProperty('--qcf-content-w');
   if (is15Line) sheet.classList.add('is-fitting');
 
-  // Dedicated QCF V1 Auto-Fit (width-driven with compact min line-height 1.05):
-  // QCF V1 fonts already bake generous vertical ascender/descender padding into glyph metrics,
-  // so 1.05 lets font-size scale to ~95-96% of viewport width even when HUD + browser chrome are open.
+  // Dedicated QCF V2 (1441H) Auto-Fit (width-driven with compact min line-height 1.05):
+  // QCF V2 fonts bake generous vertical ascender/descender padding into glyph metrics,
+  // so 1.05 lets font-size scale to ~94-96% of viewport width even when HUD + browser chrome are open.
   if (isQcf) {
     const isOpening = readerPage === 1 || readerPage === 2;
-    const qcfMinLh = isOpening ? 1.42 : 1.05;
+    const qcfMinLh = isOpening ? 1.38 : 1.05;
     const sheetCs = typeof getComputedStyle === 'function' ? getComputedStyle(sheet) : null;
     const sheetPadX = sheetCs ? ((parseFloat(sheetCs.paddingLeft) || 0) + (parseFloat(sheetCs.paddingRight) || 0)) : 4;
     const maxLineW = Math.max(180, sheet.clientWidth - sheetPadX - 1);
@@ -2786,11 +2791,22 @@ function attachMaskedRestWithEndMarker(restFormatted, endMarkerHtml) {
 }
 
 export function buildSurahBannerHtml(surahNum) {
-  const ornSvg = '<svg viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"><path d="M2 12 L9 5 L16 12 L9 19 Z"/><circle cx="9" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M16 12 H27 M19 8 L23 12 L19 16"/></svg>';
+  // Ornate Madinah warm-gold 8-petal rosette & arabesque panel (theme-aware via currentColor)
+  const ornSvg = '<svg viewBox="0 0 92 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round" preserveAspectRatio="xMidYMid meet">'
+    + '<path d="M2 16 C8 5, 22 4, 30 10 C36 4, 52 4, 60 10 C68 5, 80 6, 90 16 C80 26, 68 27, 60 22 C52 28, 36 28, 30 22 C22 28, 8 27, 2 16 Z" fill="currentColor" fill-opacity="0.14"/>'
+    + '<g transform="translate(46 16)">'
+    + '<ellipse rx="3.2" ry="9.5" fill="currentColor" fill-opacity="0.18"/>'
+    + '<ellipse rx="3.2" ry="9.5" transform="rotate(45)" fill="currentColor" fill-opacity="0.18"/>'
+    + '<ellipse rx="3.2" ry="9.5" transform="rotate(90)" fill="currentColor" fill-opacity="0.18"/>'
+    + '<ellipse rx="3.2" ry="9.5" transform="rotate(135)" fill="currentColor" fill-opacity="0.18"/>'
+    + '<circle r="3.2" fill="currentColor" fill-opacity="0.32"/>'
+    + '</g>'
+    + '<path d="M12 16 C18 10, 26 11, 31 16 C26 21, 18 22, 12 16 Z M61 16 C66 11, 74 10, 80 16 C74 22, 66 21, 61 16 Z" fill="currentColor" fill-opacity="0.16"/>'
+    + '</svg>';
   return `<div class="surah-banner is-ornate"><span class="surah-ornament" aria-hidden="true">${ornSvg}</span><span class="surah-banner-title">سورة ${escapeHtml(getSurahName(surahNum))}</span><span class="surah-ornament is-mirror" aria-hidden="true">${ornSvg}</span></div>`;
 }
 
-export function buildQcfV1SheetHtml(qcfLines, ayahMetaByKey, pageNum) {
+export function buildQcfV2SheetHtml(qcfLines, ayahMetaByKey, pageNum) {
   const isOpeningPage = pageNum === 1 || pageNum === 2;
   const seenWordCountByKey = new Map();
   const ribbonPlacedKeys = new Set();
@@ -2806,7 +2822,7 @@ export function buildQcfV1SheetHtml(qcfLines, ayahMetaByKey, pageNum) {
       continue;
     }
     if (type === 'b') {
-      linesHtml += `<div class="mushaf-line is-basmala-line"><div class="basmala-line">${adaptUthmanicHafsGlyphsHtml('بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ')}</div></div>`;
+      linesHtml += `<div class="mushaf-line is-basmala-line"><div class="basmala-line">${adaptUthmanicHafsGlyphsHtml('بِسْـــــمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيـــــمِ')}</div></div>`;
       continue;
     }
 
@@ -2833,7 +2849,7 @@ export function buildQcfV1SheetHtml(qcfLines, ayahMetaByKey, pageNum) {
         ? `<span class="ayah-end ayah-end-qcf" aria-label="آية ${a.ayah}">${escapeHtml(endGlyph)}${m.radarDot}</span>`
         : '';
 
-      // Special 0w+end segment (authentic 1405H medallion wrapping onto the start of next line, e.g. 75:31 on p.578 L05)
+      // Special 0w+end segment (authentic 1441H medallion at the start of next line, e.g. 75:22 on p.578 L02)
       if (!hasWords) {
         if (!endGlyph) continue;
         const stageCls = m.stage === 0 ? 'masked-ayah' : (m.stage === 1 ? 'hinted-ayah' : `${m.radarClass} ${m.listenerClass}`);
@@ -2860,10 +2876,10 @@ export function buildQcfV1SheetHtml(qcfLines, ayahMetaByKey, pageNum) {
     linesHtml += `<div class="mushaf-line is-ayah-line${centeredCls}">${segsHtml}</div>`;
   }
 
-  return `<div class="mushaf-page-15 mushaf-page-qcf${isOpeningPage ? ' is-opening-page' : ''}" style="--qcf-font:'QCF_P${pageNum}','KFGQPC Uthmanic Script HAFS','Amiri',serif;">${linesHtml}</div>`;
+  return `<div class="mushaf-page-15 mushaf-page-qcf${isOpeningPage ? ' is-opening-page' : ''}" style="--qcf-font:'QCF_V2_P${pageNum}','KFGQPC Uthmanic Script HAFS','Amiri',serif;">${linesHtml}</div>`;
 }
 
-function canUseQcfV1Layout(qcfLines, ayahMetaByKey) {
+function canUseQcfV2Layout(qcfLines, ayahMetaByKey) {
   if (!Array.isArray(qcfLines) || !qcfLines.length) return false;
   for (let i = 0; i < qcfLines.length; i++) {
     const ln = qcfLines[i];
@@ -2977,7 +2993,7 @@ export function renderReaderSheet() {
   const effectiveRadarScope = radarLayerOn ? resolveEffectiveRadarScope(state.settings, state.pages) : 'all';
   const useTajweed = Boolean(!listenerSession.active && readerTajweedMode && !readerMaskMode && readerTajweedMap);
 
-  const ayahMeta = readerAyahs.map(a => {
+  const buildAyahMetaEntry = (a) => {
     const bm = state.ayahBookmarks[a.key];
     const bmClass = listenerSession.active ? '' : (bm ? `bm-${bm.reason || 'general'}` : '');
     const listenerMark = listenerSession.active ? (listenerSession.pageMarks[readerPage]?.[a.key]?.mark || '') : '';
@@ -3011,21 +3027,36 @@ export function renderReaderSheet() {
       stage,
       endMarkerBase: `<span class="ayah-end">﴿${ayahNumAr}﴾</span>`,
       endMarkerFull: `<span class="ayah-end">﴿${ayahNumAr}﴾${radarDot}</span>`,
-      // Compact native KFGQPC Madinah ornate rosette (bare Arabic-Indic digits ligature into 1 compact medallion)
       endMarker15Base: `<span class="ayah-end ayah-end-hafs" aria-label="آية ${a.ayah}">${ayahNumAr}</span>`,
       endMarker15Full: `<span class="ayah-end ayah-end-hafs" aria-label="آية ${a.ayah}">${ayahNumAr}${radarDot}</span>`
     };
-  });
+  };
 
-  // 1. Primary authentic KFGQPC QCF V1 (1405H Madinah print) when Tajweed mode is OFF and page font is loaded
-  const qcfLines = !readerTajweedMode ? qcfV1Pages?.[String(readerPage)] : null;
+  const ayahMeta = readerAyahs.map(buildAyahMetaEntry);
+
+  // 1. Primary authentic KFGQPC QCF V2 (1441H Madinah print) when Tajweed mode is OFF and page font is loaded
+  const qcfLines = !readerTajweedMode ? qcfV2Pages?.[String(readerPage)] : null;
   if (qcfLines) {
     const ayahMetaByKey = new Map(ayahMeta.map(m => [m.ayah.key, m]));
-    if (canUseQcfV1Layout(qcfLines, ayahMetaByKey)) {
+    // Support rare 1441H page-boundary shifted ayahs (e.g. 79:16 on p.583, 80:41-42 on p.586) from adjacent local pages
+    for (let li = 0; li < qcfLines.length; li++) {
+      const ln = qcfLines[li];
+      if (!Array.isArray(ln) || (ln[0] !== 'a' && ln[0] !== 'c')) continue;
+      for (let si = 0; si < ln[1].length; si++) {
+        const k = ln[1][si]?.[0];
+        if (k && !ayahMetaByKey.has(k)) {
+          const adjPrev = readerPage > 1 ? getSyncQuranPage(readerPage - 1) : null;
+          const adjNext = readerPage < 604 ? getSyncQuranPage(readerPage + 1) : null;
+          const found = adjPrev?.find(a => a.key === k) || adjNext?.find(a => a.key === k) || findOfflineAyahByKey(k);
+          if (found) ayahMetaByKey.set(k, buildAyahMetaEntry(found));
+        }
+      }
+    }
+    if (canUseQcfV2Layout(qcfLines, ayahMetaByKey)) {
       if (isQcfPageFontLoaded(readerPage)) {
         sheet.classList.add('is-15line', 'is-qcf');
         sheet.classList.toggle('has-opening-page', readerPage === 1 || readerPage === 2);
-        sheet.innerHTML = buildQcfV1SheetHtml(qcfLines, ayahMetaByKey, readerPage);
+        sheet.innerHTML = buildQcfV2SheetHtml(qcfLines, ayahMetaByKey, readerPage);
         fitMushafToViewport();
         return;
       }
@@ -3037,9 +3068,9 @@ export function renderReaderSheet() {
         }
       });
     }
-  } else if (!readerTajweedMode && !qcfV1Pages && typeof fetch === 'function') {
+  } else if (!readerTajweedMode && !qcfV2Pages && typeof fetch === 'function') {
     const targetPage = readerPage;
-    Promise.all([loadBundledQcfV1(), ensureQcfPageFont(targetPage, true)]).then(([pages, loaded]) => {
+    Promise.all([loadBundledQcf(), ensureQcfPageFont(targetPage, true)]).then(([pages, loaded]) => {
       if (pages && loaded && readerPage === targetPage && !readerTajweedMode) {
         renderReaderSheet();
       }
@@ -3097,7 +3128,7 @@ export function handleReaderAyahClick(key, ev, fromKeyboard = false) {
   if (!fromKeyboard && Date.now() < _readerSuppressClickUntil) return;
   if (listenerSession.active) {
     resetListenerCancelConfirm();
-    const ayahObj = readerAyahs.find(a => a.key === key);
+    const ayahObj = findReaderAyahObj(key);
     if (!ayahObj) return;
     toggleListenerAyahMark(listenerSession, readerPage, ayahObj);
     haptic(15);
@@ -3108,7 +3139,7 @@ export function handleReaderAyahClick(key, ev, fromKeyboard = false) {
   if (readerMaskMode) {
     const stage = readerRevealStage[key] || 0;
     if (stage === 0) {
-      const ayahObj = readerAyahs.find(a => a.key === key);
+      const ayahObj = findReaderAyahObj(key);
       const parts = splitFirstTwoWords(ayahObj ? ayahObj.text : '');
       readerRevealStage[key] = parts.rest ? 1 : 2;
       haptic(8);
@@ -3129,7 +3160,7 @@ export function handleReaderAyahClick(key, ev, fromKeyboard = false) {
       const ruleKey = tjEl.dataset.tj || normalizeTajweedClass(tjEl.getAttribute('class'));
       const activeFilter = state.settings.tajweedFilter || 'all';
       if (ruleKey && doesRuleMatchFilter(ruleKey, activeFilter)) {
-        const ayahObj = readerAyahs.find(a => a.key === key);
+        const ayahObj = findReaderAyahObj(key);
         if (ayahObj) {
           haptic(8);
           renderTajweedExplain(ayahObj, ruleKey, tjEl.textContent || '');
@@ -3198,7 +3229,7 @@ export function selectReaderAyah(key, forcedReason = null, forcedTjType = '') {
   readerMutLinkTwin = null;
   readerMutLinkSearchText = '';
   readerMutLinkManualOpen = false;
-  const ayahObj = readerAyahs.find(a => a.key === key);
+  const ayahObj = readerAyahs.find(a => a.key === key) || findOfflineAyahByKey(key);
   if (!ayahObj) return;
   const existing = state.ayahBookmarks[key];
   readerSelectedReason = forcedReason || (existing ? existing.reason : 'forget');
@@ -3248,7 +3279,7 @@ export async function pickMutLinkTwin(key) {
   if (found.key === readerSelectedKey) return showToast('اختر آية مختلفة عن الآية الحالية');
   readerMutLinkTwin = found;
   readerMutLinkSearchText = '';
-  const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
+  const ayahObj = findReaderAyahObj(readerSelectedKey);
   if (!ayahObj) return;
   const existing = state.ayahBookmarks[readerSelectedKey];
   renderAyahEditor(ayahObj, existing, { preserveNoteInput: true, skipRadarUpdate: true });
@@ -3256,7 +3287,7 @@ export async function pickMutLinkTwin(key) {
 
 export function clearMutLinkTwin() {
   readerMutLinkTwin = null;
-  const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
+  const ayahObj = findReaderAyahObj(readerSelectedKey);
   if (!ayahObj) return;
   const existing = state.ayahBookmarks[readerSelectedKey];
   renderAyahEditor(ayahObj, existing, { preserveNoteInput: true, skipRadarUpdate: true });
@@ -3264,7 +3295,7 @@ export function clearMutLinkTwin() {
 
 export function toggleMutLinkManual() {
   readerMutLinkManualOpen = !readerMutLinkManualOpen;
-  const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
+  const ayahObj = findReaderAyahObj(readerSelectedKey);
   if (!ayahObj) return;
   const existing = state.ayahBookmarks[readerSelectedKey];
   renderAyahEditor(ayahObj, existing, { preserveNoteInput: true, skipRadarUpdate: true });
@@ -3631,7 +3662,7 @@ export function pickBookmarkReason(r) {
   readerSelectedReason = r;
   if (r !== 'tajweed') readerSelectedTajweedType = '';
   if (r === 'mutashabih') loadBundledMushaf().catch(() => {});
-  const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
+  const ayahObj = findReaderAyahObj(readerSelectedKey);
   if (!ayahObj) return;
   const existing = state.ayahBookmarks[readerSelectedKey];
   renderAyahEditor(ayahObj, existing, { preserveNoteInput: true, skipRadarUpdate: true });
@@ -3639,14 +3670,14 @@ export function pickBookmarkReason(r) {
 
 export function pickTajweedSubtype(sub) {
   readerSelectedTajweedType = readerSelectedTajweedType === sub ? '' : sub;
-  const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
+  const ayahObj = findReaderAyahObj(readerSelectedKey);
   if (!ayahObj) return;
   const existing = state.ayahBookmarks[readerSelectedKey];
   renderAyahEditor(ayahObj, existing, { preserveNoteInput: true, skipRadarUpdate: true });
 }
 
 export function saveCurrentAyahBookmark() {
-  const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
+  const ayahObj = findReaderAyahObj(readerSelectedKey);
   if (!ayahObj) return;
   const note = (document.getElementById('bmNoteInput')?.value || '').trim();
   const record = {
@@ -3712,7 +3743,7 @@ export async function showTafsir(key, surah, ayah) {
   if (!modal || !contentEl) return;
 
   const reqId = ++tafsirReqId;
-  const ayahObj = readerAyahs.find(a => a.key === key) || state.ayahBookmarks[key];
+  const ayahObj = findReaderAyahObj(key) || state.ayahBookmarks[key];
   const sName = ayahObj?.surahName || getSurahName(surah);
 
   if (subEl) subEl.textContent = `سورة ${sName} — آية ${ayah}`;
@@ -3984,7 +4015,7 @@ export async function countCachedQcfFonts() {
     const keys = await cache.keys();
     let count = 0;
     for (let i = 0; i < keys.length; i++) {
-      if (/\/fonts\/qcf-v1\/p\d+\.woff2$/i.test(keys[i].url)) count++;
+      if (/\/fonts\/quran\/hafs\/v2\/woff2\/p\d+\.woff2$/i.test(keys[i].url)) count++;
     }
     return Math.min(604, count);
   } catch {
@@ -4029,7 +4060,7 @@ export async function renderQcfFontManager() {
       </div>
     ` : ''}
     <div class="actions-row" style="margin-top:10px;">
-      ${cachedCount < 604 ? `<button type="button" class="btn btn-primary btn-sm" onclick="downloadAllQcfFonts()">تحميل خط المصحف كاملاً أوفلاين (~45 MB)</button>` : ''}
+      ${cachedCount < 604 ? `<button type="button" class="btn btn-primary btn-sm" onclick="downloadAllQcfFonts()">تحميل خط المصحف كاملاً أوفلاين (~105 MB)</button>` : ''}
       ${cachedCount > 0 ? `<button type="button" class="btn btn-outline btn-sm" onclick="clearAllQcfFonts()">مسح الخطوط المحفوظة</button>` : ''}
     </div>
   `;
@@ -4058,7 +4089,7 @@ export async function downloadAllQcfFonts() {
     const existingKeys = await cache.keys();
     const cachedPages = new Set();
     for (let i = 0; i < existingKeys.length; i++) {
-      const m = /\/fonts\/qcf-v1\/p(\d+)\.woff2$/i.exec(existingKeys[i].url);
+      const m = /\/fonts\/quran\/hafs\/v2\/woff2\/p(\d+)\.woff2$/i.exec(existingKeys[i].url);
       if (m) cachedPages.add(Number(m[1]));
     }
     qcfBulkDownload.done = cachedPages.size;
@@ -4078,9 +4109,9 @@ export async function downloadAllQcfFonts() {
         const idx = cursor++;
         if (idx >= missing.length) return;
         const p = missing[idx];
-        const reqUrl = `./fonts/qcf-v1/p${p}.woff2`;
+        const reqUrl = `${QCF_V2_FONT_CDN}/p${p}.woff2`;
         try {
-          const res = await fetch(reqUrl, controller ? { signal: controller.signal } : undefined);
+          const res = await fetch(reqUrl, controller ? { mode: 'cors', signal: controller.signal } : { mode: 'cors' });
           if (!res || !res.ok) throw new Error(`HTTP ${res?.status || 0}`);
           await cache.put(reqUrl, res.clone());
           qcfBulkDownload.done++;
