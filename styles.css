@@ -161,7 +161,7 @@ body {
 }
 
 button, input, select, textarea { font-family: inherit; color: inherit; }
-button, a, .surah-card, .page-tile, .stat-card, .mcell, .pill, .tajweed-pill, .reason-chip, .mtab, .dtab, .ayah-span {
+button, a, .surah-card, .page-tile, .stat-card, .mcell, .pill, .tajweed-pill, .reason-chip, .mtab, .dtab {
   touch-action: manipulation;
 }
 button, .mtab, .dtab, .pill, .tajweed-pill, .page-tile, .mcell {
@@ -2534,7 +2534,7 @@ body.mushaf-focus-mode .toast.show {
   scroll-margin-top: calc(76px + env(safe-area-inset-top, 0px));
 }
 
-.view-section { display: none; contain: layout style; }
+.view-section { display: none; }
 .view-section.active { display: block; }
 .subtabs {
   display: inline-flex;
@@ -3938,7 +3938,6 @@ body.mushaf-focus-mode .mushaf-shell {
   max-height: 85dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
-  contain: layout style paint;
   background: var(--surface);
   border-top: 1px solid var(--border-strong);
   border-radius: 18px 18px 0 0;

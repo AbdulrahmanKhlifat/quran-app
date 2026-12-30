@@ -2799,7 +2799,7 @@ export function bindMushafTouchGestures() {
     if (!tracking) return;
     const dx = clientX - startX;
     const dy = clientY - startY;
-    if (Math.hypot(dx, dy) > 10) {
+    if (Math.hypot(dx, dy) > 14) {
       moved = true;
       clearLongPress();
     }

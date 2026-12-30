@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atqin-cache-v47';
+const CACHE_NAME = 'atqin-cache-v48';
 const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
 const ASSETS = [
   './',
@@ -30,16 +30,10 @@ const ASSETS = [
   './fonts/cairo-latin.woff2'
 ];
 
-// Navigation (index.html) uses Stale-While-Revalidate for instant cold boot + background freshness.
-// Versioned static shell assets (styles.css, app.js, js/*.js, data.js, mutashabihat-core.js, JSON, fonts)
-// are served Cache-First from the atomically precached CACHE_NAME — eliminating the 15-file network
-// waterfall on every launch while skipWaiting() + controllerchange guarantees atomic version upgrades.
-function isNavigationRequest(req, url) {
-  if (req.mode === 'navigate') return true;
-  const p = url.pathname;
-  return p.endsWith('/') || /\/index\.html$/i.test(p);
-}
-
+// Atomic Cache-First strategy keyed strictly to CACHE_NAME:
+// Every shell file (index.html, styles.css, app.js, js/*.js, data.js, JSON, fonts) is precached
+// together during install with { cache: 'reload' } and served from the exact same CACHE_NAME,
+// guaranteeing instant startup and zero mixed-version ES modules across updates.
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
@@ -66,32 +60,16 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (req.headers.has('range') || /\.(mp3|m4a|ogg|wav|aac)$/i.test(url.pathname)) return;
 
-  if (isNavigationRequest(req, url)) {
-    event.respondWith(
-      caches.open(CACHE_NAME).then((cache) =>
-        cache.match(req, { ignoreSearch: true }).then((cached) => {
-          const networkPromise = fetch(req, { cache: 'no-cache' }).then((res) => {
-            if (res && res.status === 200 && res.type === 'basic') {
-              cache.put(req, res.clone());
-            }
-            return res;
-          }).catch(() => cached || cache.match('./index.html', { ignoreSearch: true }) || Response.error());
-          if (cached) {
-            event.waitUntil(networkPromise);
-            return cached;
-          }
-          return networkPromise;
-        })
-      )
-    );
-    return;
-  }
-
-  // Static shell (app.js, js/*.js, styles.css, data.js) + bundled JSON/fonts/icons: Cache-First from atomic CACHE_NAME
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>
       cache.match(req, { ignoreSearch: true }).then((cached) => {
         if (cached) return cached;
+        if (req.mode === 'navigate') {
+          return cache.match('./index.html', { ignoreSearch: true }).then((indexCached) => {
+            if (indexCached) return indexCached;
+            return fetch(req).catch(() => Response.error());
+          });
+        }
         return fetch(req).then((res) => {
           if (res && res.status === 200 && res.type === 'basic') {
             cache.put(req, res.clone());

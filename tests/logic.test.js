@@ -1453,9 +1453,13 @@ test('Waves 1-3 ES Modules: all js/*.js native Node ESM import, named-export che
   const missing = run(`(${JSON.stringify([...requiredHandlers])}).filter(fn => typeof window[fn] !== 'function')`);
   assert.deepEqual(missing, [], `Missing window bridge handlers: ${missing.join(', ')}`);
 
-  // 4. sw.js precaches all Wave 1 & Wave 2 ES modules
+  // 4. sw.js precaches all Wave 1 & Wave 2 ES modules & styles.css never puts contain:layout on .view-section (would trap position:fixed descendants)
   const swSrc = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   for (const rel of modPaths) {
     assert.ok(swSrc.includes('./' + rel), `sw.js missing precache entry for ./${rel}`);
   }
+  const cssSrc = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  const viewSecMatch = cssSrc.match(/\.view-section\s*\{[^}]*\}/);
+  assert.ok(viewSecMatch, '.view-section rule must exist in styles.css');
+  assert.ok(!/\bcontain\s*:\s*[^;]*(?:layout|paint|strict|content)/i.test(viewSecMatch[0]), '.view-section must NOT use contain: layout/paint/strict (traps position:fixed overlays)');
 });
