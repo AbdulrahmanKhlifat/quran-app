@@ -5,6 +5,14 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
+function stripEsmForVm(code) {
+  return code
+    // Strip static import blocks (multi-line or single-line)
+    .replace(/^\s*import\s+[\s\S]*?\s+from\s+['"][^'"]+['"];?\s*$/gm, '')
+    // Strip leading export keywords while preserving declarations
+    .replace(/^export\s+(?=(?:async\s+)?function\b|const\b|let\b|var\b|class\b)/gm, '');
+}
+
 function loadApp(saved = {}, extraGlobals = {}) {
   const stub = new Proxy(function () {}, {
     get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? function* () {} : k === 'length' ? 0 : k === 'value' ? '' : stub,
@@ -19,7 +27,15 @@ function loadApp(saved = {}, extraGlobals = {}) {
   ctx.window = ctx;
   ctx.addEventListener = () => {};
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  vm.runInContext(read('data.js') + '\n' + read('scripts/mutashabihat-core.js') + '\n' + read('app.js'), ctx);
+  const bundle = [
+    read('data.js'),
+    read('scripts/mutashabihat-core.js'),
+    stripEsmForVm(read('js/state.js')),
+    stripEsmForVm(read('js/search.js')),
+    stripEsmForVm(read('js/audio.js')),
+    stripEsmForVm(read('app.js'))
+  ].join('\n;\n');
+  vm.runInContext(bundle, ctx);
   return {
     run: code => JSON.parse(vm.runInContext(`JSON.stringify(${code})`, ctx) ?? 'null'),
     runAsync: code => vm.runInContext(code, ctx),
@@ -1314,4 +1330,83 @@ test('Drawer optimization: drawerCurrentOnly on page flips & single-row in-place
   assert.deepEqual(res.afterFlip, { row1Cur: false, row2Cur: true, dataDirty: false, curOnly: false });
   assert.deepEqual(res.afterSingleGrade, { row1Unchanged: true, row2Updated: true, dataDirty: false, reviewDirty: true });
   assert.deepEqual(res.afterBulk, { dataDirty: true });
+});
+
+test('Wave 1 ES Modules: native Node ESM import, relative-only specifiers, zero circular deps & full window bridge coverage', async () => {
+  // 1. Native ESM imports succeed cleanly in Node & every named import in app.js matches a real export
+  const stateMod = await import('../js/state.js');
+  const searchMod = await import('../js/search.js');
+  const audioMod = await import('../js/audio.js');
+  const exportedBySpec = {
+    './js/state.js': new Set(Object.keys(stateMod)),
+    './js/search.js': new Set(Object.keys(searchMod)),
+    './js/audio.js': new Set(Object.keys(audioMod))
+  };
+  const appSrc = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  for (const m of appSrc.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*['"]([^'"]+)['"]/g)) {
+    const spec = m[2];
+    const ex = exportedBySpec[spec];
+    assert.ok(ex, `Unexpected module import in app.js: ${spec}`);
+    const names = m[1].split(',').map(s => s.trim().split(/\s+as\s+/)[0]).filter(Boolean);
+    const bad = names.filter(n => !ex.has(n));
+    assert.deepEqual(bad, [], `app.js imports missing exports from ${spec}: ${bad.join(', ')}`);
+  }
+  assert.equal(typeof stateMod.loadState, 'function');
+  assert.equal(typeof stateMod.saveState, 'function');
+  assert.equal(typeof stateMod.initStateModule, 'function');
+  assert.equal(typeof searchMod.searchAllOfflineAyahs, 'function');
+  assert.equal(typeof searchMod.parseSurahAyahRef, 'function');
+  assert.equal(typeof searchMod.initSearchModule, 'function');
+  assert.equal(typeof audioMod.createAudioPrefetchCache, 'function');
+  assert.equal(typeof audioMod.stepTahfizLoop, 'function');
+  assert.equal(typeof audioMod.initAudioModule, 'function');
+
+  // 2. Strictly relative paths & acyclic dependency graph
+  const root = path.join(__dirname, '..');
+  const moduleFiles = ['app.js', 'js/state.js', 'js/search.js', 'js/audio.js'];
+  const edges = new Map();
+  for (const rel of moduleFiles) {
+    const src = fs.readFileSync(path.join(root, rel), 'utf8');
+    const deps = [];
+    for (const m of src.matchAll(/^\s*import\s+[\s\S]*?\s+from\s+['"]([^'"]+)['"]/gm)) {
+      const spec = m[1];
+      assert.ok(spec.startsWith('./') || spec.startsWith('../'), `Non-relative ES import "${spec}" in ${rel}`);
+      assert.ok(!spec.startsWith('/'), `Absolute ES import "${spec}" in ${rel}`);
+      const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(rel), spec));
+      deps.push(resolved);
+    }
+    edges.set(rel, deps);
+  }
+  const visiting = new Set();
+  const visited = new Set();
+  function dfs(node) {
+    assert.ok(!visiting.has(node), `Circular ES import detected involving ${node}`);
+    if (visited.has(node)) return;
+    visiting.add(node);
+    for (const next of (edges.get(node) || [])) dfs(next);
+    visiting.delete(node);
+    visited.add(node);
+  }
+  for (const f of moduleFiles) dfs(f);
+
+  // 3. Every inline HTML/template handler function exists on window bridge
+  const { run } = loadApp();
+  const ignore = new Set(['if', 'event', 'this', 'Number', 'String', 'Boolean', 'escapeAttr', 'escapeHtml', 'getElementById', 'click', 'preventDefault', 'scrollIntoView', 'document', 'window']);
+  const requiredHandlers = new Set(['setReaderPageStatus', 'quickReviewGrade', 'gradeQuiz', 'gradeEndingsQuiz']);
+  for (const f of ['index.html', ...moduleFiles]) {
+    const txt = fs.readFileSync(path.join(root, f), 'utf8');
+    for (const m of txt.matchAll(/\bon(click|change|input|submit|keydown|keyup|focus|blur)="([^"]+)"/gi)) {
+      for (const fn of m[2].matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)) {
+        if (!ignore.has(fn[1])) requiredHandlers.add(fn[1]);
+      }
+    }
+  }
+  const missing = run(`(${JSON.stringify([...requiredHandlers])}).filter(fn => typeof window[fn] !== 'function')`);
+  assert.deepEqual(missing, [], `Missing window bridge handlers: ${missing.join(', ')}`);
+
+  // 4. sw.js precaches all Wave 1 ES modules
+  const swSrc = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.ok(swSrc.includes('./js/state.js'));
+  assert.ok(swSrc.includes('./js/search.js'));
+  assert.ok(swSrc.includes('./js/audio.js'));
 });

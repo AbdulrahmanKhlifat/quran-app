@@ -1,0 +1,717 @@
+// ========================
+// STATE & PERSISTENCE CORE (100% BACKWARD-COMPATIBLE WITH miqyas_hifz_v3)
+// Zero imports (leaf module). UI callbacks are injected via initStateModule(deps).
+// ========================
+
+export const STORAGE_KEY = 'miqyas_hifz_v3';
+export const QURAN_CACHE_KEY = 'miqyas_quran_page_cache_v2';
+export const TAJWEED_CACHE_KEY = 'miqyas_tajweed_cache_v2';
+export const LAST_PAGE_KEY = 'miqyas_last_page_v1';
+export const HINTS_STORAGE_KEY = 'atqin_hints_v1';
+export const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
+
+const getSurahsTable = () => (typeof SURAHS !== 'undefined' ? SURAHS : (globalThis.SURAHS || []));
+const getMutLibrary = () => (typeof MUTASHABIHAT_LIBRARY !== 'undefined' ? MUTASHABIHAT_LIBRARY : (globalThis.MUTASHABIHAT_LIBRARY || []));
+const getBookmarkReasons = () => (typeof BOOKMARK_REASONS !== 'undefined' ? BOOKMARK_REASONS : (globalThis.BOOKMARK_REASONS || {}));
+const getTajweedSubtypes = () => (typeof TAJWEED_SUBTYPES !== 'undefined' ? TAJWEED_SUBTYPES : (globalThis.TAJWEED_SUBTYPES || {}));
+
+let stateDeps = {
+  showToast: () => {},
+  renderAll: () => {},
+  applyTheme: () => {},
+  syncMobileFloatingHud: () => {},
+  fitMushafToViewport: () => {},
+  checkDailyGoalCelebration: () => {},
+  recordKhatmahPageReview: () => {},
+  updateDrawerRowsInPlaceForPage: () => false,
+  resetOnboardingDoneLabel: () => {}
+};
+
+export function initStateModule(deps = {}) {
+  stateDeps = { ...stateDeps, ...deps };
+}
+
+// --- Pure shared date, page, text & HTML helpers ---
+export const isPageNumber = p => Number.isInteger(p) && p >= 1 && p <= 604;
+
+export function escapeHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+export function escapeAttr(s) {
+  return escapeHtml(s).replace(/'/g, '&#39;');
+}
+
+export function normalizeAr(str) {
+  return (str || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u065F\u0670]/g, '').trim();
+}
+
+export function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function dateOffsetStr(daysAgo) {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+let _cachedDayStr = '';
+let _cachedDayMs = 0;
+export function daysSince(dateStr) {
+  if (!dateStr) return 9999;
+  const t = todayStr();
+  if (t !== _cachedDayStr) {
+    _cachedDayStr = t;
+    _cachedDayMs = new Date(t + 'T00:00:00').getTime();
+  }
+  return Math.floor((_cachedDayMs - new Date(dateStr + 'T00:00:00').getTime()) / 86400000);
+}
+
+export function dateAddDays(dateStr, deltaDays) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+  const base = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date();
+  base.setDate(base.getDate() + (Number(deltaDays) || 0));
+  return `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
+}
+
+export function pruneExpiredDeferrals(deferrals, today = todayStr()) {
+  const out = {};
+  if (!deferrals || typeof deferrals !== 'object') return out;
+  Object.entries(deferrals).forEach(([k, dateVal]) => {
+    const p = Number(k);
+    if (isPageNumber(p) && typeof dateVal === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateVal) && dateVal > today) {
+      out[String(p)] = dateVal;
+    }
+  });
+  return out;
+}
+
+// The API glues the basmala to ayah 1; the reader already prints it on its own line
+export function stripLeadingBasmala(text, surahNum, ayahNum) {
+  const clean = text.trim();
+  if (surahNum === 1 || surahNum === 9 || ayahNum !== 1) return clean;
+  const words = clean.split(/\s+/);
+  const letters = words.slice(0, 4).join(' ').replace(/\u0671/g, 'ا').replace(/\u06CC/g, 'ي').replace(/[^\u0621-\u063A\u0641-\u064A ]/g, '');
+  return letters === 'بسم الله الرحمن الرحيم' ? words.slice(4).join(' ') : clean;
+}
+
+export function getSurahsForPage(p) {
+  return getSurahsTable().filter(s => p >= s.start && p <= s.end);
+}
+
+export function getSurahName(surahNum) {
+  const s = getSurahsTable().find(x => x.id === Number(surahNum));
+  return s ? s.name : `سورة ${surahNum}`;
+}
+
+export function pageLabel(p) {
+  const ss = getSurahsForPage(p).map(s => s.name);
+  if (!ss.length) return `ص ${p}`;
+  return ss.length <= 2 ? `ص ${p} (${ss.join(' / ')})` : `ص ${p} (${ss[0]}..${ss[ss.length - 1]})`;
+}
+
+export function isPageMemorizedIn(pagesMap, pageNum) {
+  const st = pagesMap?.[String(pageNum)]?.status || pagesMap?.[Number(pageNum)]?.status;
+  return Boolean(st && st !== 'none');
+}
+
+// --- Default state, load, repair, backup sanitize & merge ---
+export function defaultState() {
+  return {
+    pages: {},
+    mutashabihat: [],
+    ayahBookmarks: {},
+    settings: {
+      dailyTarget: 10,
+      staleDays: 30,
+      theme: 'light',
+      readerPaper: 'auto',
+      readerFontSize: 1.56,
+      readerAutoFit: true,
+      radarLayerEnabled: false,
+      radarScope: 'memorized',
+      quizIncludeRadar: true,
+      tajweedFilter: 'all',
+      reciter: 'Husary_Muallim_128kbps',
+      audioSpeed: 1,
+      audioRepeat: 1,
+      lastReadPage: 0,
+      lastDailyQuoteDate: '',
+      dailyQuoteEnabled: true
+    },
+    dailyLog: {},
+    reviewDeferrals: {},
+    khatmahPlan: null,
+    readingRibbon: null,
+    offlineAudioMeta: {}
+  };
+}
+
+// Copies of our own content saved before v15: wrong library pages, and the basmala glued to ayah 1
+export function repairOldContent(st) {
+  const mutLib = getMutLibrary();
+  st.mutashabihat.filter(Boolean).forEach(m => {
+    const fixed = mutLib.find(x => x.was && x.was[0] === m.p1 && x.was[1] === m.p2 &&
+      x.note.split(' (')[0] === String(m.note).split(' (')[0]);
+    if (fixed) Object.assign(m, { p1: Math.min(fixed.p1, fixed.p2), p2: Math.max(fixed.p1, fixed.p2), note: fixed.note });
+  });
+  Object.values(st.ayahBookmarks).forEach(b => {
+    if (typeof b?.text === 'string') b.text = stripLeadingBasmala(b.text, b.surah, b.ayah);
+  });
+}
+
+export function loadState() {
+  let raw = null;
+  try {
+    if (typeof localStorage === 'undefined') return defaultState();
+    raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultState();
+    const parsed = JSON.parse(raw);
+    const loaded = {
+      ...defaultState(),
+      ...parsed,
+      settings: { ...defaultState().settings, ...(parsed.settings || {}) },
+      pages: parsed.pages || {},
+      mutashabihat: Array.isArray(parsed.mutashabihat) ? parsed.mutashabihat : [],
+      ayahBookmarks: parsed.ayahBookmarks && typeof parsed.ayahBookmarks === 'object' ? parsed.ayahBookmarks : {},
+      dailyLog: parsed.dailyLog || {},
+      reviewDeferrals: pruneExpiredDeferrals(parsed.reviewDeferrals, todayStr()),
+      khatmahPlan: (parsed.khatmahPlan && typeof parsed.khatmahPlan === 'object') ? parsed.khatmahPlan : null,
+      readingRibbon: (parsed.readingRibbon && typeof parsed.readingRibbon === 'object') ? parsed.readingRibbon : null,
+      offlineAudioMeta: (parsed.offlineAudioMeta && typeof parsed.offlineAudioMeta === 'object') ? parsed.offlineAudioMeta : {}
+    };
+    repairOldContent(loaded);
+    return loaded;
+  } catch {
+    // Keep the unreadable data: the next save would overwrite the only copy
+    try { if (raw && typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY + '_corrupt', raw); } catch {}
+    return defaultState();
+  }
+}
+
+// A backup file is outside input: keep only known fields with valid values (they are printed into HTML)
+export function sanitizeBackup(data) {
+  const isObj = x => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
+  if (!isObj(data) || !isObj(data.pages)) throw new Error('not a backup');
+  const isDay = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+  const day = x => isDay(x) ? x : '';
+  const text = x => typeof x === 'string' ? x : '';
+  const status = x => ['mastered', 'shaky', 'weak'].includes(x) ? x : 'none';
+  const out = { pages: {}, ayahBookmarks: {}, mutashabihat: [], dailyLog: {}, settings: {} };
+  const surahs = getSurahsTable();
+  const bmReasons = getBookmarkReasons();
+  const tjSubtypes = getTajweedSubtypes();
+
+  Object.entries(data.pages).forEach(([k, d]) => {
+    if (!isPageNumber(Number(k)) || !isObj(d)) return;
+    const page = { status: status(d.status), note: text(d.note), lastReviewed: day(d.lastReviewed) };
+    if (d.prevStatus !== undefined) Object.assign(page, { prevStatus: status(d.prevStatus), prevLastReviewed: day(d.prevLastReviewed) });
+    out.pages[Number(k)] = page;
+  });
+  Object.values(isObj(data.ayahBookmarks) ? data.ayahBookmarks : {}).forEach(b => {
+    if (!isObj(b)) return;
+    const surah = Number(b.surah), ayah = Number(b.ayah), page = Number(b.page);
+    if (!surahs.some(x => x.id === surah) || !Number.isInteger(ayah) || ayah < 1 || ayah > 286 || !isPageNumber(page)) return;
+    const key = `${surah}:${ayah}`;
+    const streakNum = Number(b.cleanStreak);
+    out.ayahBookmarks[key] = {
+      key, surah, surahName: getSurahName(surah), ayah, page, text: text(b.text),
+      reason: Object.hasOwn(bmReasons, b.reason) ? b.reason : 'general',
+      note: text(b.note), updatedAt: day(b.updatedAt),
+      ...(Number.isInteger(streakNum) && streakNum > 0 ? { cleanStreak: streakNum } : {}),
+      ...(Object.hasOwn(tjSubtypes, b.tajweedType) ? { tajweedType: b.tajweedType } : {})
+    };
+  });
+  (Array.isArray(data.mutashabihat) ? data.mutashabihat : []).forEach((m, i) => {
+    const p1 = Number(m?.p1), p2 = Number(m?.p2);
+    if (!isPageNumber(p1) || !isPageNumber(p2) || p1 === p2) return;
+    const isAyahKey = k => typeof k === 'string' && /^\d{1,3}:\d{1,3}$/.test(k);
+    const entry = {
+      id: `m_${Date.now()}_i${i}`,
+      p1: Math.min(p1, p2),
+      p2: Math.max(p1, p2),
+      note: text(m.note),
+      createdAt: day(m.createdAt)
+    };
+    if (isAyahKey(m.ayah1Key) && isAyahKey(m.ayah2Key)) {
+      entry.ayah1Key = p1 <= p2 ? m.ayah1Key : m.ayah2Key;
+      entry.ayah2Key = p1 <= p2 ? m.ayah2Key : m.ayah1Key;
+    }
+    if (['solid', 'review', 'confused'].includes(m.masteryStatus)) entry.masteryStatus = m.masteryStatus;
+    if (isDay(m.lastTested)) entry.lastTested = m.lastTested;
+    const stNum = Number(m.streak);
+    if (Number.isInteger(stNum) && stNum >= 0) entry.streak = stNum;
+    out.mutashabihat.push(entry);
+  });
+  Object.entries(isObj(data.dailyLog) ? data.dailyLog : {}).forEach(([k, list]) => {
+    if (isDay(k) && Array.isArray(list)) out.dailyLog[k] = [...new Set(list.map(Number).filter(isPageNumber))];
+  });
+  out.reviewDeferrals = pruneExpiredDeferrals(data.reviewDeferrals, todayStr());
+  if (isObj(data.khatmahPlan) && isDay(data.khatmahPlan.startDate) && isDay(data.khatmahPlan.targetDate)) {
+    out.khatmahPlan = {
+      startDate: data.khatmahPlan.startDate,
+      targetDate: data.khatmahPlan.targetDate,
+      scope: data.khatmahPlan.scope === 'all' ? 'all' : 'memorized',
+      totalPages: Math.max(1, Math.min(604, Number(data.khatmahPlan.totalPages) || 604)),
+      reviewedPages: Array.isArray(data.khatmahPlan.reviewedPages)
+        ? [...new Set(data.khatmahPlan.reviewedPages.map(Number).filter(isPageNumber))]
+        : []
+    };
+  } else {
+    out.khatmahPlan = null;
+  }
+  if (isObj(data.readingRibbon) && isPageNumber(Number(data.readingRibbon.page)) && typeof data.readingRibbon.ayahKey === 'string' && /^\d{1,3}:\d{1,3}$/.test(data.readingRibbon.ayahKey)) {
+    const [rs, ra] = data.readingRibbon.ayahKey.split(':').map(Number);
+    out.readingRibbon = {
+      page: Number(data.readingRibbon.page),
+      ayahKey: `${rs}:${ra}`,
+      surah: rs,
+      ayah: ra,
+      updatedAt: day(data.readingRibbon.updatedAt)
+    };
+  } else {
+    out.readingRibbon = null;
+  }
+  out.offlineAudioMeta = isObj(data.offlineAudioMeta) ? data.offlineAudioMeta : {};
+  const defaults = defaultState().settings;
+  Object.keys(defaults).forEach(k => {
+    if (isObj(data.settings) && typeof data.settings[k] === typeof defaults[k]) out.settings[k] = data.settings[k];
+  });
+  repairOldContent(out);
+  return out;
+}
+
+// Phone + computer: for each page and bookmark the most recently touched copy wins
+export function mergeBackup(cur, inc) {
+  Object.entries(inc.pages).forEach(([p, d]) => {
+    if (!cur.pages[p] || d.lastReviewed > (cur.pages[p].lastReviewed || '')) cur.pages[p] = d;
+  });
+  Object.entries(inc.ayahBookmarks).forEach(([k, b]) => {
+    if (!cur.ayahBookmarks[k] || b.updatedAt > (cur.ayahBookmarks[k].updatedAt || '')) cur.ayahBookmarks[k] = b;
+  });
+  Object.entries(inc.dailyLog).forEach(([k, list]) => {
+    cur.dailyLog[k] = [...new Set([...(cur.dailyLog[k] || []), ...list])];
+  });
+  inc.mutashabihat.forEach(m => {
+    if (!cur.mutashabihat.some(x => x.p1 === m.p1 && x.p2 === m.p2 && normalizeAr(x.note) === normalizeAr(m.note))) cur.mutashabihat.push(m);
+  });
+}
+
+// --- Live shared state & dirty-tab tracking ---
+export let isDemoMode = false;
+export let realStateBackup = null;
+export let state = loadState();
+export let appStateVersion = 1;
+export const dirtyTabs = {
+  drawerDataDirty: true,
+  drawerCurrentOnly: false,
+  review: true,
+  quiz: true,
+  mutashabihat: true,
+  backup: true
+};
+export const renderedMutSubVersion = { radar: 0, lib: 0, my: 0 };
+
+let _pendingNavSaveTimer = null;
+let _pendingNavPage = null;
+
+export function getState() { return state; }
+export function setState(next) { state = next; return state; }
+export function isDemoModeActive() { return isDemoMode; }
+export function getRealStateBackup() { return realStateBackup; }
+
+export function markTabsDirty(tabs = null) {
+  appStateVersion++;
+  if (!tabs) {
+    dirtyTabs.drawerDataDirty = true;
+    dirtyTabs.drawerCurrentOnly = false;
+    dirtyTabs.review = true;
+    dirtyTabs.quiz = true;
+    dirtyTabs.mutashabihat = true;
+    dirtyTabs.backup = true;
+  } else {
+    for (let i = 0; i < tabs.length; i++) {
+      if (Object.prototype.hasOwnProperty.call(dirtyTabs, tabs[i])) {
+        dirtyTabs[tabs[i]] = true;
+      }
+    }
+  }
+}
+
+export function flushPendingNavSave() {
+  if (_pendingNavSaveTimer !== null) {
+    clearTimeout(_pendingNavSaveTimer);
+    _pendingNavSaveTimer = null;
+  }
+  if (_pendingNavPage !== null) {
+    const p = _pendingNavPage;
+    _pendingNavPage = null;
+    try { localStorage.setItem(LAST_PAGE_KEY, String(p)); } catch {}
+    if (!isDemoMode) saveState(false);
+  }
+}
+
+export function scheduleNavSave(page, delayMs = 450) {
+  _pendingNavPage = page;
+  if (_pendingNavSaveTimer !== null) clearTimeout(_pendingNavSaveTimer);
+  _pendingNavSaveTimer = setTimeout(() => {
+    _pendingNavSaveTimer = null;
+    flushPendingNavSave();
+  }, delayMs);
+}
+
+export function saveState(markDirty = true, opts = null) {
+  if (_pendingNavSaveTimer !== null) {
+    clearTimeout(_pendingNavSaveTimer);
+    _pendingNavSaveTimer = null;
+  }
+  if (_pendingNavPage !== null) {
+    const p = _pendingNavPage;
+    _pendingNavPage = null;
+    try { localStorage.setItem(LAST_PAGE_KEY, String(p)); } catch {}
+  }
+  if (markDirty) {
+    const singleP = opts && isPageNumber(opts.singlePage) ? Number(opts.singlePage) : 0;
+    if (singleP && stateDeps.updateDrawerRowsInPlaceForPage(singleP)) {
+      markTabsDirty(['review', 'quiz', 'mutashabihat', 'backup']);
+    } else {
+      markTabsDirty();
+    }
+  }
+  if (isDemoMode) return; // Never overwrite real user localStorage while in Demo Mode!
+  if (typeof localStorage === 'undefined') return;
+  const payload = JSON.stringify(state);
+  try {
+    localStorage.setItem(STORAGE_KEY, payload);
+  } catch {
+    // Auto-free temporary page & tajweed caches if localStorage hits quota
+    try {
+      localStorage.removeItem(TAJWEED_CACHE_KEY);
+      localStorage.removeItem(QURAN_CACHE_KEY);
+      localStorage.setItem(STORAGE_KEY, payload);
+      stateDeps.showToast('تم تفريغ ذاكرة الصفحات المؤقتة تلقائياً لحماية بياناتك');
+    } catch {
+      stateDeps.showToast('مساحة التخزين ممتلئة! يرجى تصدير نسخة احتياطية JSON');
+    }
+  }
+}
+
+// --- Demo Mode ---
+export function buildDemoState() {
+  const ds = defaultState();
+  ds.settings.theme = state.settings.theme || 'dark';
+  const recent = dateOffsetStr(4);
+  const old = dateOffsetStr(36);
+  ds.pages['1'] = { status: 'mastered', note: '', lastReviewed: recent };
+  for (let p = 2; p <= 28; p++) {
+    ds.pages[String(p)] = { status: p % 7 === 0 ? 'shaky' : 'mastered', note: p === 14 ? 'انتبه لبداية الآية 89' : '', lastReviewed: recent };
+  }
+  for (let p = 128; p <= 604; p++) {
+    ds.pages[String(p)] = { status: 'mastered', note: '', lastReviewed: (p >= 208 && p <= 215) ? old : recent };
+  }
+  [158, 163, 228, 368].forEach(p => {
+    ds.pages[String(p)] = { status: 'shaky', note: 'موضع متشابهات قصص الأنبياء', lastReviewed: dateOffsetStr(6) };
+  });
+  [164, 231, 465].forEach(p => {
+    ds.pages[String(p)] = { status: 'weak', note: 'تحتاج إعادة ربط السطور الأولى', lastReviewed: dateOffsetStr(9) };
+  });
+  ds.ayahBookmarks = {
+    '2:80': {
+      key: '2:80', surah: 2, surahName: 'البقرة', ayah: 80, page: 12,
+      text: 'وَقَالُوا۟ لَن تَمَسَّنَا ٱلنَّارُ إِلَّآ أَيَّامًۭا مَّعْدُودَةًۭ ۚ قُلْ أَتَّخَذْتُمْ عِندَ ٱللَّهِ عَهْدًۭا فَلَن يُخْلِفَ ٱللَّهُ عَهْدَهُۥٓ ۖ أَمْ تَقُولُونَ عَلَى ٱللَّهِ مَا لَا تَعْلَمُونَ',
+      reason: 'mutashabih', note: 'في البقرة «أياماً معدودة» وفي آل عمران «أياماً معدودات»', updatedAt: recent
+    },
+    '7:107': {
+      key: '7:107', surah: 7, surahName: 'الأعراف', ayah: 107, page: 164,
+      text: 'فَأَلْقَىٰ عَصَاهُ فَإِذَا هِىَ ثُعْبَانٌۭ مُّبِينٌۭ',
+      reason: 'forget', note: 'الربط مع الآية التي تليها (ونزع يده)', updatedAt: recent
+    },
+    '11:84': {
+      key: '11:84', surah: 11, surahName: 'هود', ayah: 84, page: 231,
+      text: '۞ وَإِلَىٰ مَدْيَنَ أَخَاهُمْ شُعَيْبًۭا ۚ قَالَ يَٰقَوْمِ ٱعْبُدُوا۟ ٱللَّهَ مَا لَكُم مِّنْ إِلَٰهٍ غَيْرُهُۥ ۖ وَلَا تَنقُصُوا۟ ٱلْمِكْيَالَ وَٱلْمِيزَانَ ۚ إِنِّىٓ أَرَىٰكُم بِخَيْرٍۢ وَإِنِّىٓ أَخَافُ عَلَيْكُمْ عَذَابَ يَوْمٍۢ مُّحِيطٍۢ',
+      reason: 'start', note: 'التمييز بين مطلع قصة شعيب في الأعراف وهود', updatedAt: recent
+    }
+  };
+  ds.mutashabihat = getMutLibrary().slice(5, 11).map((x, idx) => ({
+    id: 'demo_' + idx, p1: Math.min(x.p1, x.p2), p2: Math.max(x.p1, x.p2), note: x.note, createdAt: recent
+  }));
+  ds.dailyLog[dateOffsetStr(3)] = [158, 159, 160];
+  ds.dailyLog[dateOffsetStr(2)] = [163, 164];
+  ds.dailyLog[dateOffsetStr(1)] = [228, 231, 368];
+  ds.dailyLog[todayStr()] = [1, 2, 158];
+  return ds;
+}
+
+export function enterDemoMode() {
+  if (!isDemoMode) {
+    realStateBackup = state;
+    isDemoMode = true;
+    stateDeps.resetOnboardingDoneLabel();
+    state = buildDemoState();
+    document.getElementById('demoBanner')?.classList.add('active');
+    document.body?.classList?.add('has-demo-banner');
+    stateDeps.renderAll();
+    stateDeps.syncMobileFloatingHud();
+    stateDeps.fitMushafToViewport(true);
+    stateDeps.showToast('تم تفعيل وضع المعاينة التجريبية — بياناتك الحقيقية محفوظة');
+  }
+}
+
+export function exitDemoMode() {
+  if (!isDemoMode) return;
+  isDemoMode = false;
+  stateDeps.resetOnboardingDoneLabel();
+  state = realStateBackup || loadState();
+  realStateBackup = null;
+  document.getElementById('demoBanner')?.classList.remove('active');
+  document.body?.classList?.remove('has-demo-banner');
+  stateDeps.applyTheme();
+  stateDeps.renderAll();
+  stateDeps.syncMobileFloatingHud();
+  stateDeps.fitMushafToViewport(true);
+  stateDeps.showToast('تمت العودة لبياناتك الحقيقية');
+}
+
+// --- Page CRUD, snapshots & toggle ---
+export function getPage(p) {
+  return state.pages[String(p)] || { status: 'none', note: '', lastReviewed: '' };
+}
+
+export function isPageOverdue(p) {
+  const d = getPage(p);
+  if (d.status !== 'mastered') return false;
+  if (!d.lastReviewed) return false;
+  return daysSince(d.lastReviewed) >= (state.settings.staleDays || 30);
+}
+
+export function getUnitStats(start, end) {
+  let mastered = 0, shaky = 0, weak = 0, none = 0, overdue = 0;
+  const total = end - start + 1;
+  for (let p = start; p <= end; p++) {
+    const st = getPage(p).status;
+    if (st === 'mastered') { mastered++; if (isPageOverdue(p)) overdue++; }
+    else if (st === 'shaky') shaky++;
+    else if (st === 'weak') weak++;
+    else none++;
+  }
+  const score = Math.round(((mastered * 100) + (shaky * 55) + (weak * 20)) / total);
+  return { total, mastered, shaky, weak, none, overdue, memorized: mastered + shaky + weak, score };
+}
+
+export function setPageData(p, patch, logToday = false, skipSave = false) {
+  const key = String(p);
+  const cur = getPage(p);
+  const next = { ...cur, ...patch };
+  if (next.status === 'none' && !next.note && !next.lastReviewed && next.prevStatus === undefined) {
+    delete state.pages[key];
+  } else {
+    state.pages[key] = next;
+  }
+  if (logToday) {
+    const t = todayStr();
+    if (!state.dailyLog[t]) state.dailyLog[t] = [];
+    const numP = Number(p);
+    if (!state.dailyLog[t].includes(numP)) {
+      state.dailyLog[t].push(numP);
+      if (!skipSave) stateDeps.checkDailyGoalCelebration();
+    }
+    stateDeps.recordKhatmahPageReview(numP);
+    if (state.reviewDeferrals && state.reviewDeferrals[key]) {
+      delete state.reviewDeferrals[key];
+    }
+  }
+  if (!skipSave) saveState(true, { singlePage: Number(p) });
+}
+
+export function removePageFromTodayLog(p) {
+  const t = todayStr();
+  const arr = state.dailyLog[t];
+  if (!arr) return;
+  const idx = arr.indexOf(Number(p));
+  if (idx !== -1) arr.splice(idx, 1);
+}
+
+export function snapshotPage(p) {
+  const key = String(p);
+  const exists = Object.prototype.hasOwnProperty.call(state.pages, key);
+  const t = todayStr();
+  const loggedToday = Boolean(state.dailyLog[t] && state.dailyLog[t].includes(Number(p)));
+  const khatmahHadPage = Boolean(state.khatmahPlan?.reviewedPages?.includes(Number(p)));
+  const prevDeferral = state.reviewDeferrals?.[key] || '';
+  return { p: Number(p), data: exists ? { ...state.pages[key] } : null, loggedToday, logDate: t, khatmahHadPage, prevDeferral };
+}
+
+export function restorePageSnapshot(snap) {
+  if (!snap) return;
+  const key = String(snap.p);
+  if (snap.data) {
+    state.pages[key] = { ...snap.data };
+  } else {
+    delete state.pages[key];
+  }
+  if (!snap.loggedToday && state.dailyLog[snap.logDate]) {
+    const idx = state.dailyLog[snap.logDate].indexOf(snap.p);
+    if (idx !== -1) state.dailyLog[snap.logDate].splice(idx, 1);
+  }
+  if (!snap.khatmahHadPage && Array.isArray(state.khatmahPlan?.reviewedPages)) {
+    const kIdx = state.khatmahPlan.reviewedPages.indexOf(snap.p);
+    if (kIdx !== -1) state.khatmahPlan.reviewedPages.splice(kIdx, 1);
+  }
+  if (snap.prevDeferral) {
+    if (!state.reviewDeferrals) state.reviewDeferrals = {};
+    state.reviewDeferrals[key] = snap.prevDeferral;
+  }
+  saveState();
+}
+
+// Tapping the same status again on the same day undoes the tap; on a later day it records a new review
+export function applyPageStatusToggle(p, targetStatus, logToday = true) {
+  const key = String(p);
+  const cur = getPage(p);
+  const curStatus = cur.status || 'none';
+  const t = todayStr();
+
+  if (curStatus === 'none' && targetStatus === 'none' && cur.toggledOn !== t) {
+    return { reverted: false, changed: false, from: 'none', to: 'none' };
+  }
+  if (curStatus === targetStatus && cur.toggledOn === t) {
+    const prevStatus = cur.prevStatus || 'none';
+    const prevLastReviewed = cur.prevLastReviewed || '';
+
+    if (cur.addedLogDate === t) removePageFromTodayLog(p);
+
+    const restored = {
+      status: prevStatus,
+      note: cur.note || '',
+      lastReviewed: prevLastReviewed
+    };
+    if (restored.status === 'none' && !restored.note && !restored.lastReviewed) {
+      delete state.pages[key];
+    } else {
+      state.pages[key] = restored;
+    }
+    saveState();
+    return { reverted: true, changed: true, from: curStatus, to: prevStatus };
+  }
+
+  const alreadyLoggedToday = Boolean(state.dailyLog[t] && state.dailyLog[t].includes(Number(p)));
+  const patch = {
+    status: targetStatus,
+    prevStatus: curStatus,
+    prevLastReviewed: cur.lastReviewed || '',
+    toggledOn: t,
+    addedLogDate: (logToday && targetStatus !== 'none' && !alreadyLoggedToday) ? t : ''
+  };
+  patch.lastReviewed = targetStatus !== 'none' ? t : '';
+  setPageData(p, patch, logToday && targetStatus !== 'none');
+  return { reverted: false, changed: true, from: curStatus, to: targetStatus };
+}
+
+// --- Bookmarks & Mutashabihat lookup helpers ---
+export function getBookmarksArray() {
+  return Object.values(state.ayahBookmarks || {});
+}
+
+export function getBookmarksCountMap() {
+  const map = Object.create(null);
+  const all = getBookmarksArray();
+  for (let i = 0; i < all.length; i++) {
+    const pg = all[i].page;
+    map[pg] = (map[pg] || 0) + 1;
+  }
+  return map;
+}
+
+export function getMutashabihatCountMap() {
+  const map = Object.create(null);
+  const list = state.mutashabihat || [];
+  for (let i = 0; i < list.length; i++) {
+    const m = list[i];
+    map[m.p1] = (map[m.p1] || 0) + 1;
+    map[m.p2] = (map[m.p2] || 0) + 1;
+  }
+  return map;
+}
+
+export function getBookmarksForPage(p) {
+  return getBookmarksArray()
+    .filter(b => Number(b.page) === Number(p))
+    .sort((a, b) => (a.surah - b.surah) || (a.ayah - b.ayah));
+}
+
+export function countBookmarksInRange(start, end, bmMap = null) {
+  if (bmMap) {
+    let total = 0;
+    for (let p = start; p <= end; p++) total += (bmMap[p] || 0);
+    return total;
+  }
+  return getBookmarksArray().filter(b => b.page >= start && b.page <= end).length;
+}
+
+export function getSmartPageForUnit(start, end, bmMap = null) {
+  let firstShaky = 0, firstBm = 0, firstOverdue = 0;
+  for (let p = start; p <= end; p++) {
+    const pd = getPage(p);
+    if (pd.status === 'weak') return { page: p, reason: 'weak' };
+    if (!firstShaky && pd.status === 'shaky') firstShaky = p;
+    if (!firstBm && (bmMap ? (bmMap[p] || 0) > 0 : getBookmarksForPage(p).length > 0)) firstBm = p;
+    if (!firstOverdue && isPageOverdue(p)) firstOverdue = p;
+  }
+  if (firstShaky) return { page: firstShaky, reason: 'shaky' };
+  if (firstBm) return { page: firstBm, reason: 'bookmark' };
+  if (firstOverdue) return { page: firstOverdue, reason: 'overdue' };
+  return { page: start, reason: 'start' };
+}
+
+// --- Last read page & persistence protection ---
+export function getLastReadPage() {
+  const fromSettings = Number(state?.settings?.lastReadPage || 0);
+  if (fromSettings >= 1 && fromSettings <= 604) return fromSettings;
+  try {
+    const p = parseInt(localStorage.getItem(LAST_PAGE_KEY) || '', 10);
+    return (p >= 1 && p <= 604) ? p : 0;
+  } catch { return 0; }
+}
+
+export function resolveInitialMushafPage(stateObj = state, storedLastPage = 0) {
+  const fromSettings = Number(stateObj?.settings?.lastReadPage || 0);
+  if (Number.isInteger(fromSettings) && fromSettings >= 1 && fromSettings <= 604) return fromSettings;
+  const fromLegacy = Number(storedLastPage || 0);
+  if (Number.isInteger(fromLegacy) && fromLegacy >= 1 && fromLegacy <= 604) return fromLegacy;
+  const pages = stateObj?.pages || {};
+  const memorizedPages = Object.entries(pages)
+    .filter(([k, v]) => isPageNumber(Number(k)) && v && v.status && v.status !== 'none')
+    .map(([k, v]) => ({ page: Number(k), status: v.status }))
+    .sort((a, b) => a.page - b.page);
+  if (memorizedPages.length) {
+    const weak = memorizedPages.find(x => x.status === 'weak');
+    if (weak) return weak.page;
+    const shaky = memorizedPages.find(x => x.status === 'shaky');
+    if (shaky) return shaky.page;
+    return memorizedPages[0].page;
+  }
+  return 1;
+}
+
+export function saveLastReadPage(p) {
+  const page = Number(p);
+  if (!Number.isInteger(page) || page < 1 || page > 604) return;
+  if (state && state.settings) state.settings.lastReadPage = page;
+  try { localStorage.setItem(LAST_PAGE_KEY, String(page)); } catch {}
+  if (!isDemoMode) scheduleNavSave(page, 450);
+}
+
+export function initStoragePersistenceGuard() {
+  try {
+    if (typeof localStorage === 'undefined' || !localStorage.getItem(STORAGE_KEY)) return;
+    navigator.storage?.persist?.().catch(() => {});
+    const last = Number(localStorage.getItem('atqin_last_backup'));
+    if (!last) {
+      localStorage.setItem('atqin_last_backup', String(Date.now()));
+    } else if (Date.now() - last > 21 * 86400000) {
+      setTimeout(() => stateDeps.showToast('تذكير: صدّر نسخة احتياطية JSON لحفظ تقدمك', null, 6000), 1500);
+    }
+  } catch {}
+}

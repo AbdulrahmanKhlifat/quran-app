@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atqin-cache-v43';
+const CACHE_NAME = 'atqin-cache-v44';
 const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
 const ASSETS = [
   './',
@@ -6,6 +6,9 @@ const ASSETS = [
   './styles.css',
   './data.js',
   './scripts/mutashabihat-core.js',
+  './js/state.js',
+  './js/search.js',
+  './js/audio.js',
   './app.js',
   './data/mushaf-uthmani-604.json',
   './data/mutashabihat-radar.json',
@@ -26,6 +29,7 @@ function isCoreShellRequest(req, url) {
   if (req.mode === 'navigate') return true;
   const p = url.pathname;
   return p.endsWith('/') ||
+    /\/js\/[^/]+\.js$/i.test(p) ||
     /\/(index\.html|styles\.css|app\.js|data\.js|mutashabihat-core\.js|manifest\.json)$/i.test(p);
 }
 
