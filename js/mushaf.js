@@ -73,7 +73,10 @@ import {
 
 import {
   audioState,
+  getActiveReciter,
   buildReciterOptionsHtml,
+  changeReciter,
+  playSingleAyah,
   syncAudioRangeSelectors,
   syncAudioBarUI,
   stopAudioPlayback,
@@ -170,9 +173,8 @@ export function applyAudioTurnedPage(p, ayahs) {
   readerSelectedKey = null;
   setReaderActiveTjRule(null);
   setReaderTajweedMap(null);
-  const ayahBox = document.getElementById('ayahEditorContainer');
+  hideAyahEditorBox(true);
   const tjBox = document.getElementById('tajweedExplainContainer');
-  if (ayahBox) ayahBox.innerHTML = '';
   if (tjBox) tjBox.innerHTML = '';
   syncReaderHeader();
   syncTajweedUI();
@@ -1519,9 +1521,8 @@ export async function openPageReader(pageNum, highlightAyahKey = null, slideDir 
   readerMutExpanded = false;
   setReaderTajweedMap(null);
 
-  const ayahBox = document.getElementById('ayahEditorContainer');
+  hideAyahEditorBox(true);
   const tjBox = document.getElementById('tajweedExplainContainer');
-  if (ayahBox && ayahBox.classList.contains('sheet-open')) { ayahBox.innerHTML = ''; ayahBox.classList.remove('sheet-open'); }
   if (tjBox && tjBox.classList.contains('sheet-open')) { tjBox.innerHTML = ''; tjBox.classList.remove('sheet-open'); }
   document.getElementById('readerSheetBackdrop')?.classList.remove('open');
 
@@ -1898,9 +1899,8 @@ export function startListenerMode() {
   readerRevealStage = Object.create(null);
   readerSelectedKey = null;
   setReaderActiveTjRule(null);
-  const ayahBox = document.getElementById('ayahEditorContainer');
+  hideAyahEditorBox(true);
   const tjBox = document.getElementById('tajweedExplainContainer');
-  if (ayahBox) { ayahBox.innerHTML = ''; ayahBox.classList.remove('sheet-open'); }
   if (tjBox) { tjBox.innerHTML = ''; tjBox.classList.remove('sheet-open'); }
   document.getElementById('readerSheetBackdrop')?.classList.remove('open');
 
@@ -2413,27 +2413,24 @@ export async function pickMutLinkTwin(key) {
   readerMutLinkSearchText = '';
   const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
   if (!ayahObj) return;
-  const curNote = document.getElementById('bmNoteInput')?.value || '';
   const existing = state.ayahBookmarks[readerSelectedKey];
-  renderAyahEditor(ayahObj, existing ? { ...existing, note: curNote } : { note: curNote });
+  renderAyahEditor(ayahObj, existing, { preserveNoteInput: true, skipRadarUpdate: true });
 }
 
 export function clearMutLinkTwin() {
   readerMutLinkTwin = null;
   const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
   if (!ayahObj) return;
-  const curNote = document.getElementById('bmNoteInput')?.value || '';
   const existing = state.ayahBookmarks[readerSelectedKey];
-  renderAyahEditor(ayahObj, existing ? { ...existing, note: curNote } : { note: curNote });
+  renderAyahEditor(ayahObj, existing, { preserveNoteInput: true, skipRadarUpdate: true });
 }
 
 export function toggleMutLinkManual() {
   readerMutLinkManualOpen = !readerMutLinkManualOpen;
   const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
   if (!ayahObj) return;
-  const curNote = document.getElementById('bmNoteInput')?.value || '';
   const existing = state.ayahBookmarks[readerSelectedKey];
-  renderAyahEditor(ayahObj, existing ? { ...existing, note: curNote } : { note: curNote });
+  renderAyahEditor(ayahObj, existing, { preserveNoteInput: true, skipRadarUpdate: true });
 }
 
 export async function pickMutLinkManual() {
@@ -2446,25 +2443,161 @@ export async function pickMutLinkManual() {
   pickMutLinkTwin(found.key);
 }
 
-export function renderAyahEditor(ayahObj, existing) {
-  const box = document.getElementById('ayahEditorContainer');
-  const chipsHtml = Object.entries(getBookmarkReasons()).map(([k, info]) => `
-    <button type="button" class="reason-chip ${readerSelectedReason === k ? 'selected' : ''}" onclick="pickBookmarkReason('${k}')">${info.label}</button>
-  `).join('');
+let _aeDom = null;
+let _aeCurrentAyah = null;
+let _aeRenderedQuoteKey = '';
+let _aeOpenRafId = 0;
+let _aeAnimEndTimer = 0;
 
-  const tjChipsHtml = readerSelectedReason === 'tajweed' ? `
-    <div class="tj-subtype-wrap">
-      <div style="font-size:0.74rem;font-weight:700;color:var(--muted);margin-bottom:6px;">نوع الخطأ التجويدي (اختياري — يُحسب في تقريرك):</div>
-      <div class="reason-chips" style="margin:0;">
-        ${Object.entries(getTajweedSubtypes()).map(([k, lbl]) => `
-          <button type="button" class="reason-chip ${readerSelectedTajweedType === k ? 'selected' : ''}" onclick="pickTajweedSubtype('${k}')">${lbl}</button>
-        `).join('')}
+function clearAyahEditorAnimating(box) {
+  if (_aeAnimEndTimer) {
+    clearTimeout(_aeAnimEndTimer);
+    _aeAnimEndTimer = 0;
+  }
+  box?.classList?.remove('sheet-animating');
+}
+
+function scheduleAyahEditorAnimatingCleanup(box, resetScrollAfter = false) {
+  if (!box) return;
+  if (_aeAnimEndTimer) clearTimeout(_aeAnimEndTimer);
+  _aeAnimEndTimer = setTimeout(() => {
+    _aeAnimEndTimer = 0;
+    box.classList.remove('sheet-animating');
+    if (resetScrollAfter && !box.classList.contains('sheet-open')) {
+      box.scrollTop = 0;
+    }
+  }, 260);
+}
+
+function ensureAyahEditorShell(box) {
+  if (!box || typeof box.querySelector !== 'function') return null;
+  if (_aeDom && _aeDom.root === box && box.firstElementChild) return _aeDom;
+
+  const reasonsHtml = Object.entries(getBookmarkReasons()).map(([k, info]) =>
+    `<button type="button" class="reason-chip" data-reason="${escapeAttr(k)}">${escapeHtml(info.label)}</button>`
+  ).join('');
+  const tjSubtypesHtml = Object.entries(getTajweedSubtypes()).map(([k, lbl]) =>
+    `<button type="button" class="reason-chip" data-tj-sub="${escapeAttr(k)}">${escapeHtml(lbl)}</button>`
+  ).join('');
+
+  box.innerHTML = `
+    <div class="ayah-editor-card">
+      <div class="ayah-editor-head">
+        <div id="aeTitle" style="font-weight:800;font-size:0.92rem;min-width:0;"></div>
+        <div class="ayah-editor-quick-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="btnReadingRibbonToggle">فاصل وصلتُ هنا</button>
+          <button type="button" class="btn btn-gold btn-sm" id="aeTafsirBtn">التفسير</button>
+          <button type="button" class="btn btn-soft btn-sm" id="aePlayBtn">▶ سماع</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnCopyAyah">نسخ</button>
+          <button type="button" class="close-btn" id="aeCloseBtn" aria-label="إغلاق تفاصيل الآية">×</button>
+        </div>
+      </div>
+      <div class="ayah-audio-row">
+        <select id="ayahReciterSelect" class="audio-select ayah-reciter-select" aria-label="اختيار القارئ">${buildReciterOptionsHtml()}</select>
+      </div>
+      <div id="ayahEditorRadarSlot">
+        <button type="button" class="ayah-radar-entry-btn" id="ayahEditorRadarBtn" hidden>
+          <span class="ae-radar-lbl"></span>
+          <span aria-hidden="true">←</span>
+        </button>
+      </div>
+      <div class="ayah-quote" id="aeQuote"><span id="aeQuoteText"></span> <span class="ayah-end" id="aeQuoteNum"></span></div>
+      <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-top:8px;">سبب التحديد:</div>
+      <div class="reason-chips" id="aeReasonChips">${reasonsHtml}</div>
+      <div class="tj-subtype-wrap" id="aeTjSubtypeWrap" hidden>
+        <div style="font-size:0.74rem;font-weight:700;color:var(--muted);margin-bottom:6px;">نوع الخطأ التجويدي (اختياري — يُحسب في تقريرك):</div>
+        <div class="reason-chips" id="aeTjSubtypeChips" style="margin:0;">${tjSubtypesHtml}</div>
+      </div>
+      <div id="aeMutLinkSlot" hidden></div>
+      <input type="text" id="bmNoteInput" class="input" aria-label="ملاحظة سريعة للآية" style="width:100%;margin-bottom:10px;" placeholder="ملاحظة سريعة (مثلاً: نهاية الآية عليماً حكيماً، أو أخلطها مع...)" />
+      <div class="actions-row">
+        <button type="button" class="btn btn-primary btn-sm" id="aeSaveBtn">حفظ العلامة</button>
+        <button type="button" class="btn btn-soft btn-sm" id="aeRehideBtn" hidden>إخفاء هذه الآية مجدداً</button>
+        <button type="button" class="btn btn-danger btn-sm" id="aeRemoveBtn" hidden>إزالة العلامة</button>
       </div>
     </div>
-  ` : '';
+  `;
 
+  const dom = {
+    root: box,
+    titleEl: box.querySelector('#aeTitle'),
+    ribbonBtn: box.querySelector('#btnReadingRibbonToggle'),
+    tafsirBtn: box.querySelector('#aeTafsirBtn'),
+    playBtn: box.querySelector('#aePlayBtn'),
+    copyBtn: box.querySelector('#btnCopyAyah'),
+    closeBtn: box.querySelector('#aeCloseBtn'),
+    reciterSel: box.querySelector('#ayahReciterSelect'),
+    radarBtn: box.querySelector('#ayahEditorRadarBtn'),
+    quoteText: box.querySelector('#aeQuoteText'),
+    quoteNum: box.querySelector('#aeQuoteNum'),
+    reasonBtns: [...box.querySelectorAll('#aeReasonChips .reason-chip')],
+    tjWrap: box.querySelector('#aeTjSubtypeWrap'),
+    tjBtns: [...box.querySelectorAll('#aeTjSubtypeChips .reason-chip')],
+    mutSlot: box.querySelector('#aeMutLinkSlot'),
+    noteInput: box.querySelector('#bmNoteInput'),
+    saveBtn: box.querySelector('#aeSaveBtn'),
+    rehideBtn: box.querySelector('#aeRehideBtn'),
+    removeBtn: box.querySelector('#aeRemoveBtn')
+  };
+
+  dom.ribbonBtn?.addEventListener('click', () => {
+    if (_aeCurrentAyah?.key) toggleReadingRibbon(_aeCurrentAyah.key);
+  });
+  dom.tafsirBtn?.addEventListener('click', () => {
+    if (_aeCurrentAyah) showTafsir(_aeCurrentAyah.key, Number(_aeCurrentAyah.surah), Number(_aeCurrentAyah.ayah));
+  });
+  dom.playBtn?.addEventListener('click', () => {
+    if (_aeCurrentAyah) playSingleAyah(_aeCurrentAyah.surah, _aeCurrentAyah.ayah, _aeCurrentAyah.key, true);
+  });
+  dom.copyBtn?.addEventListener('click', () => {
+    if (_aeCurrentAyah?.key) copyReaderAyah(_aeCurrentAyah.key);
+  });
+  dom.closeBtn?.addEventListener('click', () => closeAyahEditor());
+  dom.reciterSel?.addEventListener('change', (e) => changeReciter(e.target.value));
+  dom.radarBtn?.addEventListener('click', () => {
+    const k = dom.radarBtn.dataset.ayahKey || readerSelectedKey;
+    closeAyahEditor();
+    if (k) openRadarDiffModal(k);
+  });
+  dom.reasonBtns.forEach(btn => {
+    btn.addEventListener('click', () => pickBookmarkReason(btn.dataset.reason));
+  });
+  dom.tjBtns.forEach(btn => {
+    btn.addEventListener('click', () => pickTajweedSubtype(btn.dataset.tjSub));
+  });
+  dom.saveBtn?.addEventListener('click', () => saveCurrentAyahBookmark());
+  dom.rehideBtn?.addEventListener('click', () => {
+    if (_aeCurrentAyah?.key) rehideReaderAyah(_aeCurrentAyah.key);
+  });
+  dom.removeBtn?.addEventListener('click', () => removeCurrentAyahBookmark());
+
+  box.addEventListener('transitionend', (ev) => {
+    if (ev.target !== box || ev.propertyName !== 'transform') return;
+    clearAyahEditorAnimating(box);
+    if (!box.classList.contains('sheet-open')) box.scrollTop = 0;
+  });
+
+  _aeDom = dom;
+  return dom;
+}
+
+export function prewarmAyahEditor() {
+  const box = document.getElementById('ayahEditorContainer');
+  if (!box || box.classList.contains('sheet-open')) return;
+  ensureAyahEditorShell(box);
+}
+
+function renderAyahEditorMutPanel(dom, ayahObj) {
+  if (!dom?.mutSlot) return;
+  if (readerSelectedReason !== 'mutashabih') {
+    if (!dom.mutSlot.hidden) {
+      dom.mutSlot.hidden = true;
+      dom.mutSlot.innerHTML = '';
+    }
+    return;
+  }
   const existingLinkedMuts = state.mutashabihat.filter(m => m.ayah1Key === ayahObj.key || m.ayah2Key === ayahObj.key);
-  const mutLinkPanelHtml = readerSelectedReason === 'mutashabih' ? `
+  dom.mutSlot.innerHTML = `
     <div class="mut-link-panel">
       <div class="mut-link-head">
         <span>⇄ ربط بآية متشابهة (اختياري)</span>
@@ -2511,47 +2644,116 @@ export function renderAyahEditor(ayahObj, existing) {
         </div>
       ` : ''}
     </div>
-  ` : '';
-
-  const isRibbonHere = Boolean(state.readingRibbon && state.readingRibbon.ayahKey === ayahObj.key);
-  box.innerHTML = `
-    <div class="ayah-editor-card">
-      <div class="ayah-editor-head">
-        <div style="font-weight:800;font-size:0.92rem;min-width:0;">سورة ${escapeHtml(ayahObj.surahName)} · آية ${ayahObj.ayah}</div>
-        <div class="ayah-editor-quick-actions">
-          <button type="button" class="btn ${isRibbonHere ? 'btn-primary' : 'btn-outline'} btn-sm" id="btnReadingRibbonToggle" onclick="toggleReadingRibbon('${escapeAttr(ayahObj.key)}')">${isRibbonHere ? 'إزالة الفاصل' : 'فاصل وصلتُ هنا'}</button>
-          <button type="button" class="btn btn-gold btn-sm" onclick="showTafsir('${escapeAttr(ayahObj.key)}', ${Number(ayahObj.surah)}, ${Number(ayahObj.ayah)})">التفسير</button>
-          <button type="button" class="btn btn-soft btn-sm" onclick="playSingleAyah(${ayahObj.surah}, ${ayahObj.ayah}, '${escapeAttr(ayahObj.key)}', true)">▶ سماع</button>
-          <button type="button" class="btn btn-outline btn-sm" id="btnCopyAyah" onclick="copyReaderAyah('${escapeAttr(ayahObj.key)}')">نسخ</button>
-          <button type="button" class="close-btn" onclick="closeAyahEditor()" aria-label="إغلاق تفاصيل الآية">×</button>
-        </div>
-      </div>
-      <div class="ayah-audio-row">
-        <select id="ayahReciterSelect" class="audio-select ayah-reciter-select" aria-label="اختيار القارئ" onchange="changeReciter(this.value)">${buildReciterOptionsHtml()}</select>
-      </div>
-      <div id="ayahEditorRadarSlot"></div>
-      <div class="ayah-quote">${escapeHtml(ayahObj.text)} <span class="ayah-end">﴿${toArabicIndic(ayahObj.ayah)}﴾</span></div>
-      <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-top:8px;">سبب التحديد:</div>
-      <div class="reason-chips">${chipsHtml}</div>
-      ${tjChipsHtml}
-      ${mutLinkPanelHtml}
-      <input type="text" id="bmNoteInput" class="input" aria-label="ملاحظة سريعة للآية" style="width:100%;margin-bottom:10px;" value="${escapeAttr(existing?.note || '')}" placeholder="ملاحظة سريعة (مثلاً: نهاية الآية عليماً حكيماً، أو أخلطها مع...)" />
-      <div class="actions-row">
-        <button type="button" class="btn btn-primary btn-sm" onclick="saveCurrentAyahBookmark()">${existing ? 'تحديث العلامة' : 'حفظ العلامة'}</button>
-        ${readerMaskMode ? `<button type="button" class="btn btn-soft btn-sm" onclick="rehideReaderAyah('${escapeAttr(ayahObj.key)}')">إخفاء هذه الآية مجدداً</button>` : ''}
-        ${existing ? `<button type="button" class="btn btn-danger btn-sm" onclick="removeCurrentAyahBookmark()">إزالة العلامة</button>` : ''}
-      </div>
-    </div>
   `;
-  box.classList.add('sheet-open');
-  box.scrollTop = 0;
-  if (readerSelectedReason === 'mutashabih' && readerMutLinkSearchText.trim().length >= 2) {
+  dom.mutSlot.hidden = false;
+  if (readerMutLinkSearchText.trim().length >= 2) {
     renderMutLinkResults();
   }
-  syncReaderSheetBackdrop();
-  syncAudioBarUI();
-  populateAyahEditorRadarSlot(ayahObj.key);
-  document.querySelector('#mushafSheet .active-ayah')?.scrollIntoView({ block: 'nearest' });
+}
+
+function hideAyahEditorBox(instant = false) {
+  if (_aeOpenRafId && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(_aeOpenRafId);
+    _aeOpenRafId = 0;
+  }
+  const box = document.getElementById('ayahEditorContainer');
+  if (!box) return;
+  const wasOpen = box.classList.contains('sheet-open');
+  if (!instant && wasOpen) {
+    box.classList.add('sheet-animating');
+    scheduleAyahEditorAnimatingCleanup(box, true);
+  } else {
+    clearAyahEditorAnimating(box);
+  }
+  box.classList.remove('sheet-open');
+  box.inert = true;
+  box.setAttribute('aria-hidden', 'true');
+  if (instant && wasOpen) box.scrollTop = 0;
+}
+
+export function renderAyahEditor(ayahObj, existing, options = {}) {
+  const box = document.getElementById('ayahEditorContainer');
+  if (!box || !ayahObj) return;
+  const dom = ensureAyahEditorShell(box);
+  if (!dom) return;
+
+  _aeCurrentAyah = ayahObj;
+  const isRibbonHere = Boolean(state.readingRibbon && state.readingRibbon.ayahKey === ayahObj.key);
+  const titleStr = `سورة ${ayahObj.surahName} · آية ${ayahObj.ayah}`;
+  if (dom.titleEl.textContent !== titleStr) dom.titleEl.textContent = titleStr;
+
+  if (dom.ribbonBtn) {
+    dom.ribbonBtn.className = `btn ${isRibbonHere ? 'btn-primary' : 'btn-outline'} btn-sm`;
+    dom.ribbonBtn.textContent = isRibbonHere ? 'إزالة الفاصل' : 'فاصل وصلتُ هنا';
+  }
+
+  if (dom.reciterSel) {
+    const activeReciter = getActiveReciter();
+    if (dom.reciterSel.value !== activeReciter) dom.reciterSel.value = activeReciter;
+  }
+
+  if (_aeRenderedQuoteKey !== ayahObj.key) {
+    _aeRenderedQuoteKey = ayahObj.key;
+    if (dom.quoteText) dom.quoteText.textContent = ayahObj.text;
+    if (dom.quoteNum) dom.quoteNum.textContent = `﴿${toArabicIndic(ayahObj.ayah)}﴾`;
+  }
+
+  for (let i = 0; i < dom.reasonBtns.length; i++) {
+    const b = dom.reasonBtns[i];
+    b.classList.toggle('selected', b.dataset.reason === readerSelectedReason);
+  }
+
+  if (dom.tjWrap) {
+    const showTj = readerSelectedReason === 'tajweed';
+    dom.tjWrap.hidden = !showTj;
+    if (showTj) {
+      for (let i = 0; i < dom.tjBtns.length; i++) {
+        const b = dom.tjBtns[i];
+        b.classList.toggle('selected', b.dataset.tjSub === readerSelectedTajweedType);
+      }
+    }
+  }
+
+  renderAyahEditorMutPanel(dom, ayahObj);
+
+  if (dom.noteInput && !options.preserveNoteInput) {
+    const nextNote = existing?.note || '';
+    if (dom.noteInput.value !== nextNote) dom.noteInput.value = nextNote;
+  }
+
+  const hasSavedBookmark = Boolean(state.ayahBookmarks[ayahObj.key]);
+  if (dom.saveBtn) dom.saveBtn.textContent = hasSavedBookmark ? 'تحديث العلامة' : 'حفظ العلامة';
+  if (dom.rehideBtn) dom.rehideBtn.hidden = !readerMaskMode;
+  if (dom.removeBtn) dom.removeBtn.hidden = !hasSavedBookmark;
+
+  if (!options.skipRadarUpdate) {
+    populateAyahEditorRadarSlot(ayahObj.key);
+  }
+
+  const alreadyOpen = box.classList.contains('sheet-open');
+  if (!alreadyOpen) {
+    if (_aeOpenRafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(_aeOpenRafId);
+      _aeOpenRafId = 0;
+    }
+    const commitOpen = () => {
+      _aeOpenRafId = 0;
+      if (readerSelectedKey !== ayahObj.key) return;
+      box.inert = false;
+      box.removeAttribute('aria-hidden');
+      box.classList.add('sheet-animating', 'sheet-open');
+      scheduleAyahEditorAnimatingCleanup(box, false);
+      syncReaderSheetBackdrop();
+      syncAudioBarUI();
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      _aeOpenRafId = requestAnimationFrame(commitOpen);
+    } else {
+      commitOpen();
+    }
+  } else {
+    syncReaderSheetBackdrop();
+  }
 }
 
 export function copyReaderAyah(key) {
@@ -2594,18 +2796,16 @@ export function pickBookmarkReason(r) {
   if (r === 'mutashabih') loadBundledMushaf().catch(() => {});
   const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
   if (!ayahObj) return;
-  const curNote = document.getElementById('bmNoteInput')?.value || '';
   const existing = state.ayahBookmarks[readerSelectedKey];
-  renderAyahEditor(ayahObj, existing ? { ...existing, note: curNote } : { note: curNote });
+  renderAyahEditor(ayahObj, existing, { preserveNoteInput: true, skipRadarUpdate: true });
 }
 
 export function pickTajweedSubtype(sub) {
   readerSelectedTajweedType = readerSelectedTajweedType === sub ? '' : sub;
   const ayahObj = readerAyahs.find(a => a.key === readerSelectedKey);
   if (!ayahObj) return;
-  const curNote = document.getElementById('bmNoteInput')?.value || '';
   const existing = state.ayahBookmarks[readerSelectedKey];
-  renderAyahEditor(ayahObj, existing ? { ...existing, note: curNote } : { note: curNote });
+  renderAyahEditor(ayahObj, existing, { preserveNoteInput: true, skipRadarUpdate: true });
 }
 
 export function saveCurrentAyahBookmark() {
@@ -2726,11 +2926,7 @@ export function rehideReaderAyah(key) {
 
 export function closeAyahEditor() {
   readerSelectedKey = null;
-  const box = document.getElementById('ayahEditorContainer');
-  if (box) {
-    box.innerHTML = '';
-    box.classList.remove('sheet-open');
-  }
+  hideAyahEditorBox(false);
   updateActiveAyahHighlight(null);
   syncReaderSheetBackdrop();
   syncAudioBarUI();

@@ -907,6 +907,17 @@ export function getFocusableElements(container) {
   });
 }
 
+function setInertHidden(el, hide) {
+  if (!el) return;
+  const next = Boolean(hide);
+  if (el.inert !== next) el.inert = next;
+  if (next) {
+    if (el.getAttribute('aria-hidden') !== 'true') el.setAttribute('aria-hidden', 'true');
+  } else if (el.hasAttribute('aria-hidden')) {
+    el.removeAttribute('aria-hidden');
+  }
+}
+
 export function syncLayerInertState() {
   const activeDialog = getActiveTopDialog();
   const isMobileDrawerActive = activeDialog && activeDialog.id === 'mushafDrawer';
@@ -917,40 +928,25 @@ export function syncLayerInertState() {
     document.querySelector('header.topbar'),
     document.getElementById('desktopNav'),
     document.getElementById('mobileNav')
-  ].filter(Boolean);
+  ];
 
-  outerTargets.forEach(el => {
-    const hide = Boolean(activeDialog);
-    el.inert = hide;
-    if (hide) el.setAttribute('aria-hidden', 'true');
-    else el.removeAttribute('aria-hidden');
-  });
+  const hideOuter = Boolean(activeDialog);
+  for (let i = 0; i < outerTargets.length; i++) {
+    if (outerTargets[i]) setInertHidden(outerTargets[i], hideOuter);
+  }
 
   const mainEl = document.getElementById('mainContent');
   const workspaceEl = document.getElementById('mushafReaderWorkspace');
   if (mainEl) {
-    const hideMain = Boolean(activeDialog) && !isMobileDrawerActive && !isReaderToolsActive;
-    mainEl.inert = hideMain;
-    if (hideMain) mainEl.setAttribute('aria-hidden', 'true');
-    else mainEl.removeAttribute('aria-hidden');
+    setInertHidden(mainEl, Boolean(activeDialog) && !isMobileDrawerActive && !isReaderToolsActive);
   }
   if (workspaceEl) {
-    const hideWs = Boolean(isMobileDrawerActive);
-    workspaceEl.inert = hideWs;
-    if (hideWs) workspaceEl.setAttribute('aria-hidden', 'true');
-    else workspaceEl.removeAttribute('aria-hidden');
-    if (isReaderToolsActive) {
-      [...workspaceEl.children].forEach(ch => {
-        if (ch.id === 'readerToolsSheet' || ch.id === 'readerSheetBackdrop') return;
-        ch.inert = true;
-        ch.setAttribute('aria-hidden', 'true');
-      });
-    } else {
-      [...workspaceEl.children].forEach(ch => {
-        if (ch.id === 'readerToolsSheet' || ch.id === 'readerSheetBackdrop') return;
-        ch.inert = false;
-        ch.removeAttribute('aria-hidden');
-      });
+    setInertHidden(workspaceEl, Boolean(isMobileDrawerActive));
+    const wsChildren = workspaceEl.children;
+    for (let i = 0; i < wsChildren.length; i++) {
+      const ch = wsChildren[i];
+      if (ch.id === 'readerToolsSheet' || ch.id === 'readerSheetBackdrop' || ch.id === 'ayahEditorContainer') continue;
+      setInertHidden(ch, Boolean(isReaderToolsActive));
     }
   }
 
@@ -963,37 +959,16 @@ export function syncLayerInertState() {
   document.body?.classList?.toggle('mobile-sheet-open', anyMobileSheetOrDialog);
 
   const mobileHudHidden = Boolean(!activeDialog && !isDesktopDrawerMode() && uiDeps.getMushafFocusMode() && getActiveTabName() === 'mushaf' && !uiDeps.getListenerSession().active);
-  const topEl = document.getElementById('mushafFloatingTop');
-  if (topEl) {
-    const hideTop = Boolean(isMobileDrawerActive || isReaderToolsActive || mobileHudHidden);
-    topEl.inert = hideTop;
-    if (hideTop) topEl.setAttribute('aria-hidden', 'true');
-    else topEl.removeAttribute('aria-hidden');
-  }
-  const locEl = document.getElementById('mushafFloatingLocation');
-  if (locEl) {
-    const hideLoc = Boolean(anyMobileSheetOrDialog || mobileHudHidden);
-    locEl.inert = hideLoc;
-    if (hideLoc) locEl.setAttribute('aria-hidden', 'true');
-    else locEl.removeAttribute('aria-hidden');
-  }
-  const mNav = document.getElementById('mobileNav');
-  if (mNav) {
-    const hideNav = Boolean(anyMobileSheetOrDialog || mobileHudHidden);
-    mNav.inert = hideNav;
-    if (hideNav) mNav.setAttribute('aria-hidden', 'true');
-    else mNav.removeAttribute('aria-hidden');
-  }
+  setInertHidden(document.getElementById('mushafFloatingTop'), Boolean(isMobileDrawerActive || isReaderToolsActive || mobileHudHidden));
+  setInertHidden(document.getElementById('mushafFloatingLocation'), Boolean(anyMobileSheetOrDialog || mobileHudHidden));
+  setInertHidden(document.getElementById('mobileNav'), Boolean(anyMobileSheetOrDialog || mobileHudHidden));
 
   // Never mark #toast inert; only mark non-topmost open modals inert
-  MODAL_Z_ORDER.forEach(id => {
-    const m = document.getElementById(id);
-    if (!m) return;
-    const isUnderlying = m.classList.contains('open') && m !== activeDialog;
-    m.inert = isUnderlying;
-    if (isUnderlying) m.setAttribute('aria-hidden', 'true');
-    else m.removeAttribute('aria-hidden');
-  });
+  for (let i = 0; i < MODAL_Z_ORDER.length; i++) {
+    const m = document.getElementById(MODAL_Z_ORDER[i]);
+    if (!m) continue;
+    setInertHidden(m, m.classList.contains('open') && m !== activeDialog);
+  }
 }
 
 

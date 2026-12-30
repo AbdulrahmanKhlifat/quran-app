@@ -449,28 +449,52 @@ export function cycleRadarScope() {
   setRadarScope(cur === 'memorized' ? 'all' : 'memorized');
 }
 
-export async function populateAyahEditorRadarSlot(ayahKey) {
+function applyAyahEditorRadarSlot(ayahKey) {
   const slot = document.getElementById('ayahEditorRadarSlot');
   if (!slot) return;
-  if (!radarGraphData) {
-    await loadMutashabihatRadar();
+  const existingBtn = document.getElementById('ayahEditorRadarBtn');
+  if (!radarGraphData || !ayahKey) {
+    if (existingBtn) existingBtn.hidden = true;
+    else slot.innerHTML = '';
+    return;
   }
-  if (radarDeps.getReaderSelectedKey() !== ayahKey) return;
-  const freshSlot = document.getElementById('ayahEditorRadarSlot');
-  if (!freshSlot || !radarGraphData) return;
   const allLinks = getAyahRadarLinks(ayahKey, radarGraphData, state.pages, 'all');
   if (!allLinks.length) {
-    freshSlot.innerHTML = '';
+    if (existingBtn) existingBtn.hidden = true;
+    else slot.innerHTML = '';
     return;
   }
   const memCount = allLinks.filter(x => x.isMemorized).length;
   const countLabel = memCount > 0 ? `${allLinks.length} (${memCount} من محفوظك)` : `${allLinks.length}`;
-  freshSlot.innerHTML = `
-    <button type="button" class="ayah-radar-entry-btn" id="ayahEditorRadarBtn" onclick="closeAyahEditor(); openRadarDiffModal('${escapeAttr(ayahKey)}')">
-      <span>⚡ متشابهات هذه الآية (${countLabel}) — مقارنة الفوارق</span>
-      <span aria-hidden="true">←</span>
-    </button>
-  `;
+  if (existingBtn) {
+    existingBtn.dataset.ayahKey = ayahKey;
+    const lbl = existingBtn.querySelector('.ae-radar-lbl');
+    if (lbl) lbl.textContent = `⚡ متشابهات هذه الآية (${countLabel}) — مقارنة الفوارق`;
+    existingBtn.hidden = false;
+  } else {
+    slot.innerHTML = `
+      <button type="button" class="ayah-radar-entry-btn" id="ayahEditorRadarBtn" onclick="closeAyahEditor(); openRadarDiffModal('${escapeAttr(ayahKey)}')">
+        <span class="ae-radar-lbl">⚡ متشابهات هذه الآية (${countLabel}) — مقارنة الفوارق</span>
+        <span aria-hidden="true">←</span>
+      </button>
+    `;
+  }
+}
+
+export function populateAyahEditorRadarSlot(ayahKey) {
+  const slot = document.getElementById('ayahEditorRadarSlot');
+  if (!slot) return;
+  // Synchronous fast-path when Radar graph is already in memory (zero mid-slide height jump!)
+  if (radarGraphData) {
+    if (radarDeps.getReaderSelectedKey() === ayahKey) applyAyahEditorRadarSlot(ayahKey);
+    return;
+  }
+  const existingBtn = document.getElementById('ayahEditorRadarBtn');
+  if (existingBtn) existingBtn.hidden = true;
+  loadMutashabihatRadar().then(() => {
+    if (radarDeps.getReaderSelectedKey() !== ayahKey) return;
+    applyAyahEditorRadarSlot(ayahKey);
+  }).catch(() => {});
 }
 
 export async function openRadarDiffModal(ayahKey, preferredTargetKey = '') {

@@ -87,7 +87,7 @@ import {
   navigateListenerPage, navigateReaderPage, onMobileLocationPillClick, onMutLinkSearchInput,
   openDrawerAndFocusSearch, openListenerSummary, openMushafDrawer, openPageReader,
   openReaderMutCompareFromEditor,
-  pickBookmarkReason, pickMutLinkManual, pickMutLinkTwin, pickTajweedSubtype, readerAyahs,
+  pickBookmarkReason, pickMutLinkManual, pickMutLinkTwin, pickTajweedSubtype, prewarmAyahEditor, readerAyahs,
   readerMaskMode, readerMobileTray, readerPage, readerSelectedKey, readerToolsOpen,
   rehideReaderAyah, removeBookmark, removeCurrentAyahBookmark, renderMushaf, renderReaderMutBar,
   renderReaderSheet, resetMushafAutoFit, returnFromMushafReader, saveCurrentAyahBookmark,
@@ -428,6 +428,7 @@ if (typeof fetch === 'function') {
     if (!isDesktopDrawerMode() && !mushafDrawerOpen && dirtyTabs.drawerDataDirty) {
       safeBootStep('prewarmMushafDrawer', renderMushaf);
     }
+    safeBootStep('prewarmAyahEditor', prewarmAyahEditor);
   };
   if (typeof requestIdleCallback === 'function') requestIdleCallback(prewarmDrawer, { timeout: 1400 });
   else setTimeout(prewarmDrawer, 700);
