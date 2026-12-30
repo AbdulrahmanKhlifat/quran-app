@@ -736,7 +736,68 @@ function mergeBackup(cur, inc) {
   });
 }
 
-function saveState() {
+let appStateVersion = 1;
+const dirtyTabs = {
+  drawer: true,
+  review: true,
+  quiz: true,
+  mutashabihat: true,
+  backup: true
+};
+const renderedMutSubVersion = { radar: 0, lib: 0, my: 0 };
+let _pendingNavSaveTimer = null;
+let _pendingNavPage = null;
+
+function markTabsDirty(tabs = null) {
+  appStateVersion++;
+  if (!tabs) {
+    dirtyTabs.drawer = true;
+    dirtyTabs.review = true;
+    dirtyTabs.quiz = true;
+    dirtyTabs.mutashabihat = true;
+    dirtyTabs.backup = true;
+  } else {
+    for (let i = 0; i < tabs.length; i++) {
+      if (Object.prototype.hasOwnProperty.call(dirtyTabs, tabs[i])) {
+        dirtyTabs[tabs[i]] = true;
+      }
+    }
+  }
+}
+
+function flushPendingNavSave() {
+  if (_pendingNavSaveTimer !== null) {
+    clearTimeout(_pendingNavSaveTimer);
+    _pendingNavSaveTimer = null;
+  }
+  if (_pendingNavPage !== null) {
+    const p = _pendingNavPage;
+    _pendingNavPage = null;
+    try { localStorage.setItem(LAST_PAGE_KEY, String(p)); } catch {}
+    if (!isDemoMode) saveState(false);
+  }
+}
+
+function scheduleNavSave(page, delayMs = 450) {
+  _pendingNavPage = page;
+  if (_pendingNavSaveTimer !== null) clearTimeout(_pendingNavSaveTimer);
+  _pendingNavSaveTimer = setTimeout(() => {
+    _pendingNavSaveTimer = null;
+    flushPendingNavSave();
+  }, delayMs);
+}
+
+function saveState(markDirty = true) {
+  if (_pendingNavSaveTimer !== null) {
+    clearTimeout(_pendingNavSaveTimer);
+    _pendingNavSaveTimer = null;
+  }
+  if (_pendingNavPage !== null) {
+    const p = _pendingNavPage;
+    _pendingNavPage = null;
+    try { localStorage.setItem(LAST_PAGE_KEY, String(p)); } catch {}
+  }
+  if (markDirty) markTabsDirty();
   if (isDemoMode) return; // Never overwrite real user localStorage while in Demo Mode!
   const payload = JSON.stringify(state);
   try {
@@ -1032,7 +1093,7 @@ function saveLastReadPage(p) {
   if (!Number.isInteger(page) || page < 1 || page > 604) return;
   if (state && state.settings) state.settings.lastReadPage = page;
   try { localStorage.setItem(LAST_PAGE_KEY, String(page)); } catch {}
-  if (!isDemoMode) saveState();
+  if (!isDemoMode) scheduleNavSave(page, 450);
 }
 
 function continueLastRead() {
@@ -1082,8 +1143,19 @@ function returnFromMushafReader() {
   if (origin.tab) switchTab(origin.tab, true);
 }
 
+let _cachedDesktopMode = null;
+let _cachedViewportW = 0;
+let _cachedViewportH = 0;
+
+function refreshViewportMetricsCache() {
+  _cachedDesktopMode = Boolean(window.matchMedia && window.matchMedia('(min-width: 1024px)').matches);
+  _cachedViewportW = Math.round(window.innerWidth || 0);
+  _cachedViewportH = Math.round(window.innerHeight || 0);
+}
+
 function isDesktopDrawerMode() {
-  return Boolean(window.matchMedia && window.matchMedia('(min-width: 1024px)').matches);
+  if (_cachedDesktopMode === null) refreshViewportMetricsCache();
+  return _cachedDesktopMode;
 }
 
 function syncMushafDrawerA11y() {
@@ -1133,11 +1205,36 @@ function scrollCurrentRowIntoView() {
 const HUD_TAP_HINT_KEY = 'atqin_hud_tap_hint_seen';
 let _readerSuppressClickUntil = 0;
 
+function isMushafDrawerVisible() {
+  return isDesktopDrawerMode() ? !desktopSidebarCollapsed : mushafDrawerOpen;
+}
+
+function updateDrawerCurrentRowHighlight(pageNum) {
+  const grid = document.getElementById('mushafGrid');
+  if (!grid || !pageNum) return;
+  const rows = grid.children;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const s = Number(row.dataset.start);
+    const e = Number(row.dataset.end);
+    if (!s || !e) continue;
+    const isCur = pageNum >= s && pageNum <= e;
+    if (isCur !== row.classList.contains('is-current')) {
+      row.classList.toggle('is-current', isCur);
+    }
+  }
+}
+
 function openMushafDrawer(focusTargetId = 'mushafDrawerCloseBtn') {
   if (mushafFocusMode) toggleFocusMode(false);
   if (readerToolsOpen) closeReaderToolsSheet();
   if (isDesktopDrawerMode()) {
     desktopSidebarCollapsed = false;
+    if (dirtyTabs.drawer || !document.getElementById('mushafGrid')?.children?.length) {
+      renderMushaf();
+    } else {
+      updateDrawerCurrentRowHighlight(readerPage);
+    }
     syncMushafDrawerA11y();
     scrollCurrentRowIntoView();
     if (focusTargetId === 'searchInput') {
@@ -1151,7 +1248,11 @@ function openMushafDrawer(focusTargetId = 'mushafDrawerCloseBtn') {
   }
   mushafDrawerOpener = document.activeElement;
   mushafDrawerOpen = true;
-  renderMushaf();
+  if (dirtyTabs.drawer || !document.getElementById('mushafGrid')?.children?.length) {
+    renderMushaf();
+  } else {
+    updateDrawerCurrentRowHighlight(readerPage);
+  }
   syncMushafDrawerA11y();
   scrollCurrentRowIntoView();
   const focusEl = () => document.getElementById(focusTargetId || 'mushafDrawerCloseBtn')?.focus({ preventScroll: true });
@@ -1180,6 +1281,9 @@ function closeMushafDrawer() {
 function toggleMushafDrawer(force) {
   if (isDesktopDrawerMode()) {
     desktopSidebarCollapsed = typeof force === 'boolean' ? !force : !desktopSidebarCollapsed;
+    if (!desktopSidebarCollapsed && (dirtyTabs.drawer || !document.getElementById('mushafGrid')?.children?.length)) {
+      renderMushaf();
+    }
     syncMushafDrawerA11y();
     if (!desktopSidebarCollapsed) scrollCurrentRowIntoView();
     return;
@@ -1412,22 +1516,44 @@ function switchTab(tab, skipScroll = false, preserveReturn = false) {
   syncMobileFloatingHud();
 
   if (tab === 'mushaf') {
-    renderMushaf();
+    if (isMushafDrawerVisible()) {
+      if (dirtyTabs.drawer || !document.getElementById('mushafGrid')?.children?.length) renderMushaf();
+      else updateDrawerCurrentRowHighlight(readerPage);
+    }
     if (!readerPage) openPageReader(resolveInitialMushafPage(state, getLastReadPage()));
-    else requestAnimationFrame(() => fitMushafToViewport());
+    else fitMushafToViewport();
   }
-  if (tab === 'review') { renderReview(); syncHintVisibility('review'); }
-  if (tab === 'quiz') { syncHintVisibility('quiz'); syncQuizSetupUI(); }
+  if (tab === 'review') {
+    if (dirtyTabs.review) renderReview(true);
+    syncHintVisibility('review');
+  }
+  if (tab === 'quiz') {
+    syncHintVisibility('quiz');
+    if (dirtyTabs.quiz) {
+      syncQuizSetupUI();
+      dirtyTabs.quiz = false;
+    }
+  }
   if (tab === 'mutashabihat') {
     const activeSub = document.getElementById('mSubMy')?.classList.contains('active')
       ? 'my'
       : (document.getElementById('mSubLib')?.classList.contains('active') ? 'lib' : 'radar');
-    if (activeSub === 'radar') renderRadarTab(false);
-    else if (activeSub === 'lib') renderMutLibrary();
-    else renderMyMutashabihat();
+    if (renderedMutSubVersion[activeSub] !== appStateVersion || dirtyTabs.mutashabihat) {
+      if (activeSub === 'radar') renderRadarTab(false);
+      else if (activeSub === 'lib') renderMutLibrary();
+      else renderMyMutashabihat();
+    }
   }
-  if (tab === 'backup') { refreshReportPreview(); renderOfflineAudioManager(); }
-  if (!skipScroll) window.scrollTo({ top: 0, behavior: 'instant' });
+  if (tab === 'backup') {
+    if (dirtyTabs.backup) {
+      refreshReportPreview();
+      renderOfflineAudioManager();
+      dirtyTabs.backup = false;
+    }
+  }
+  if (!skipScroll && tab !== 'mushaf') {
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  }
 }
 
 function openBookmarksView() {
@@ -1922,7 +2048,7 @@ function renderMushaf() {
     const pageRangeTxt = `ص ${item.start}${item.end > item.start ? '–' + item.end : ''}`;
 
     html += `
-      <div class="mushaf-row ${isCurrent ? 'is-current' : ''}">
+      <div class="mushaf-row ${isCurrent ? 'is-current' : ''}" data-start="${item.start}" data-end="${item.end}">
         <button type="button" class="mushaf-row-main" onclick="selectDrawerUnit(${smart.page})">
           <span class="mushaf-row-num" aria-hidden="true">${item.id}</span>
           <span class="mushaf-row-info">
@@ -1959,6 +2085,7 @@ function renderMushaf() {
   const hasAyahTextQuery = normalizeQuranSearch(rawQ, true).length >= 2 || Boolean(parseSurahAyahRef(rawQ));
   container.innerHTML = html || (hasAyahTextQuery ? '' : `<div class="empty-state">لا توجد نتائج مطابقة للبحث أو الفلتر الحالي.</div>`);
   renderDrawerAyahSearch(rawQ);
+  dirtyTabs.drawer = false;
 }
 
 function renderBookmarksList() {
@@ -2067,7 +2194,8 @@ function closeUnitModal() {
   document.getElementById('unitModal').classList.remove('open');
   activeUnit = null;
   renderGlobalStats();
-  renderMushaf();
+  if (isMushafDrawerVisible()) renderMushaf();
+  else dirtyTabs.drawer = true;
 }
 
 function setUnitTool(tool) {
@@ -4222,13 +4350,27 @@ async function loadBundledMushaf() {
   return bundledMushafPromise;
 }
 
+function getSyncQuranPage(pageNum) {
+  const p = Number(pageNum);
+  if (!isPageNumber(p)) return null;
+  const mem = hydratedPageCache.get(p);
+  if (mem) return mem;
+  const tuples = bundledMushafPages?.[String(p)];
+  if (Array.isArray(tuples) && tuples.length) {
+    const mapped = mapBundledPageAyahs(p, tuples);
+    hydratedPageCache.set(p, mapped);
+    return mapped;
+  }
+  return null;
+}
+
 async function fetchQuranPage(pageNum) {
   const p = Number(pageNum);
   if (!isPageNumber(p)) throw new Error('رقم صفحة غير صالح');
 
-  // 1. Fast path: already hydrated in memory (0ms, zero localStorage churn)
-  const mem = hydratedPageCache.get(p);
-  if (mem) return mem;
+  // 1. Fast path: already hydrated in memory or in bundled JSON (0ms, zero localStorage churn)
+  const syncMem = getSyncQuranPage(p);
+  if (syncMem) return syncMem;
 
   // 2. Primary offline-first source: bundled 604-page Tanzil Uthmani JSON (precached by SW)
   const bundled = await loadBundledMushaf();
@@ -4354,6 +4496,81 @@ function applyReaderFontSize() {
   }
 }
 
+function estimateMushafFitRem(ayahs, availW, availH) {
+  if (!Array.isArray(ayahs) || !ayahs.length || availW <= 0 || availH <= 0) return 1.32;
+  let units = 0;
+  let lastS = null;
+  for (let i = 0; i < ayahs.length; i++) {
+    const a = ayahs[i];
+    if (a.ayah === 1 && a.surah !== lastS) {
+      units += 95;
+      if (a.surah !== 1 && a.surah !== 9) units += 65;
+    }
+    lastS = a.surah;
+    // Strip combining Arabic marks for visual width estimate
+    const stripped = String(a.text || '').replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '');
+    units += stripped.length + 5;
+  }
+  // Empirical Amiri glyph area coefficient calibrated on 360-430px Mushaf viewports
+  const usableArea = Math.max(20000, (availW - 24) * availH);
+  const rawPx = Math.sqrt(usableArea / Math.max(120, units * 0.88));
+  const rem = Math.round((rawPx / 16) * 50) / 50;
+  return Math.max(MUSHAF_FIT_BOUNDS.minRem, Math.min(MUSHAF_FIT_BOUNDS.maxRem, rem));
+}
+
+function seededBinarySearchFitSize(minRem, maxRem, precision, seedRem, fitsFn) {
+  let lo = Number(minRem);
+  let hi = Number(maxRem);
+  const step = Math.max(0.01, Number(precision) || 0.025);
+  if (typeof fitsFn !== 'function' || !Number.isFinite(lo) || !Number.isFinite(hi) || hi <= lo) {
+    return Math.round((Number.isFinite(lo) ? lo : MUSHAF_FIT_BOUNDS.minRem) * 100) / 100;
+  }
+  const seed = Math.max(lo, Math.min(hi, Number(seedRem) || (lo + hi) / 2));
+  const bracket = 0.14;
+  let best = lo;
+
+  if (fitsFn(seed)) {
+    best = seed;
+    lo = seed;
+    const probeUp = Math.min(hi, Math.round((seed + bracket) * 100) / 100);
+    if (probeUp > lo + step) {
+      if (fitsFn(probeUp)) {
+        best = probeUp;
+        lo = probeUp;
+      } else {
+        hi = probeUp;
+      }
+    }
+  } else {
+    hi = seed;
+    const probeDown = Math.max(lo, Math.round((seed - bracket) * 100) / 100);
+    if (probeDown < hi - step) {
+      if (fitsFn(probeDown)) {
+        best = probeDown;
+        lo = probeDown;
+      } else {
+        hi = probeDown;
+        if (!fitsFn(lo)) return Math.round(lo * 100) / 100;
+      }
+    } else if (!fitsFn(lo)) {
+      return Math.round(lo * 100) / 100;
+    }
+  }
+
+  let guard = 0;
+  while ((hi - lo) > step && guard < 12) {
+    guard++;
+    const mid = (lo + hi) / 2;
+    if (fitsFn(mid)) {
+      best = mid;
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return Math.round(best * 100) / 100;
+}
+
 function fitMushafToViewport(forceRecalc = false) {
   const sheet = document.getElementById('mushafSheet');
   const body = document.getElementById('readerBody');
@@ -4364,9 +4581,10 @@ function fitMushafToViewport(forceRecalc = false) {
     return null;
   }
 
-  const vw = Math.round(window.innerWidth || body.clientWidth || 0);
-  const vh = Math.round(window.innerHeight || body.clientHeight || 0);
-  if (vw <= 0 || vh <= 0 || body.clientHeight <= 0) return null;
+  if (!_cachedViewportW || !_cachedViewportH) refreshViewportMetricsCache();
+  const vw = _cachedViewportW;
+  const vh = _cachedViewportH;
+  if (vw <= 0 || vh <= 0) return null;
 
   const tajweedOn = Boolean(readerTajweedMode && !readerMaskMode);
   const mutOn = Boolean(document.getElementById('readerMutBar')?.childElementCount);
@@ -4380,6 +4598,7 @@ function fitMushafToViewport(forceRecalc = false) {
 
   document.body?.classList?.remove('mushaf-manual-zoom');
 
+  // FAST PATH (ZERO layout reads / ZERO forced reflows on cache hit!)
   if (!forceRecalc && mushafFitCache.has(cacheKey)) {
     const cached = mushafFitCache.get(cacheKey);
     sheet.style.setProperty('--reader-font', cached.fontRem.toFixed(2) + 'rem');
@@ -4388,33 +4607,37 @@ function fitMushafToViewport(forceRecalc = false) {
     return cached;
   }
 
+  if (body.clientHeight <= 0) return null;
+
   const cs = typeof getComputedStyle === 'function' ? getComputedStyle(body) : null;
-  const padTop = cs ? (parseFloat(cs.paddingTop) || 0) : 56;
-  const padBottom = cs ? (parseFloat(cs.paddingBottom) || 0) : 124;
+  const padTop = cs ? (parseFloat(cs.paddingTop) || 0) : 54;
+  const padBottom = cs ? (parseFloat(cs.paddingBottom) || 0) : 120;
   let siblingsH = 0;
   for (let i = 0; i < body.children.length; i++) {
     const ch = body.children[i];
     if (ch === sheet) continue;
-    const r = ch.getBoundingClientRect();
-    if (r.height > 0) {
+    const h = ch.offsetHeight;
+    if (h > 0) {
       const chCs = typeof getComputedStyle === 'function' ? getComputedStyle(ch) : null;
       const mb = chCs ? (parseFloat(chCs.marginBottom) || 0) : 0;
       const mt = chCs ? (parseFloat(chCs.marginTop) || 0) : 0;
-      siblingsH += r.height + mt + mb;
+      siblingsH += h + mt + mb;
     }
   }
 
   const bodyRect = body.getBoundingClientRect();
   let safeBottomLimit = bodyRect.bottom - padBottom;
-  const locEl = document.getElementById('mushafFloatingLocation');
-  const navEl = document.getElementById('mobileNav');
-  const locRect = locEl ? locEl.getBoundingClientRect() : null;
-  const navRect = navEl ? navEl.getBoundingClientRect() : null;
   if (!mushafFocusMode) {
+    const locEl = document.getElementById('mushafFloatingLocation');
+    const locRect = locEl ? locEl.getBoundingClientRect() : null;
     if (locRect && locRect.height > 0 && locRect.top > 100) {
       safeBottomLimit = Math.min(safeBottomLimit, locRect.top - 4);
-    } else if (navRect && navRect.height > 0 && navRect.top > 100) {
-      safeBottomLimit = Math.min(safeBottomLimit, navRect.top - 4);
+    } else {
+      const navEl = document.getElementById('mobileNav');
+      const navRect = navEl ? navEl.getBoundingClientRect() : null;
+      if (navRect && navRect.height > 0 && navRect.top > 100) {
+        safeBottomLimit = Math.min(safeBottomLimit, navRect.top - 4);
+      }
     }
   }
   const availableH = Math.max(160, Math.floor((safeBottomLimit - (bodyRect.top + padTop)) - siblingsH));
@@ -4423,24 +4646,26 @@ function fitMushafToViewport(forceRecalc = false) {
     const lh = computeAutoFitLineHeight(rem);
     sheet.style.setProperty('--reader-font', rem.toFixed(2) + 'rem');
     sheet.style.setProperty('--reader-lh', String(lh));
-    const sheetH = Math.max(sheet.scrollHeight, sheet.getBoundingClientRect().height);
-    if (sheetH > availableH || body.scrollHeight > body.clientHeight + 1) return false;
+    const sheetH = Math.max(sheet.scrollHeight, sheet.offsetHeight);
+    if (sheetH > availableH) return false;
     const lastEl = sheet.lastElementChild;
     if (lastEl && lastEl.getBoundingClientRect().bottom > safeBottomLimit) return false;
     return true;
   };
 
-  const bestRem = binarySearchFitSize(
+  const seedRem = estimateMushafFitRem(readerAyahs, vw, availableH);
+  const bestRem = seededBinarySearchFitSize(
     MUSHAF_FIT_BOUNDS.minRem,
     MUSHAF_FIT_BOUNDS.maxRem,
-    MUSHAF_FIT_BOUNDS.precision,
+    0.04,
+    seedRem,
     fitsAt
   );
   let bestLh = computeAutoFitLineHeight(bestRem);
   sheet.style.setProperty('--reader-font', bestRem.toFixed(2) + 'rem');
   sheet.style.setProperty('--reader-lh', String(bestLh));
 
-  if (bestRem <= MUSHAF_FIT_BOUNDS.minRem && (sheet.getBoundingClientRect().height > availableH || body.scrollHeight > body.clientHeight + 1)) {
+  if (bestRem <= MUSHAF_FIT_BOUNDS.minRem && Math.max(sheet.scrollHeight, sheet.offsetHeight) > availableH) {
     bestLh = 1.62;
     sheet.style.setProperty('--reader-lh', String(bestLh));
   }
@@ -4883,9 +5108,11 @@ async function loadMutComparePage(pageNum, targetId, highlightKey = '') {
   }
 }
 
+let _slideAnimParity = false;
+
 async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
-  stopAudioPlayback();
-  resetListenerSessionState();
+  if (audioState && audioState.playing) stopAudioPlayback();
+  if (listenerSession && listenerSession.active) resetListenerSessionState();
 
   const prevTab = getActiveTabName();
   readerPage = Math.max(1, Math.min(604, Number(pageNum)));
@@ -4909,55 +5136,77 @@ async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
   readerRevealStage = Object.create(null);
   readerMutExpanded = false;
   readerTajweedMap = null;
-  readerAyahs = [];
+
   const ayahBox = document.getElementById('ayahEditorContainer');
   const tjBox = document.getElementById('tajweedExplainContainer');
-  if (ayahBox) { ayahBox.innerHTML = ''; ayahBox.classList.remove('sheet-open'); }
-  if (tjBox) { tjBox.innerHTML = ''; tjBox.classList.remove('sheet-open'); }
+  if (ayahBox && ayahBox.classList.contains('sheet-open')) { ayahBox.innerHTML = ''; ayahBox.classList.remove('sheet-open'); }
+  if (tjBox && tjBox.classList.contains('sheet-open')) { tjBox.innerHTML = ''; tjBox.classList.remove('sheet-open'); }
   document.getElementById('readerSheetBackdrop')?.classList.remove('open');
-  applyReaderFontSize();
+
   syncReaderPaperUI();
-  syncReaderHeader();
   syncReaderReturnBar();
   syncTajweedUI();
-  syncAudioBarUI();
+  if (audioState.barOpen) syncAudioBarUI();
   renderReaderMutBar();
-  renderMushaf();
+  if (isMushafDrawerVisible()) {
+    if (dirtyTabs.drawer || !document.getElementById('mushafGrid')?.children?.length) renderMushaf();
+    else updateDrawerCurrentRowHighlight(readerPage);
+  } else {
+    dirtyTabs.drawer = true;
+  }
   syncWakeLock();
 
   const sheet = document.getElementById('mushafSheet');
-  const readerBody = document.getElementById('readerBody');
-  if (readerBody) readerBody.scrollTop = 0;
-  sheet.classList.remove('slide-next', 'slide-prev');
-  sheet.innerHTML = `<div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.92rem;">جاري تحميل نص صفحة ${readerPage} من المصحف...</div>`;
+  if (!isMobileAutoFitActive()) {
+    const readerBody = document.getElementById('readerBody');
+    if (readerBody) readerBody.scrollTop = 0;
+  }
+  sheet.classList.remove('slide-next', 'slide-prev', 'slide-next-a', 'slide-next-b', 'slide-prev-a', 'slide-prev-b');
 
-  try {
-    const ayahs = await fetchQuranPage(currentReqPage);
-    if (readerPage !== currentReqPage) return; // the user already turned the page
-    readerAyahs = ayahs;
+  // Synchronous memory fast-path: skip loading placeholder flash & async microtask hop!
+  let ayahs = getSyncQuranPage(currentReqPage);
+  if (!ayahs) {
+    readerAyahs = [];
     syncReaderHeader();
-    syncAudioRangeSelectors(false);
-    if (readerTajweedMode) {
-      loadTajweedForCurrentPage(true);
+    sheet.innerHTML = `<div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.92rem;">جاري تحميل نص صفحة ${readerPage} من المصحف...</div>`;
+    try {
+      ayahs = await fetchQuranPage(currentReqPage);
+      if (readerPage !== currentReqPage) return;
+    } catch (err) {
+      if (readerPage !== currentReqPage) return;
+      sheet.innerHTML = `
+        <div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.88rem;">
+          <div>تعذر تحميل نص الصفحة (تأكد من الاتصال بالإنترنت في المرة الأولى لفتح الصفحة).</div>
+          <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="openPageReader(${readerPage})">إعادة المحاولة</button>
+        </div>
+      `;
+      return;
     }
-    renderReaderSheet();
-    if (slideDir) {
-      void sheet.offsetWidth;
-      sheet.classList.add(slideDir > 0 ? 'slide-next' : 'slide-prev');
-    }
-    if (highlightAyahKey) selectReaderAyah(highlightAyahKey);
-    if (currentReqPage < 604) {
-      fetchQuranPage(currentReqPage + 1).catch(() => {});
-      if (readerTajweedMode) fetchTajweedPage(currentReqPage + 1).catch(() => {});
-    }
-  } catch (err) {
-    if (readerPage !== currentReqPage) return;
-    sheet.innerHTML = `
-      <div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.88rem;">
-        <div>تعذر تحميل نص الصفحة (تأكد من الاتصال بالإنترنت في المرة الأولى لفتح الصفحة).</div>
-        <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="openPageReader(${readerPage})">إعادة المحاولة</button>
-      </div>
-    `;
+  }
+
+  readerAyahs = ayahs;
+  syncReaderHeader();
+  if (audioState.barOpen) syncAudioRangeSelectors(false);
+  if (readerTajweedMode) {
+    loadTajweedForCurrentPage(true);
+  }
+  renderReaderSheet();
+  if (slideDir) {
+    _slideAnimParity = !_slideAnimParity;
+    const cls = slideDir > 0
+      ? (_slideAnimParity ? 'slide-next-a' : 'slide-next-b')
+      : (_slideAnimParity ? 'slide-prev-a' : 'slide-prev-b');
+    sheet.classList.add(cls);
+  }
+  if (highlightAyahKey) selectReaderAyah(highlightAyahKey);
+
+  // Lightweight pre-hydration of adjacent pages in memory (no DOM/reflow)
+  if (currentReqPage < 604) {
+    if (!getSyncQuranPage(currentReqPage + 1)) fetchQuranPage(currentReqPage + 1).catch(() => {});
+    if (readerTajweedMode) fetchTajweedPage(currentReqPage + 1).catch(() => {});
+  }
+  if (currentReqPage > 1) {
+    getSyncQuranPage(currentReqPage - 1);
   }
 }
 
@@ -5972,8 +6221,7 @@ function renderReaderSheet() {
     const isRibbon = !listenerSession.active && state.readingRibbon && state.readingRibbon.ayahKey === a.key;
     const ribbonClass = isRibbon ? 'has-reading-ribbon' : '';
     const ribbonMark = isRibbon ? '<span class="ribbon-inline-mark" title="وصلتُ هنا" aria-label="فاصل وصلتُ هنا">🔖</span>' : '';
-    const radarLinks = radarLayerOn ? getAyahRadarLinks(a.key, radarGraphData, state.pages, effectiveRadarScope) : [];
-    const hasRadar = radarLinks.length > 0;
+    const hasRadar = radarLayerOn ? hasAyahRadarLinks(a.key, radarGraphData, state.pages, effectiveRadarScope) : false;
     const radarClass = hasRadar ? 'has-radar-link' : '';
     const radarDot = hasRadar ? '<span class="radar-end-dot" aria-hidden="true"></span>' : '';
     const stage = (readerMaskMode && !listenerSession.active) ? (readerRevealStage[a.key] || 0) : 2;
@@ -6942,7 +7190,55 @@ function endKhatmahPlan() {
   toastWithUndo('تم إنهاء خطة الختمة', before);
 }
 
-function renderReview() {
+let reviewListLimit = 20;
+let _lastReviewQueue = [];
+let _lastReviewMutMap = null;
+
+function buildReviewQueueCardsHtml(slice, mutMap) {
+  return slice.map(({ p, pd, reason, bms }) => {
+    const mutCount = mutMap[p] || 0;
+    return `
+      <div class="list-item">
+        <div class="list-item-head">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <b>${pageLabel(p)}</b>
+            <span class="tag ${pd.status==='weak'?'tag-w':pd.status==='shaky'?'tag-s':bms?'tag-b':'tag-o'}">${reason}</span>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="startWirdSession(${p})">اقرأ الصفحة</button>
+        </div>
+        ${pd.note ? `<div style="font-size:0.8rem;color:var(--muted);">ملاحظة: ${escapeHtml(pd.note)}</div>` : ''}
+        ${mutCount ? `<div style="font-size:0.78rem;color:var(--primary);font-weight:700;">مرتبطة بـ ${mutCount} متشابه</div>` : ''}
+        <div class="grade-row">
+          ${buildRatingButtonsHtml('quickReviewGrade', String(p), '')}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function loadMoreReviewQueue() {
+  const container = document.getElementById('reviewQueueList');
+  if (!container || !_lastReviewQueue.length) return;
+  const prevLimit = reviewListLimit;
+  reviewListLimit += 20;
+  const nextSlice = _lastReviewQueue.slice(prevLimit, reviewListLimit);
+  const moreBtnWrap = container.querySelector('.review-more-wrap');
+  if (moreBtnWrap) moreBtnWrap.remove();
+  if (nextSlice.length) {
+    container.insertAdjacentHTML('beforeend', buildReviewQueueCardsHtml(nextSlice, _lastReviewMutMap || {}));
+  }
+  const rem = _lastReviewQueue.length - reviewListLimit;
+  if (rem > 0) {
+    container.insertAdjacentHTML('beforeend', `
+      <div class="review-more-wrap" style="text-align:center;margin-top:8px;">
+        <button type="button" class="btn btn-outline" onclick="loadMoreReviewQueue()">عرض المزيد (+${Math.min(20, rem)} · متبقي ${rem})</button>
+      </div>
+    `);
+  }
+}
+
+function renderReview(resetLimit = false) {
+  if (resetLimit) reviewListLimit = 20;
   document.getElementById('dailyTargetInput').value = state.settings.dailyTarget || 10;
   document.getElementById('staleDaysInput').value = state.settings.staleDays || 30;
 
@@ -6970,6 +7266,8 @@ function renderReview() {
 
   const mutMap = getMutashabihatCountMap();
   const queue = buildReviewQueue();
+  _lastReviewQueue = queue;
+  _lastReviewMutMap = mutMap;
 
   // Feature 1: Continuous Wird Session CTA
   const wirdWrap = document.getElementById('reviewWirdStartWrap');
@@ -7021,8 +7319,10 @@ function renderReview() {
     ` : '';
   }
 
-  const top = queue.slice(0, Math.max(target, 20));
+  const visibleCount = Math.min(queue.length, Math.max(20, reviewListLimit));
+  const top = queue.slice(0, visibleCount);
   const container = document.getElementById('reviewQueueList');
+  dirtyTabs.review = false;
 
   if (getUnitStats(1, 604).memorized === 0) {
     container.innerHTML = `<div class="card empty-state">حدّد ما تحفظه أولاً، وسيظهر وردك هنا كل يوم.<div style="margin-top:12px;"><button type="button" class="btn btn-primary" onclick="openQuickFill()">حدّد محفوظك</button></div></div>`;
@@ -7033,25 +7333,12 @@ function renderReview() {
     return;
   }
 
-  container.innerHTML = top.map(({ p, pd, reason, bms }) => {
-    const mutCount = mutMap[p] || 0;
-    return `
-      <div class="list-item">
-        <div class="list-item-head">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <b>${pageLabel(p)}</b>
-            <span class="tag ${pd.status==='weak'?'tag-w':pd.status==='shaky'?'tag-s':bms?'tag-b':'tag-o'}">${reason}</span>
-          </div>
-          <button type="button" class="btn btn-primary btn-sm" onclick="startWirdSession(${p})">اقرأ الصفحة</button>
-        </div>
-        ${pd.note ? `<div style="font-size:0.8rem;color:var(--muted);">ملاحظة: ${escapeHtml(pd.note)}</div>` : ''}
-        ${mutCount ? `<div style="font-size:0.78rem;color:var(--primary);font-weight:700;">مرتبطة بـ ${mutCount} متشابه</div>` : ''}
-        <div class="grade-row">
-          ${buildRatingButtonsHtml('quickReviewGrade', String(p), '')}
-        </div>
-      </div>
-    `;
-  }).join('');
+  const rem = queue.length - top.length;
+  container.innerHTML = buildReviewQueueCardsHtml(top, mutMap) + (rem > 0 ? `
+    <div class="review-more-wrap" style="text-align:center;margin-top:8px;">
+      <button type="button" class="btn btn-outline" onclick="loadMoreReviewQueue()">عرض المزيد (+${Math.min(20, rem)} · متبقي ${rem})</button>
+    </div>
+  ` : '');
 }
 
 function quickReviewGrade(p, st) {
@@ -9186,13 +9473,68 @@ function isPageMemorizedIn(pagesMap, pageNum) {
   return Boolean(st && st !== 'none');
 }
 
-function getAyahRadarLinks(ayahKey, radarData = radarGraphData, pagesMap = state?.pages, scope = 'all', byKeyMap = null) {
+const _decodedRadarCache = new WeakMap();
+let _offlineAyahPageMap = null;
+let _offlineAyahRawMap = null;
+
+function getOfflineAyahQuickMaps() {
+  if (!_offlineAyahPageMap && bundledMushafPages) {
+    const pageMap = new Map();
+    const rawMap = new Map();
+    for (let p = 1; p <= 604; p++) {
+      const tuples = bundledMushafPages[String(p)];
+      if (!Array.isArray(tuples)) continue;
+      for (let i = 0; i < tuples.length; i++) {
+        const [sNum, aNum, txt] = tuples[i];
+        const key = `${sNum}:${aNum}`;
+        pageMap.set(key, p);
+        rawMap.set(key, { key, surah: sNum, surahName: getSurahName(sNum), ayah: aNum, page: p, text: txt });
+      }
+    }
+    _offlineAyahPageMap = pageMap;
+    _offlineAyahRawMap = rawMap;
+  }
+  return { pageMap: _offlineAyahPageMap || new Map(), rawMap: _offlineAyahRawMap || new Map() };
+}
+
+function getDecodedRadarMap(radarData = radarGraphData) {
+  if (!radarData || !radarData.graph || typeof radarData.graph !== 'object') return null;
+  let cached = _decodedRadarCache.get(radarData);
+  if (cached) return cached;
   const core = getRadarCore();
-  if (!core || !radarData?.graph || !ayahKey) return [];
-  const rawList = radarData.graph[String(ayahKey)];
-  if (!Array.isArray(rawList) || !rawList.length) return [];
-  const decoded = core.decodeRadarLinks(rawList);
-  const lookup = byKeyMap || getOfflineAyahSearchIndex().byKey;
+  if (!core) return null;
+  const map = new Map();
+  const entries = Object.entries(radarData.graph);
+  for (let i = 0; i < entries.length; i++) {
+    const [k, rawList] = entries[i];
+    if (Array.isArray(rawList) && rawList.length) {
+      map.set(k, core.decodeRadarLinks(rawList));
+    }
+  }
+  _decodedRadarCache.set(radarData, map);
+  return map;
+}
+
+function hasAyahRadarLinks(ayahKey, radarData = radarGraphData, pagesMap = state?.pages, scope = 'all') {
+  const decodedMap = getDecodedRadarMap(radarData);
+  if (!decodedMap || !ayahKey) return false;
+  const links = decodedMap.get(String(ayahKey));
+  if (!links || !links.length) return false;
+  if (scope !== 'memorized') return true;
+  const { pageMap } = getOfflineAyahQuickMaps();
+  for (let i = 0; i < links.length; i++) {
+    const tp = pageMap.get(links[i].targetKey);
+    if (tp && isPageMemorizedIn(pagesMap, tp)) return true;
+  }
+  return false;
+}
+
+function getAyahRadarLinks(ayahKey, radarData = radarGraphData, pagesMap = state?.pages, scope = 'all', byKeyMap = null) {
+  const decodedMap = getDecodedRadarMap(radarData);
+  if (!decodedMap || !ayahKey) return [];
+  const decoded = decodedMap.get(String(ayahKey));
+  if (!decoded || !decoded.length) return [];
+  const lookup = byKeyMap || getOfflineAyahQuickMaps().rawMap;
   const enriched = [];
   for (let i = 0; i < decoded.length; i++) {
     const ln = decoded[i];
@@ -9704,6 +10046,68 @@ function loadMoreRadarTab() {
   renderRadarTab(false);
 }
 
+let _radarFilterMemo = { key: '', items: [] };
+const _radarDiffPreviewCache = new Map();
+const RADAR_DIFF_PREVIEW_CACHE_MAX = 250;
+
+function getMemoizedRadarItems(radarData, pagesMap, effScope, wantType, qNorm, versionTag) {
+  const memoKey = `${versionTag}|${effScope}|${wantType}|${qNorm}|${radarData ? '1' : '0'}`;
+  if (_radarFilterMemo.key === memoKey) return _radarFilterMemo.items;
+
+  const decodedMap = getDecodedRadarMap(radarData);
+  if (!decodedMap) return [];
+
+  const needTextSearch = qNorm.length >= 2;
+  const lookup = needTextSearch ? getOfflineAyahSearchIndex().byKey : getOfflineAyahQuickMaps().rawMap;
+
+  const seen = new Set();
+  const items = [];
+  for (const [kA, links] of decodedMap.entries()) {
+    const recA = lookup.get(kA);
+    if (!recA) continue;
+    const memA = isPageMemorizedIn(pagesMap, recA.page);
+    if (effScope === 'memorized' && !memA) continue;
+
+    for (let i = 0; i < links.length; i++) {
+      const ln = links[i];
+      if (wantType !== 'all' && ln.type !== wantType) continue;
+      const recB = lookup.get(ln.targetKey);
+      if (!recB) continue;
+      const memB = isPageMemorizedIn(pagesMap, recB.page);
+      if (effScope === 'memorized' && !memB) continue;
+
+      const sig = kA < ln.targetKey ? `${kA}|${ln.targetKey}` : `${ln.targetKey}|${kA}`;
+      if (seen.has(sig)) continue;
+
+      if (needTextSearch) {
+        const match = recA.normSurah.includes(qNorm) || recB.normSurah.includes(qNorm) ||
+          recA.normText.includes(qNorm) || recB.normText.includes(qNorm);
+        if (!match) continue;
+      }
+      seen.add(sig);
+      items.push({ recA, recB, ln, bothMem: memA && memB });
+    }
+  }
+
+  items.sort((x, y) => (Number(y.bothMem) - Number(x.bothMem)) || (y.ln.score - x.ln.score));
+  _radarFilterMemo = { key: memoKey, items };
+  return items;
+}
+
+function getCachedRadarPreviewHtml(recA, recB, ln) {
+  const ck = `${recA.key}|${recB.key}`;
+  if (_radarDiffPreviewCache.has(ck)) return _radarDiffPreviewCache.get(ck);
+  const diffPreview = renderRadarDiffPairHtml(
+    recA.text, recB.text, ln.spanA, ln.spanB, recA.surah, recA.ayah, recB.surah, recB.ayah
+  );
+  if (_radarDiffPreviewCache.size >= RADAR_DIFF_PREVIEW_CACHE_MAX) {
+    const oldest = _radarDiffPreviewCache.keys().next().value;
+    _radarDiffPreviewCache.delete(oldest);
+  }
+  _radarDiffPreviewCache.set(ck, diffPreview.htmlA);
+  return diffPreview.htmlA;
+}
+
 async function renderRadarTab(resetLimit = false) {
   if (resetLimit) radarTabState.limit = 25;
   const listEl = document.getElementById('radarTabList');
@@ -9722,48 +10126,18 @@ async function renderRadarTab(resetLimit = false) {
     return;
   }
 
-  const core = getRadarCore();
-  const { byKey } = getOfflineAyahSearchIndex();
   const effScope = resolveEffectiveRadarScope(state.settings, state.pages);
   const qNorm = normalizeQuranSearch(radarTabState.query || '', true);
   const wantType = radarTabState.type || 'all';
-
-  const seen = new Set();
-  const items = [];
-  for (const [kA, rawLinks] of Object.entries(radarGraphData.graph)) {
-    const recA = byKey.get(kA);
-    if (!recA) continue;
-    const memA = isPageMemorizedIn(state.pages, recA.page);
-    if (effScope === 'memorized' && !memA) continue;
-
-    const links = core.decodeRadarLinks(rawLinks);
-    for (let i = 0; i < links.length; i++) {
-      const ln = links[i];
-      if (wantType !== 'all' && ln.type !== wantType) continue;
-      const recB = byKey.get(ln.targetKey);
-      if (!recB) continue;
-      const memB = isPageMemorizedIn(state.pages, recB.page);
-      if (effScope === 'memorized' && !memB) continue;
-
-      const sig = kA < ln.targetKey ? `${kA}|${ln.targetKey}` : `${ln.targetKey}|${kA}`;
-      if (seen.has(sig)) continue;
-
-      if (qNorm.length >= 2) {
-        const match = recA.normSurah.includes(qNorm) || recB.normSurah.includes(qNorm) ||
-          recA.normText.includes(qNorm) || recB.normText.includes(qNorm);
-        if (!match) continue;
-      }
-      seen.add(sig);
-      items.push({ recA, recB, ln, bothMem: memA && memB });
-    }
-  }
-
-  items.sort((x, y) => (Number(y.bothMem) - Number(x.bothMem)) || (y.ln.score - x.ln.score));
+  const items = getMemoizedRadarItems(radarGraphData, state.pages, effScope, wantType, qNorm, appStateVersion);
 
   if (countEl) {
     const scopeTxt = effScope === 'memorized' ? 'ضمن محفوظك' : 'في المصحف كاملاً';
     countEl.textContent = `${items.length.toLocaleString('en-US')} متشابه ${scopeTxt} — يعمل أوفلاين بالكامل`;
   }
+
+  renderedMutSubVersion.radar = appStateVersion;
+  dirtyTabs.mutashabihat = false;
 
   if (!items.length) {
     listEl.innerHTML = `
@@ -9779,16 +10153,14 @@ async function renderRadarTab(resetLimit = false) {
   const visible = items.slice(0, radarTabState.limit);
   listEl.innerHTML = visible.map(({ recA, recB, ln }) => {
     const tLabel = RADAR_TYPE_LABELS[ln.type] || 'اختلاف لفظي';
-    const diffPreview = renderRadarDiffPairHtml(
-      recA.text, recB.text, ln.spanA, ln.spanB, recA.surah, recA.ayah, recB.surah, recB.ayah
-    );
+    const previewHtml = getCachedRadarPreviewHtml(recA, recB, ln);
     return `
       <div class="radar-list-card">
         <div class="radar-list-head">
           <div class="radar-list-refs">${escapeHtml(recA.surahName)} (${recA.ayah}) ⇄ ${escapeHtml(recB.surahName)} (${recB.ayah})</div>
           <span class="radar-type-badge is-${ln.type}">${tLabel}</span>
         </div>
-        <div class="radar-list-preview">${diffPreview.htmlA}</div>
+        <div class="radar-list-preview">${previewHtml}</div>
         <div class="radar-list-foot">
           <span class="help-text" style="margin:0;">ص ${recA.page} ⇄ ص ${recB.page}</span>
           <button type="button" class="btn btn-soft btn-sm" onclick="openRadarDiffModal('${escapeAttr(recA.key)}', '${escapeAttr(recB.key)}')">مقارنة الفوارق</button>
@@ -9818,9 +10190,9 @@ function setMutSub(sub) {
     const impFold = document.getElementById('mut-imp');
     if (impFold) impFold.open = true;
   }
-  if (target === 'radar') renderRadarTab(false);
-  if (target === 'my') renderMyMutashabihat();
-  if (target === 'lib') renderMutLibrary();
+  if (target === 'radar' && (renderedMutSubVersion.radar !== appStateVersion || dirtyTabs.mutashabihat)) renderRadarTab(false);
+  if (target === 'my' && (renderedMutSubVersion.my !== appStateVersion || dirtyTabs.mutashabihat)) renderMyMutashabihat();
+  if (target === 'lib' && (renderedMutSubVersion.lib !== appStateVersion || dirtyTabs.mutashabihat)) renderMutLibrary();
 }
 
 function addMutashabihRecord(p1, p2, note) {
@@ -9852,6 +10224,8 @@ function addManualMutashabih() {
 }
 
 function renderMyMutashabihat() {
+  renderedMutSubVersion.my = appStateVersion;
+  dirtyTabs.mutashabihat = false;
   const sFilter = document.getElementById('mutSurahFilter').value;
   const q = normalizeAr(document.getElementById('mutSearch').value);
   const container = document.getElementById('myMutList');
@@ -9912,6 +10286,8 @@ function deleteMut(id) {
 }
 
 function renderMutLibrary() {
+  renderedMutSubVersion.lib = appStateVersion;
+  dirtyTabs.mutashabihat = false;
   const cats = [...new Set(MUTASHABIHAT_LIBRARY.map(x => x.cat))];
   const container = document.getElementById('mutLibList');
   container.innerHTML = cats.map(cat => {
@@ -10171,11 +10547,26 @@ function escapeAttr(s) {
 }
 
 function renderAll() {
+  markTabsDirty();
   renderGlobalStats();
-  renderMushaf();
-  if (document.getElementById('tab-review').classList.contains('active')) renderReview();
-  if (document.getElementById('tab-mutashabihat').classList.contains('active')) renderMyMutashabihat();
-  if (document.getElementById('tab-backup').classList.contains('active')) refreshReportPreview();
+  if (isMushafDrawerVisible()) renderMushaf();
+  if (document.getElementById('tab-review')?.classList.contains('active')) renderReview(false);
+  if (document.getElementById('tab-quiz')?.classList.contains('active')) {
+    syncQuizSetupUI();
+    dirtyTabs.quiz = false;
+  }
+  if (document.getElementById('tab-mutashabihat')?.classList.contains('active')) {
+    const activeSub = document.getElementById('mSubMy')?.classList.contains('active')
+      ? 'my'
+      : (document.getElementById('mSubLib')?.classList.contains('active') ? 'lib' : 'radar');
+    if (activeSub === 'radar') renderRadarTab(false);
+    else if (activeSub === 'lib') renderMutLibrary();
+    else renderMyMutashabihat();
+  }
+  if (document.getElementById('tab-backup')?.classList.contains('active')) {
+    refreshReportPreview();
+    dirtyTabs.backup = false;
+  }
 }
 
 // ========================
@@ -11170,6 +11561,7 @@ document.addEventListener('keydown', (e) => {
     const mq = window.matchMedia('(min-width: 1024px)');
     if (typeof mq.addEventListener === 'function') {
       mq.addEventListener('change', () => {
+        refreshViewportMetricsCache();
         syncMushafDrawerA11y();
         syncMobileFloatingHud();
         fitMushafToViewport(true);
@@ -11179,14 +11571,22 @@ document.addEventListener('keydown', (e) => {
   let _fitResizeTimer = null;
   if (typeof window.addEventListener === 'function') {
     const onVpChange = () => {
+      refreshViewportMetricsCache();
       clearTimeout(_fitResizeTimer);
       _fitResizeTimer = setTimeout(() => {
+        refreshViewportMetricsCache();
         syncMobileFloatingHud();
         fitMushafToViewport(true);
       }, 90);
     };
     window.addEventListener('resize', onVpChange, { passive: true });
     window.addEventListener('orientationchange', onVpChange, { passive: true });
+    window.addEventListener('pagehide', flushPendingNavSave);
+  }
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushPendingNavSave();
+    });
   }
   if (document.fonts && typeof document.fonts.ready?.then === 'function') {
     document.fonts.ready.then(() => {

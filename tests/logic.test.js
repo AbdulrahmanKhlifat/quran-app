@@ -1195,3 +1195,80 @@ test('Full-text offline Quranic ayah search: Imla\'i -> Uthmani normalization, S
   assert.ok(res.memOnly270.includes('16:31'));
   assert.equal(res.memOnly2.length, 0);
 });
+
+test('Performance helpers: seeded fit binary search, debounced nav save & dirty-tab memoized Radar', () => {
+  const { run, store } = loadApp();
+  const mushaf = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'mushaf-uthmani-604.json'), 'utf8'));
+  const radar = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'mutashabihat-radar.json'), 'utf8'));
+
+  const res = run(`(() => {
+    // 1. Heuristic seed + seededBinarySearchFitSize converges accurately in <= 5 probes
+    const denseAyahs = (${JSON.stringify(mushaf.pages['48'])}).map(([s, a, t]) => ({ surah: s, ayah: a, text: t }));
+    const sparseAyahs = (${JSON.stringify(mushaf.pages['1'])}).map(([s, a, t]) => ({ surah: s, ayah: a, text: t }));
+    const denseSeed = estimateMushafFitRem(denseAyahs, 375, 630);
+    const sparseSeed = estimateMushafFitRem(sparseAyahs, 375, 630);
+
+    let probes = 0;
+    const targetRem = 1.24;
+    const fitted = seededBinarySearchFitSize(0.95, 2.15, 0.025, denseSeed, (r) => {
+      probes++;
+      return r <= targetRem;
+    });
+
+    // 2. Debounced navigation save updates in-memory state without dirtying tabs or flushing immediately
+    dirtyTabs.review = false;
+    dirtyTabs.mutashabihat = false;
+    const verBefore = appStateVersion;
+    saveLastReadPage(212);
+    const memPage = state.settings.lastReadPage;
+    const verAfterNav = appStateVersion;
+    const reviewDirtyAfterNav = dirtyTabs.review;
+    flushPendingNavSave();
+    const verAfterFlush = appStateVersion;
+    const reviewDirtyAfterFlush = dirtyTabs.review;
+
+    // Real mutation DOES bump appStateVersion & marks tabs dirty
+    setPageData(212, { status: 'mastered', lastReviewed: '2026-12-30' }, false);
+    const verAfterMut = appStateVersion;
+    const reviewDirtyAfterMut = dirtyTabs.review;
+
+    // 3. Pre-decoded O(1) Radar lookup & memoized tab items
+    bundledMushafPages = { 148: ${JSON.stringify(mushaf.pages['148'])}, 285: ${JSON.stringify(mushaf.pages['285'])} };
+    _offlineAyahPageMap = null;
+    _offlineAyahRawMap = null;
+    const sampleRadar = { v: 1, graph: { '6:151': ${JSON.stringify(radar.graph['6:151'])} } };
+    const pagesBoth = { 148: { status: 'mastered' }, 285: { status: 'mastered' } };
+    const hasLinkMem = hasAyahRadarLinks('6:151', sampleRadar, pagesBoth, 'memorized');
+    const hasLinkNone = hasAyahRadarLinks('6:151', sampleRadar, {}, 'memorized');
+    const list1 = getMemoizedRadarItems(sampleRadar, pagesBoth, 'memorized', 'all', '', 999);
+    const list2 = getMemoizedRadarItems(sampleRadar, pagesBoth, 'memorized', 'all', '', 999);
+    const list3 = getMemoizedRadarItems(sampleRadar, pagesBoth, 'memorized', 'all', '', 1000);
+
+    return {
+      denseSeed, sparseSeed, fitted, probes,
+      memPage, verBefore, verAfterNav, reviewDirtyAfterNav,
+      verAfterFlush, reviewDirtyAfterFlush, verAfterMut, reviewDirtyAfterMut,
+      hasLinkMem, hasLinkNone,
+      memoSameRef: list1 === list2,
+      memoInvalidatedRef: list1 !== list3,
+      memoLen: list1.length
+    };
+  })()`);
+
+  assert.ok(res.sparseSeed > res.denseSeed, `sparse (${res.sparseSeed}) should seed larger than dense (${res.denseSeed})`);
+  assert.ok(Math.abs(res.fitted - 1.24) <= 0.03, `fitted=${res.fitted}`);
+  assert.ok(res.probes <= 6, `expected <= 6 probes, got ${res.probes}`);
+  assert.equal(res.memPage, 212);
+  assert.equal(res.verAfterNav, res.verBefore);
+  assert.equal(res.reviewDirtyAfterNav, false);
+  assert.equal(res.verAfterFlush, res.verBefore);
+  assert.equal(res.reviewDirtyAfterFlush, false);
+  assert.equal(store['miqyas_last_page_v1'], '212');
+  assert.ok(res.verAfterMut > res.verBefore);
+  assert.equal(res.reviewDirtyAfterMut, true);
+  assert.equal(res.hasLinkMem, true);
+  assert.equal(res.hasLinkNone, false);
+  assert.equal(res.memoSameRef, true);
+  assert.equal(res.memoInvalidatedRef, true);
+  assert.ok(res.memoLen >= 1);
+});
