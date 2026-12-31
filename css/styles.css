@@ -2364,6 +2364,107 @@ body.listener-fullscreen #mushafDrawerBackdrop {
   font-size: 0.77rem;
   white-space: nowrap;
 }
+/* Mobile (< 1024px) Listener Mode: Edge-to-Edge QCF V2 Auto-Fit Canvas + Slim Hint Strip */
+@media (max-width: 1023px) {
+  body.listener-fullscreen #mushafReaderWorkspace.listener-active {
+    background: var(--mushaf-paper);
+  }
+  body.listener-fullscreen #mushafReaderWorkspace.listener-active #listenerTopBar {
+    padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 6px;
+  }
+  body.listener-fullscreen #mushafReaderWorkspace.listener-active .reader-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    overscroll-behavior: none;
+    padding: 4px 4px 6px;
+    min-height: 0;
+  }
+  body.listener-fullscreen.mushaf-manual-zoom #mushafReaderWorkspace.listener-active .reader-body {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  body.listener-fullscreen #mushafReaderWorkspace.listener-active #listenerHelper {
+    flex-shrink: 0;
+    margin: 0 4px 4px;
+    padding: 4px 10px;
+    font-size: 0.71rem;
+    line-height: 1.35;
+    border-radius: 8px;
+    text-align: center;
+  }
+  body.listener-fullscreen #mushafReaderWorkspace.listener-active #mushafSheet {
+    flex: 0 0 auto;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    min-height: 0;
+    width: 100%;
+    padding: 0;
+    margin-block: auto;
+    font-size: var(--reader-font, 1.35rem);
+    line-height: var(--reader-lh, 1.32);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  body.listener-fullscreen #mushafReaderWorkspace.listener-active #mushafSheet.is-15line:not(.has-opening-page) {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  body.listener-fullscreen #mushafReaderWorkspace.listener-active #mushafSheet.is-15line.has-opening-page {
+    flex: 0 0 auto;
+    margin-block: auto;
+  }
+  body.listener-fullscreen #mushafReaderWorkspace.listener-active #mushafSheet.is-15line:not(.has-opening-page) .mushaf-page-15 {
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
+  body.listener-fullscreen:not(.mushaf-manual-zoom) #mushafReaderWorkspace.listener-active #mushafSheet.is-qcf:not(.has-opening-page) .mushaf-page-qcf {
+    flex: 0 0 auto;
+    height: var(--qcf-page-h, 100%);
+    max-height: 100%;
+    margin-block: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  body.listener-fullscreen:not(.mushaf-manual-zoom) #mushafReaderWorkspace.listener-active #mushafSheet.is-qcf:not(.has-opening-page):not(.is-fitting) .mushaf-page-qcf > .mushaf-line {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: visible;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  body.listener-fullscreen #mushafReaderWorkspace.listener-active #mushafSheet.is-15line.is-fitting,
+  body.listener-fullscreen #mushafReaderWorkspace.listener-active #mushafSheet.is-15line.is-fitting .mushaf-page-15,
+  body.listener-fullscreen #mushafReaderWorkspace.listener-active #mushafSheet.is-qcf.is-fitting .mushaf-page-qcf {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin-block: 0 !important;
+    justify-content: flex-start !important;
+  }
+  body.listener-fullscreen:not(.mushaf-manual-zoom) #mushafReaderWorkspace.listener-active #mushafSheet.is-qcf .surah-banner {
+    font-size: 0.72em;
+    padding: 0.08em 0.34em;
+    margin: 0.02em 0 0.04em;
+    line-height: 1.24;
+  }
+  body.listener-fullscreen:not(.mushaf-manual-zoom) #mushafReaderWorkspace.listener-active #mushafSheet.is-qcf .basmala-line {
+    font-size: 0.88em;
+    padding-top: 0.04em;
+    margin-bottom: 0;
+    line-height: 1.38;
+  }
+  body.listener-fullscreen #mushafReaderWorkspace.listener-active .listener-bottom-nav {
+    padding: 7px 10px calc(7px + env(safe-area-inset-bottom, 0px));
+  }
+}
 .listener-page-pill {
   font-size: 0.84rem;
   font-weight: 900;

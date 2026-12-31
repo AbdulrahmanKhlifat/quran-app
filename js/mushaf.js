@@ -1113,7 +1113,6 @@ export function binarySearchFitSize(minRem, maxRem, precision, fitsFn) {
 export function isMobileAutoFitActive() {
   return !isDesktopDrawerMode() &&
     getActiveTabName() === 'mushaf' &&
-    !listenerSession.active &&
     state.settings.readerAutoFit !== false;
 }
 
@@ -1153,7 +1152,7 @@ export function applyReaderFontSize() {
   sheet.style.setProperty('--reader-font', sz.toFixed(2) + 'rem');
   sheet.style.removeProperty('--reader-lh');
   sheet.style.removeProperty('--qcf-page-h');
-  if (!isDesktopDrawerMode() && getActiveTabName() === 'mushaf' && !listenerSession.active) {
+  if (!isDesktopDrawerMode() && getActiveTabName() === 'mushaf') {
     document.body?.classList?.add('mushaf-manual-zoom');
   } else {
     document.body?.classList?.remove('mushaf-manual-zoom');
@@ -1293,6 +1292,7 @@ export function fitMushafToViewport(forceRecalc = false) {
     isQcf ? 'qcf-v2-wf3' : (is15Line ? '15l-v4' : 'flow'),
     tajweedOn ? 'tj' : '',
     radarOn ? 'rd' : '',
+    listenerSession.active ? 'lst' : '',
     mutVisible ? (readerMutExpanded ? 'mutX' : 'mut') : '',
     isDemoMode ? 'demo' : '',
     mushafFocusMode ? 'hudHidden' : 'hudShown'
@@ -1344,7 +1344,18 @@ export function fitMushafToViewport(forceRecalc = false) {
   const bodyRect = body.getBoundingClientRect();
   let safeTopLimit = bodyRect.top + padTop;
   let safeBottomLimit = bodyRect.bottom - padBottom;
-  if (mushafFocusMode) {
+  if (listenerSession.active) {
+    const helperEl = document.getElementById('listenerHelper');
+    const helperRect = helperEl ? helperEl.getBoundingClientRect() : null;
+    if (helperRect && helperRect.height > 0 && helperRect.bottom < bodyRect.bottom - 100) {
+      safeTopLimit = Math.max(safeTopLimit, helperRect.bottom + 2);
+    }
+    const lstBotEl = document.getElementById('listenerBottomNav');
+    const lstBotRect = lstBotEl ? lstBotEl.getBoundingClientRect() : null;
+    if (lstBotRect && lstBotRect.height > 0 && lstBotRect.top > 100) {
+      safeBottomLimit = Math.min(safeBottomLimit, lstBotRect.top - 4);
+    }
+  } else if (mushafFocusMode) {
     const runHeadEl = document.getElementById('mushafRunningHead');
     const runHeadRect = runHeadEl ? runHeadEl.getBoundingClientRect() : null;
     if (runHeadRect && runHeadRect.height > 0 && runHeadRect.bottom < bodyRect.bottom - 100) {
@@ -1368,7 +1379,9 @@ export function fitMushafToViewport(forceRecalc = false) {
       }
     }
   }
-  const availableH = Math.max(160, Math.floor((safeBottomLimit - safeTopLimit) - siblingsH));
+  const availableH = listenerSession.active
+    ? Math.max(160, Math.floor(safeBottomLimit - safeTopLimit))
+    : Math.max(160, Math.floor((safeBottomLimit - safeTopLimit) - siblingsH));
   const rootFontPx = (typeof getComputedStyle === 'function' && document.documentElement)
     ? (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
     : 16;
@@ -1393,7 +1406,9 @@ export function fitMushafToViewport(forceRecalc = false) {
     const sheetCs = typeof getComputedStyle === 'function' ? getComputedStyle(sheet) : null;
     const sheetPadX = sheetCs ? ((parseFloat(sheetCs.paddingLeft) || 0) + (parseFloat(sheetCs.paddingRight) || 0)) : 0;
     const innerSheetW = Math.max(180, sheet.clientWidth - sheetPadX);
-    const maxLineW = Math.max(180, Math.floor(vw * 0.95));
+    const maxLineW = listenerSession.active
+      ? Math.max(180, Math.min(innerSheetW - 2, Math.floor(vw * 0.95)))
+      : Math.max(180, Math.floor(vw * 0.95));
     const minRowToFontRatio = isOpening ? 1.50 : 0.96;
     const maxVertRem = Math.max(0.90, (availableH / rowCount) / (minRowToFontRatio * rootFontPx));
     const qcfMaxRem = Math.min(3.20, Math.round(maxVertRem * 100) / 100);
@@ -2412,6 +2427,7 @@ export function startListenerMode() {
   syncTajweedUI();
   syncAudioBarUI();
   renderReaderSheet();
+  fitMushafToViewport(true);
   syncWakeLock();
   haptic(12);
 }
@@ -2430,6 +2446,7 @@ export async function navigateListenerPage(delta) {
     syncListenerUI();
     syncReaderHeader();
     renderReaderSheet();
+    fitMushafToViewport(true);
     const body = document.getElementById('readerBody');
     if (body) body.scrollTop = 0;
     syncWakeLock();
@@ -2479,6 +2496,7 @@ export function cancelListenerMode(force = false) {
   syncReaderHeader();
   syncTajweedUI();
   renderReaderSheet();
+  fitMushafToViewport(true);
   syncWakeLock();
   showToast('تم الخروج من وضع المُسمّع دون حفظ');
 }
@@ -2714,6 +2732,7 @@ export function finishMultiPageListenerSession() {
   syncReaderHeader();
   syncTajweedUI();
   renderReaderSheet();
+  fitMushafToViewport(true);
   renderGlobalStats();
   if (mushafDeps.getActiveUnit()) mushafDeps.renderUnitModal();
   syncWakeLock();
