@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atqin-cache-v63';
+const CACHE_NAME = 'atqin-cache-v64';
 const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
 const QCF_FONT_CACHE = 'atqin-qcf-v2-fonts-v1';
 const QCF_V2_ORIGIN = 'https://verses.quran.foundation';

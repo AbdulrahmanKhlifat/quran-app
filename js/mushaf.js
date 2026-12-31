@@ -1122,13 +1122,19 @@ function measureQcfContentWidth(sheet) {
   const ayahLines = sheet.querySelectorAll('.mushaf-line.is-ayah-line');
   let maxW = 0;
   for (let i = 0; i < ayahLines.length; i++) {
-    const lnEl = ayahLines[i];
-    const firstCh = lnEl.firstElementChild;
-    const lastCh = lnEl.lastElementChild;
-    if (firstCh && lastCh) {
-      const r1 = firstCh.getBoundingClientRect();
-      const r2 = lastCh.getBoundingClientRect();
-      const cw = Math.max(r1.right, r2.right) - Math.min(r1.left, r2.left);
+    const spans = ayahLines[i].querySelectorAll('.ayah-span');
+    if (!spans.length) continue;
+    let minL = Infinity;
+    let maxR = -Infinity;
+    for (let j = 0; j < spans.length; j++) {
+      const r = spans[j].getBoundingClientRect();
+      if (r.width > 0) {
+        if (r.left < minL) minL = r.left;
+        if (r.right > maxR) maxR = r.right;
+      }
+    }
+    if (maxR > minL) {
+      const cw = maxR - minL;
       if (cw > maxW) maxW = cw;
     }
   }
@@ -1284,7 +1290,7 @@ export function fitMushafToViewport(forceRecalc = false) {
   const mutBarEl = document.getElementById('readerMutBar');
   const mutVisible = Boolean(mutBarEl && mutBarEl.childElementCount && mutBarEl.offsetHeight > 0);
   const flags = [
-    isQcf ? 'qcf-v2-k0-m3' : (is15Line ? '15l-v4' : 'flow'),
+    isQcf ? 'qcf-v2-wf1' : (is15Line ? '15l-v4' : 'flow'),
     tajweedOn ? 'tj' : '',
     radarOn ? 'rd' : '',
     mutVisible ? (readerMutExpanded ? 'mutX' : 'mut') : '',
@@ -1372,49 +1378,58 @@ export function fitMushafToViewport(forceRecalc = false) {
   sheet.style.removeProperty('--qcf-content-w');
   if (is15Line) sheet.classList.add('is-fitting');
 
-  // Dedicated QCF V2 (1441H) Auto-Fit (width-driven with compact min line-height 0.92):
-  // QCF V2 fonts bake generous vertical ascender/descender padding into their em-box,
-  // so 0.92 lets font-size scale to ~95-97% of viewport width even on shorter viewports
-  // while justify-content: space-between distributes all 15 lines cleanly across availableH.
+  // Dedicated QCF V2 (1441H) Width-First + Flex-Slot Auto-Fit:
+  // QCF V2 fonts bake ~2.09em invisible ascender/descender padding into their font bounding box
+  // (especially under Android FreeType), which previously inflated sheet.scrollHeight / body.scrollHeight
+  // and caused false vertical rejections (~0.28rem too small).
+  // Instead, each of the 15 lines receives an explicit flex slot (flex: 1 1 0; min-height: 0; overflow: visible)
+  // within availableH, font size is driven directly by horizontal width (~95-96% of viewport width),
+  // and vertical scaling only caps fontPx when row slots genuinely get tighter than fontPx * 1.18.
   if (isQcf) {
     const isOpening = readerPage === 1 || readerPage === 2;
-    const qcfMinLh = isOpening ? 1.36 : 0.92;
+    const qcfLh = isOpening ? 1.36 : 1;
+    const allQcfLines = sheet.querySelectorAll('.mushaf-page-qcf > .mushaf-line');
+    const rowCount = Math.max(1, allQcfLines.length || (isOpening ? 8 : 15));
     const sheetCs = typeof getComputedStyle === 'function' ? getComputedStyle(sheet) : null;
     const sheetPadX = sheetCs ? ((parseFloat(sheetCs.paddingLeft) || 0) + (parseFloat(sheetCs.paddingRight) || 0)) : 0;
-    const maxLineW = Math.max(180, sheet.clientWidth - sheetPadX);
+    const innerSheetW = Math.max(180, sheet.clientWidth - sheetPadX);
+    // Target ~95.8% of viewport width (clean ~7-8px breathing margin on each edge, zero clipping)
+    const maxLineW = Math.max(180, Math.min(innerSheetW - 2, Math.floor(vw * 0.96)));
+    // Deterministic vertical ceiling: only cap font size if viewport is genuinely too short for diacritic clearance
+    const minRowToFontRatio = isOpening ? 1.50 : 1.18;
+    const maxVertRem = Math.max(0.90, (availableH / rowCount) / (minRowToFontRatio * rootFontPx));
+    const qcfMaxRem = Math.min(3.20, Math.round(maxVertRem * 100) / 100);
 
-    const fitsAtQcf = (rem) => {
+    const fitsAtQcfWidth = (rem) => {
       sheet.style.setProperty('--reader-font', rem.toFixed(2) + 'rem');
-      sheet.style.setProperty('--reader-lh', String(qcfMinLh));
+      sheet.style.setProperty('--reader-lh', String(qcfLh));
       if (ayahLines && ayahLines.length) {
         for (let i = 0; i < ayahLines.length; i++) {
-          const lnEl = ayahLines[i];
-          if (lnEl.scrollWidth > lnEl.clientWidth + 1) return false;
-          const firstCh = lnEl.firstElementChild;
-          const lastCh = lnEl.lastElementChild;
-          if (firstCh && lastCh) {
-            const r1 = firstCh.getBoundingClientRect();
-            const r2 = lastCh.getBoundingClientRect();
-            const contentW = Math.max(r1.right, r2.right) - Math.min(r1.left, r2.left);
-            if (contentW > maxLineW) return false;
+          const spans = ayahLines[i].querySelectorAll('.ayah-span');
+          if (!spans.length) continue;
+          let minL = Infinity;
+          let maxR = -Infinity;
+          for (let j = 0; j < spans.length; j++) {
+            const r = spans[j].getBoundingClientRect();
+            if (r.width > 0) {
+              if (r.left < minL) minL = r.left;
+              if (r.right > maxR) maxR = r.right;
+            }
           }
+          if (maxR > minL && (maxR - minL) > maxLineW) return false;
         }
       }
-      const sheetH = sheet.scrollHeight;
-      if (sheetH > availableH || body.scrollHeight > body.clientHeight) return false;
-      const qcfEl = sheet.querySelector('.mushaf-page-qcf') || sheet.lastElementChild;
-      if (qcfEl && qcfEl.getBoundingClientRect().bottom > safeBottomLimit) return false;
       return true;
     };
 
     const seedQcf = isOpening
-      ? Math.min(3.00, maxLineW / (10.2 * rootFontPx))
-      : Math.min(3.00, maxLineW / (14.6 * rootFontPx));
-    const bestRem = seededBinarySearchFitSize(0.90, 3.20, 0.02, seedQcf, fitsAtQcf);
+      ? Math.min(qcfMaxRem, maxLineW / (10.2 * rootFontPx))
+      : Math.min(qcfMaxRem, maxLineW / (15.4 * rootFontPx));
+    const bestRem = seededBinarySearchFitSize(0.90, qcfMaxRem, 0.02, seedQcf, fitsAtQcfWidth);
     sheet.style.setProperty('--reader-font', bestRem.toFixed(2) + 'rem');
-    sheet.style.setProperty('--reader-lh', String(qcfMinLh));
+    sheet.style.setProperty('--reader-lh', String(qcfLh));
 
-    // Measure exact rendered width of QCF text block to align .surah-banner and cap ultra-tall aspect ratio
+    // Measure exact rendered width of QCF text block to align .surah-banner and set clean vertical page box
     const contentW = measureQcfContentWidth(sheet);
     let targetPageH = (!isOpening && contentW > 60)
       ? Math.min(availableH, Math.round(contentW * 2.08))
@@ -1427,9 +1442,12 @@ export function fitMushafToViewport(forceRecalc = false) {
       sheet.style.setProperty('--qcf-page-h', targetPageH + 'px');
       const qcfEl = sheet.querySelector('.mushaf-page-qcf');
       if (qcfEl) {
-        const overflowBottom = Math.ceil(qcfEl.getBoundingClientRect().bottom - safeBottomLimit);
-        if (overflowBottom > 0) {
-          targetPageH = Math.max(160, targetPageH - overflowBottom);
+        const qcfRect = qcfEl.getBoundingClientRect();
+        const overflowBottom = Math.ceil(qcfRect.bottom - safeBottomLimit);
+        const overflowTop = Math.ceil(safeTopLimit - qcfRect.top);
+        const excess = Math.max(0, overflowBottom) + Math.max(0, overflowTop);
+        if (excess > 0) {
+          targetPageH = Math.max(160, targetPageH - excess);
           sheet.style.setProperty('--qcf-page-h', targetPageH + 'px');
         }
       }
@@ -1444,7 +1462,7 @@ export function fitMushafToViewport(forceRecalc = false) {
     }
     const result = {
       fontRem: bestRem,
-      lineHeight: qcfMinLh,
+      lineHeight: qcfLh,
       contentWidthPx: contentW,
       pageHeightPx: targetPageH,
       lineAdjustments: []
