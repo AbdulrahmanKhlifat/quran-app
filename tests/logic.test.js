@@ -1950,4 +1950,16 @@ test('Offline audio on multi-Surah page (p.221 Yunus/Hud): getTargetAudioSurah r
   const audioSrc = fs.readFileSync(path.join(__dirname, '..', 'js/audio.js'), 'utf8');
   assert.ok(!audioSrc.includes('audioDeps.audioDeps.'), 'audioDeps.audioDeps typo must remain fixed');
   assert.ok(audioSrc.includes('getTargetAudioSurah()'), 'download/bar must use getTargetAudioSurah()');
+  assert.ok(audioSrc.includes('export async function playSavedOfflineSurah('), 'playSavedOfflineSurah must be exported');
+
+  // 3. playSavedOfflineSurah unlocks iOS audio synchronously BEFORE awaiting openPageReader
+  const fnIdx = audioSrc.indexOf('export async function playSavedOfflineSurah(');
+  const fnSlice = audioSrc.slice(fnIdx, fnIdx + 1200);
+  const unlockIdx = fnSlice.indexOf('unlockAudioForIOS()');
+  const awaitIdx = fnSlice.indexOf('await audioDeps.openPageReader(');
+  assert.ok(unlockIdx > 0 && awaitIdx > unlockIdx, 'unlockAudioForIOS() must run synchronously before any await');
+
+  // 4. Saved offline audio manager renders Play + Delete buttons side-by-side
+  assert.ok(audioSrc.includes('offline-audio-actions'), 'Row must group actions in .offline-audio-actions');
+  assert.ok(audioSrc.includes('▶ تشغيل'), 'Row must include green Play button');
 });

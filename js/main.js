@@ -35,7 +35,7 @@ import {
   audioState, buildReciterOptionsHtml, cancelOfflineAudioDownload, changeReciter, clearAllOfflineSurahAudio, cycleAudioSpeed,
   deleteOfflineSurahAudio, downloadCurrentSurahAudio, expandAudioFromMini, initAudioModule,
   initReciterSelect, onAudioAyahRepeatChange, onAudioRangeChange, onAudioRangeRepeatChange,
-  playSingleAyah, renderOfflineAudioManager, stepAudioAyah, stopAudioPlayback, syncAudioBarUI,
+  playSavedOfflineSurah, playSingleAyah, renderOfflineAudioManager, stepAudioAyah, stopAudioPlayback, syncAudioBarUI,
   toggleAudioBar, toggleAudioPlay
 } from './audio.js';
 
@@ -270,6 +270,7 @@ initAudioModule({
   showToast,
   haptic,
   fetchQuranPage,
+  openPageReader,
   applyAudioTurnedPage
 });
 
@@ -394,7 +395,7 @@ if (typeof window !== 'undefined') {
     openBookmarksView, openDailyQuoteModal, openDrawerAndFocusSearch, openFeedbackLink,
     openFullMapModal, openGuideModal, openListenerSummary, openMushafDrawer, openPageReader,
     openQuickFill, openRadarDiffModal, openReaderMutCompareFromEditor, openReaderMutSheet, openReadingWirdSettings, openReviewSettingsSheet, openShareCardModal, openUnitModal, pauseReadingWird, pickBookmarkReason,
-    pickMutLinkManual, pickMutLinkTwin, pickTajweedSubtype, playSingleAyah, quickLinkMutashabih,
+    pickMutLinkManual, pickMutLinkTwin, pickTajweedSubtype, playSavedOfflineSurah, playSingleAyah, quickLinkMutashabih,
     quickReviewGrade, rehideReaderAyah, removeBookmark, removeCurrentAyahBookmark,
     renderMyMutashabihat, renderQuickFillSurahs, renderReaderMutBar, resetAllData,
     resetMushafAutoFit, resetQuiz, restartReadingKhatmah, returnFromMushafReader, returnToCurrentWirdPage,

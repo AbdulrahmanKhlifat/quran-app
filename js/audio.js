@@ -11,6 +11,7 @@ import {
   todayStr,
   saveState,
   saveLastReadPage,
+  getSurahsTable,
   getSurahName,
   getSurahsForPage,
   escapeHtml,
@@ -117,6 +118,7 @@ let audioDeps = {
   showToast: () => {},
   haptic: () => {},
   fetchQuranPage: async () => [],
+  openPageReader: async () => {},
   applyAudioTurnedPage: () => {}
 };
 
@@ -645,6 +647,75 @@ export function renderOfflineAudioBar() {
   }
 }
 
+export async function playSavedOfflineSurah(surahNumber, reciterId) {
+  const sNum = Number(surahNumber);
+  if (!Number.isInteger(sNum) || sNum < 1 || sNum > 114) return;
+  const surahs = getSurahsTable();
+  const surahObj = surahs.find(s => Number(s.id) === sNum);
+  if (!surahObj) return;
+
+  // 1. Synchronous iOS Safari unlock BEFORE any await (stop active audio first so openPageReader won't reset src)
+  if (audioState.playing || audioState.loading) stopAudioPlayback();
+  unlockAudioForIOS();
+
+  // 2. Sync active reciter to the exact downloaded reciter
+  if (reciterId && getRecitersTable().some(r => r.id === reciterId)) {
+    state.settings.reciter = reciterId;
+    saveState();
+  }
+  clearChapterEndTimer();
+  audioPrefetchCache.clearAll();
+  const activeRec = getActiveReciter();
+  document.querySelectorAll('#reciterSelect, .ayah-reciter-select').forEach(el => {
+    if (el.value !== activeRec) el.value = activeRec;
+  });
+
+  // 3. Switch to Tab 1 (Mushaf) and navigate to the canonical starting page of this Surah
+  let targetPage = Number(surahObj.start) || 1;
+  await audioDeps.openPageReader(targetPage);
+  let pageAyahs = audioDeps.getReaderAyahs();
+  if (!pageAyahs.some(a => Number(a.surah) === sNum && Number(a.ayah) === 1) && targetPage < 604) {
+    targetPage += 1;
+    await audioDeps.openPageReader(targetPage);
+    pageAyahs = audioDeps.getReaderAyahs();
+  }
+  if (!pageAyahs.length) {
+    audioDeps.showToast('تعذر فتح صفحة السورة');
+    return;
+  }
+
+  // 4. Open audio bar & select the complete Surah range starting from Ayah 1
+  if (audioDeps.getReaderActiveTjRule()) audioDeps.closeTajweedExplain();
+  if (audioDeps.getReaderSelectedKey()) audioDeps.closeAyahEditor();
+  audioState.barOpen = true;
+  if (!audioDeps.isDesktopDrawerMode()) audioDeps.setReaderMobileTray('audio');
+  syncAudioRangeSelectors(false);
+
+  const surahItems = audioState.catalog.filter(a => Number(a.surah) === sNum);
+  if (surahItems.length) {
+    const built = buildAyahRangeQueue(
+      audioState.catalog,
+      surahItems[0].key,
+      surahItems[surahItems.length - 1].key,
+      audioState.rangeRepeat
+    );
+    audioState.fromKey = built.fromKey;
+    audioState.toKey = built.toKey;
+    audioState.queue = built.queue;
+    const fromSel = document.getElementById('audioFromSelect');
+    const toSel = document.getElementById('audioToSelect');
+    if (fromSel) fromSel.value = built.fromKey;
+    if (toSel) toSel.value = built.toKey;
+  }
+
+  audioDeps.syncMobileFloatingHud();
+  syncAudioBarUI();
+  audioDeps.haptic(10);
+
+  // 5. Start playback cleanly through existing offline Blob URL + cached timestamps path
+  startRangePlayback(0, 1);
+}
+
 export function renderOfflineAudioManager() {
   const host = document.getElementById('offlineAudioManagerBody');
   const pill = document.getElementById('offlineAudioSummaryPill');
@@ -663,13 +734,18 @@ export function renderOfflineAudioManager() {
       ${entries.map(e => {
         const recName = getRecitersTable().find(r => r.id === e.reciterId)?.name || e.reciterId;
         const mb = Math.max(0.1, (Number(e.sizeBytes) || 0) / 1048576).toFixed(1);
+        const sNum = Number(e.surah);
+        const sName = getSurahName(sNum);
         return `
           <div class="offline-audio-row">
             <div class="offline-audio-meta">
-              <div class="offline-audio-title">سورة ${escapeHtml(getSurahName(e.surah))} (${mb} م.ب)</div>
+              <div class="offline-audio-title">سورة ${escapeHtml(sName)} (${mb} م.ب)</div>
               <div class="offline-audio-sub">${escapeHtml(recName)}</div>
             </div>
-            <button type="button" class="btn btn-danger btn-sm" onclick="deleteOfflineSurahAudio('${escapeAttr(e.reciterId)}', ${Number(e.surah)})">حذف</button>
+            <div class="offline-audio-actions">
+              <button type="button" class="btn btn-primary btn-sm offline-audio-play-btn" onclick="playSavedOfflineSurah(${sNum}, '${escapeAttr(e.reciterId)}')" aria-label="تشغيل سورة ${escapeAttr(sName)} أوفلاين">▶ تشغيل</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="deleteOfflineSurahAudio('${escapeAttr(e.reciterId)}', ${sNum})" aria-label="حذف سورة ${escapeAttr(sName)} من التلاوات المحفوظة">حذف</button>
+            </div>
           </div>
         `;
       }).join('')}

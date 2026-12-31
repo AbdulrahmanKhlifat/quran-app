@@ -5188,11 +5188,43 @@ body.mushaf-focus-mode #wirdSessionBar,
 .offline-audio-title {
   font-weight: 800;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 .offline-audio-sub {
   font-size: 0.72rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.offline-audio-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.offline-audio-actions .btn-sm {
+  min-height: 38px;
+  padding: 6px 10px;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.offline-audio-play-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+@media (max-width: 390px) {
+  .offline-audio-row {
+    padding: 8px;
+    gap: 6px;
+  }
+  .offline-audio-actions {
+    gap: 6px;
+  }
+  .offline-audio-actions .btn-sm {
+    padding: 6px 9px;
+    font-size: 0.74rem;
+  }
 }
 
 /* Feature 3: Single Movable «وصلتُ هنا» Reading Ribbon */
