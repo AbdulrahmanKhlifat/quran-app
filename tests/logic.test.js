@@ -1926,3 +1926,28 @@ test('Tab 2 Dual-Wird Hub: 20÷5=4 distribution math, re-run clears stale deferr
   assert.equal(rwTest.legacyRwEnabled, false);
   assert.equal(rwTest.legacyRwCur, 1);
 });
+
+test('Offline audio on multi-Surah page (p.221 Yunus/Hud): getTargetAudioSurah respects fromKey & offline Blob URL cache key matching', () => {
+  const { run } = loadApp();
+
+  // 1. On p.221 (starts with 10:107 Yunus, continues with 11:1 Hud), selecting من هود: 1 targets Surah 11 (NOT Surah 10!)
+  const targetRes = run(`(() => {
+    audioState.fromKey = '10:107';
+    const sYunus = getTargetAudioSurah();
+    audioState.fromKey = '11:1';
+    const sHud = getTargetAudioSurah();
+    audioState.fromKey = '';
+    const urlsHud = getOfflineAudioUrls('Yasser_Ad-Dussary_128kbps', 11);
+    return { sYunus, sHud, urlsHud };
+  })()`);
+  assert.equal(targetRes.sYunus, 10);
+  assert.equal(targetRes.sHud, 11);
+  assert.equal(targetRes.urlsHud.metaId, 'Yasser_Ad-Dussary_128kbps:11');
+  assert.equal(targetRes.urlsHud.mp3Key, './_offline-audio/Yasser_Ad-Dussary_128kbps/11.mp3');
+  assert.equal(targetRes.urlsHud.metaKey, './_offline-audio/Yasser_Ad-Dussary_128kbps/11.json');
+
+  // 2. js/audio.js has no audioDeps.audioDeps typo and preserves AUDIO_OFFLINE_CACHE
+  const audioSrc = fs.readFileSync(path.join(__dirname, '..', 'js/audio.js'), 'utf8');
+  assert.ok(!audioSrc.includes('audioDeps.audioDeps.'), 'audioDeps.audioDeps typo must remain fixed');
+  assert.ok(audioSrc.includes('getTargetAudioSurah()'), 'download/bar must use getTargetAudioSurah()');
+});

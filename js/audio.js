@@ -97,6 +97,7 @@ export let audioState = {
   chapterEndTimer: null,
   chapterStartMs: 0,
   offlineObjectUrl: null,
+  offlineObjectKey: null,
   offlineDownloading: null // { reciterId, surah, pct, controller } | null
 };
 
@@ -424,6 +425,14 @@ export function cycleAudioRangeRepeat() {
   onAudioRangeRepeatChange(AUDIO_RANGE_REPEATS[(idx + 1) % AUDIO_RANGE_REPEATS.length]);
 }
 
+export function getTargetAudioSurah() {
+  if (audioState.fromKey && typeof audioState.fromKey === 'string') {
+    const s = Number(audioState.fromKey.split(':')[0]);
+    if (Number.isInteger(s) && s >= 1 && s <= 114) return s;
+  }
+  return audioDeps.getReaderAyahs()[0]?.surah || getSurahsForPage(audioDeps.getReaderPage() || 1)[0]?.id || 1;
+}
+
 export function getOfflineAudioUrls(reciterId, surah) {
   const s = Number(surah);
   return {
@@ -443,20 +452,53 @@ export function revokeOfflineAudioObjectUrl() {
     try { URL.revokeObjectURL(audioState.offlineObjectUrl); } catch {}
     audioState.offlineObjectUrl = null;
   }
+  audioState.offlineObjectKey = null;
+}
+
+async function matchOfflineCacheEntry(cache, key, suffix) {
+  let hit = await cache.match(key, { ignoreSearch: true });
+  if (hit) return hit;
+  if (typeof cache.keys === 'function') {
+    const allKeys = await cache.keys();
+    for (let i = 0; i < allKeys.length; i++) {
+      try {
+        const u = new URL(allKeys[i].url);
+        if (u.pathname.endsWith(suffix)) {
+          hit = await cache.match(allKeys[i]);
+          if (hit) return hit;
+        }
+      } catch {}
+    }
+  }
+  return null;
 }
 
 export async function getOfflineSurahChapterData(reciterId, surah) {
   if (typeof caches === 'undefined') return null;
   try {
-    const { mp3Key, metaKey } = getOfflineAudioUrls(reciterId, surah);
+    const s = Number(surah);
+    const { metaId, mp3Key, metaKey } = getOfflineAudioUrls(reciterId, s);
+    const mp3Suffix = `/_offline-audio/${encodeURIComponent(reciterId)}/${s}.mp3`;
+    const metaSuffix = `/_offline-audio/${encodeURIComponent(reciterId)}/${s}.json`;
     const cache = await caches.open(AUDIO_OFFLINE_CACHE);
-    const [mp3Res, metaRes] = await Promise.all([cache.match(mp3Key), cache.match(metaKey)]);
+    const [mp3Res, metaRes] = await Promise.all([
+      matchOfflineCacheEntry(cache, mp3Key, mp3Suffix),
+      matchOfflineCacheEntry(cache, metaKey, metaSuffix)
+    ]);
     if (!mp3Res || !metaRes) return null;
     const meta = await metaRes.json();
-    const blob = await mp3Res.blob();
-    revokeOfflineAudioObjectUrl();
-    const objUrl = URL.createObjectURL(blob);
-    audioState.offlineObjectUrl = objUrl;
+
+    // Reuse existing Blob URL when replaying/seeking within the same offline Surah (zero 33MB re-read)
+    let objUrl = (audioState.offlineObjectUrl && audioState.offlineObjectKey === metaId)
+      ? audioState.offlineObjectUrl
+      : null;
+    if (!objUrl) {
+      const blob = await mp3Res.blob();
+      revokeOfflineAudioObjectUrl();
+      objUrl = URL.createObjectURL(blob);
+      audioState.offlineObjectUrl = objUrl;
+      audioState.offlineObjectKey = metaId;
+    }
     return {
       audioUrl: objUrl,
       timestamps: meta.timestamps || {},
@@ -471,7 +513,7 @@ export async function getOfflineSurahChapterData(reciterId, surah) {
 export async function downloadCurrentSurahAudio() {
   if (typeof caches === 'undefined') return audioDeps.showToast('المتصفح لا يدعم التخزين أوفلاين');
   if (audioState.offlineDownloading) return;
-  const surah = audioDeps.getReaderAyahs()[0]?.surah || getSurahsForPage(audioDeps.getReaderPage() || 1)[0]?.id || 1;
+  const surah = getTargetAudioSurah();
   const reciterId = getActiveReciter();
   const chSource = getChapterAudioSource(reciterId);
   if (!chSource) return audioDeps.showToast('هذا القارئ لا يدعم تنزيل السورة الكاملة');
@@ -579,12 +621,13 @@ export async function clearAllOfflineSurahAudio() {
 export function renderOfflineAudioBar() {
   const host = document.getElementById('audioOfflineRow');
   if (!host) return;
-  const surah = audioDeps.getReaderAyahs()[0]?.surah || getSurahsForPage(audioDeps.getReaderPage() || 1)[0]?.id || 1;
+  const surah = getTargetAudioSurah();
+  const sName = getSurahName(surah);
   const reciterId = getActiveReciter();
   const dl = audioState.offlineDownloading;
   if (dl && dl.reciterId === reciterId && dl.surah === surah) {
     host.innerHTML = `
-      <span class="audio-offline-pill">جاري التنزيل ${dl.pct}%</span>
+      <span class="audio-offline-pill">جاري تنزيل ${escapeHtml(sName)} ${dl.pct}%</span>
       <button type="button" class="btn btn-outline btn-sm" style="min-height:32px;padding:3px 7px;" onclick="cancelOfflineAudioDownload()">إلغاء</button>
     `;
     return;
@@ -594,11 +637,11 @@ export function renderOfflineAudioBar() {
   if (meta) {
     const mb = Math.max(0.1, (Number(meta.sizeBytes) || 0) / 1048576).toFixed(1);
     host.innerHTML = `
-      <span class="audio-offline-pill">✓ أوفلاين (${mb} م.ب)</span>
-      <button type="button" class="btn btn-outline btn-sm" style="min-height:32px;padding:3px 7px;" onclick="deleteOfflineSurahAudio('${escapeAttr(reciterId)}', ${surah})" aria-label="حذف التلاوة المحفوظة للسورة" title="حذف من التخزين أوفلاين">×</button>
+      <span class="audio-offline-pill">✓ ${escapeHtml(sName)} أوفلاين (${mb} م.ب)</span>
+      <button type="button" class="btn btn-outline btn-sm" style="min-height:32px;padding:3px 7px;" onclick="deleteOfflineSurahAudio('${escapeAttr(reciterId)}', ${surah})" aria-label="حذف التلاوة المحفوظة لسورة ${escapeAttr(sName)}" title="حذف من التخزين أوفلاين">×</button>
     `;
   } else {
-    host.innerHTML = `<button type="button" class="audio-chip" onclick="downloadCurrentSurahAudio()" title="تنزيل سورة ${escapeAttr(getSurahName(surah))} للاستماع بدون إنترنت">⬇ تنزيل السورة</button>`;
+    host.innerHTML = `<button type="button" class="audio-chip" onclick="downloadCurrentSurahAudio()" title="تنزيل سورة ${escapeAttr(sName)} للاستماع بدون إنترنت">⬇ تنزيل سورة ${escapeHtml(sName)}</button>`;
   }
 }
 
@@ -817,7 +860,7 @@ export async function turnReaderPageForAudio(targetPage) {
   const curP = audioDeps.getReaderPage();
   if (!curP || !isPageNumber(p) || p === curP) return;
   try {
-    const ayahs = await audioDeps.audioDeps.fetchQuranPage(p);
+    const ayahs = await audioDeps.fetchQuranPage(p);
     if (!ayahs || !ayahs.length) return;
     if (!isDemoMode) saveLastReadPage(p);
     audioDeps.applyAudioTurnedPage(p, ayahs);
@@ -1250,9 +1293,10 @@ export async function playChapterChunk(chunkIdx, startOffsetInChunk = 0) {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         audioState.loading = false;
         audioState.playing = false;
+        audioState.ayahKey = null;
         syncAudioBarUI();
         audioDeps.syncWakeLock();
-        audioDeps.showToast('التلاوة الصوتية تحتاج اتصالاً بالإنترنت (أو نزّل السورة أوفلاين)');
+        audioDeps.showToast(`سورة ${getSurahName(chunk.surah)} غير منزّلة أوفلاين — نزّلها عند توفر الإنترنت`);
         return;
       }
       data = await fetchChapterAudioData(chSource, chunk.surah);
@@ -1445,7 +1489,8 @@ export function startRangePlayback(startIdx = 0, loopNum = 1) {
   const perAyahRep = state.settings.audioRepeat !== undefined ? Number(state.settings.audioRepeat) : 1;
   const firstSurah = built.queue[clampedIdx]?.surah;
   const hasOffline = Boolean(firstSurah && isSurahDownloadedOffline(getActiveReciter(), firstSurah));
-  if (hasOffline || shouldUseChapterAudio(getActiveReciter(), perAyahRep)) {
+  const isOfflineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (hasOffline || (isOfflineNow && getChapterAudioSource(getActiveReciter())) || shouldUseChapterAudio(getActiveReciter(), perAyahRep)) {
     const chunks = chunkRangeBySurah(built.queue);
     audioState.chapterChunks = chunks;
     let targetChunkIdx = 0;
@@ -1469,11 +1514,9 @@ export function startRangePlayback(startIdx = 0, loopNum = 1) {
 export function playSingleAyah(surah, ayah, key, openBar = true) {
   unlockAudioForIOS();
   clearChapterEndTimer();
-  audioState.engine = 'everyayah';
-  audioState.chapterChunks = [];
-  audioState.chapterChunkIndex = -1;
-  audioState.chapterData = null;
-  audioState.chapterEndSpec = null;
+  const sNum = Number(surah);
+  const aNum = Number(ayah);
+  const ayahKey = key || `${sNum}:${aNum}`;
   if (openBar && audioDeps.getReaderPage()) {
     audioState.barOpen = true;
     if (!audioDeps.isDesktopDrawerMode()) {
@@ -1481,9 +1524,31 @@ export function playSingleAyah(surah, ayah, key, openBar = true) {
       audioDeps.syncMobileFloatingHud();
     }
   }
+  // If this Surah is already downloaded offline (or we are offline with a chapter reciter), play via offline Blob URL + timestamps!
+  const isOfflineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (isSurahDownloadedOffline(getActiveReciter(), sNum) || (isOfflineNow && getChapterAudioSource(getActiveReciter()))) {
+    const singleItem = {
+      key: ayahKey,
+      surah: sNum,
+      surahName: getSurahName(sNum),
+      ayah: aNum,
+      page: audioDeps.getReaderPage()
+    };
+    audioState.queue = [singleItem];
+    audioState.queueIndex = 0;
+    audioState.rangeLoop = 1;
+    audioState.chapterChunks = chunkRangeBySurah([singleItem]);
+    playChapterChunk(0, 0);
+    return;
+  }
+  audioState.engine = 'everyayah';
+  audioState.chapterChunks = [];
+  audioState.chapterChunkIndex = -1;
+  audioState.chapterData = null;
+  audioState.chapterEndSpec = null;
   audioState.queue = [];
   audioState.queueIndex = -1;
-  _playAyahInternal(Number(surah), Number(ayah), key || `${surah}:${ayah}`, 'ayah', audioDeps.getReaderPage(), true);
+  _playAyahInternal(sNum, aNum, ayahKey, 'ayah', audioDeps.getReaderPage(), true);
 }
 
 export function toggleAudioBar() {
