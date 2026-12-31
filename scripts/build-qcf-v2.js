@@ -13,6 +13,50 @@ const API_BASE = 'https://api.quran.com/api/v4/verses/by_page';
 const CONCURRENCY = 5;
 const MAX_RETRIES = 5;
 
+// Verified 1441H QCF V2 line-break overrides for known Quran.com API line_number typos
+// discovered by full 604-page rendered-width audit (scripts/audit-qcf-v2-widths.js).
+// Every override preserves exact glyph order, ayah keys, and endGlyph attachment.
+const V2_LINE_OVERRIDES = {
+  '2:181': { page: 27, wordIndex: 4, fromLine: 14, toLine: 15, kind: 'move' },       // فَإِنَّمَآ: L14 -> L15
+  '8:6':   { page: 177, wordIndex: 9, fromLine: 11, toLine: 12, kind: 'move' },      // وَهُمْ: L11 -> L12
+  '13:37': { page: 254, wordIndex: 7, fromLine: 7, toLine: 6, kind: 'splitFirst' },  // بَعْدَ مَا (U+FC7F+U+FC80): U+FC7F -> L6, U+FC80 -> L7
+  '29:33': { page: 400, wordIndex: 10, fromLine: 5, toLine: 6, kind: 'move' },       // وَقَالُوا۟: L5 -> L6
+  '36:52': { page: 443, wordIndex: 9, fromLine: 12, toLine: 13, kind: 'move' }       // ٱلرَّحْمَٰنُ: L12 -> L13
+};
+
+function applyV2LineOverride(key, words) {
+  const ov = V2_LINE_OVERRIDES[key];
+  if (!ov) return words;
+  const target = words[ov.wordIndex];
+  if (!target || target.char_type_name === 'end') {
+    throw new Error(`Override ${key}: missing non-end word at index ${ov.wordIndex}`);
+  }
+  if (target.v2_page !== ov.page) {
+    throw new Error(`Override ${key}: expected v2_page=${ov.page}, got ${target.v2_page}`);
+  }
+  if (target.line_number !== ov.fromLine) {
+    // Upstream API may have already corrected it to toLine; allow if already at toLine for 'move'
+    if (ov.kind === 'move' && target.line_number === ov.toLine) return words;
+    throw new Error(`Override ${key}: expected line=${ov.fromLine}, got ${target.line_number}`);
+  }
+  const out = words.slice();
+  if (ov.kind === 'move') {
+    out[ov.wordIndex] = { ...target, line_number: ov.toLine };
+    return out;
+  }
+  if (ov.kind === 'splitFirst') {
+    const cps = [...target.code_v2];
+    if (cps.length < 2) {
+      throw new Error(`Override ${key}: expected multi-glyph compound word at index ${ov.wordIndex}`);
+    }
+    const firstPart = { ...target, line_number: ov.toLine, code_v2: cps[0] };
+    const restPart = { ...target, line_number: ov.fromLine, code_v2: cps.slice(1).join('') };
+    out.splice(ov.wordIndex, 1, firstPart, restPart);
+    return out;
+  }
+  throw new Error(`Unknown override kind: ${ov.kind}`);
+}
+
 function sleep(ms) {
   return new Promise(r => setTimeout(r, ms));
 }
@@ -133,8 +177,9 @@ async function main() {
       let endGlyph = '';
       let endPage = 0;
       let endLine = 0;
+      const adjustedWords = applyV2LineOverride(key, apiVerse.words);
 
-      for (const w of apiVerse.words) {
+      for (const w of adjustedWords) {
         charTypesSeen.add(w.char_type_name);
         if (!w.code_v2) continue;
         if (w.char_type_name === 'end') {

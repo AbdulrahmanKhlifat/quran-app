@@ -1290,7 +1290,7 @@ export function fitMushafToViewport(forceRecalc = false) {
   const mutBarEl = document.getElementById('readerMutBar');
   const mutVisible = Boolean(mutBarEl && mutBarEl.childElementCount && mutBarEl.offsetHeight > 0);
   const flags = [
-    isQcf ? 'qcf-v2-wf2' : (is15Line ? '15l-v4' : 'flow'),
+    isQcf ? 'qcf-v2-wf3' : (is15Line ? '15l-v4' : 'flow'),
     tajweedOn ? 'tj' : '',
     radarOn ? 'rd' : '',
     mutVisible ? (readerMutExpanded ? 'mutX' : 'mut') : '',
