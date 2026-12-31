@@ -9,13 +9,14 @@ import {
 } from './state.js';
 
 import {
-  applyTheme, buildRatingButtonsHtml, checkDailyGoalCelebration, closeDailyQuoteModal,
+  applyPendingSwUpdate, applyTheme, buildRatingButtonsHtml, checkDailyGoalCelebration,
+  checkForAppUpdates, closeDailyQuoteModal,
   closeGuideModal, closeInstallHelp, copyAppLink, cycleDailyQuote, dismissHint,
   dismissOnboardingBanner, getActiveTabName, haptic, initUiModule, isDesktopDrawerMode,
   maybeShowDailyQuoteOnBoot, onboardingQuickPick, onboardingStartReview, openBookmarksView,
   openDailyQuoteModal, openFeedbackLink, openGuideModal, renderGlobalStats,
   resetOnboardingDoneLabel, runNativeInstall, runToastUndo, showToast, splitFirstTwoWords,
-  switchTab, syncDailyQuoteSettingUI, syncFeedbackVisibility, syncHintVisibility, syncWakeLock,
+  switchTab, syncAppVersionUI, syncDailyQuoteSettingUI, syncFeedbackVisibility, syncHintVisibility, syncWakeLock,
   toastWithUndo, toggleDailyQuoteSetting, toggleTheme, triggerPwaInstall
 } from './ui.js';
 
@@ -359,9 +360,9 @@ function safeBootStep(label, fn) {
 if (typeof window !== 'undefined') {
   Object.assign(window, {
     addLibraryCategory, addLibraryItem, addManualMutashabih, adjustReaderFont,
-    advanceAyahQuizReveal, applyBacklogSpread, applyMultiQuickFill, applyPresetRange,
+    advanceAyahQuizReveal, applyBacklogSpread, applyMultiQuickFill, applyPendingSwUpdate, applyPresetRange,
     cancelKhatmahEdit, cancelListenerMode, cancelOfflineAudioDownload, cancelQcfFontsDownload,
-    changeReciter, clearAllOfflineSurahAudio, clearAllQcfFonts, clearDrawerSearch, clearMutLinkTwin,
+    changeReciter, checkForAppUpdates, clearAllOfflineSurahAudio, clearAllQcfFonts, clearDrawerSearch, clearMutLinkTwin,
     clearQuickFillSelection, clearQuranCache, clearReviewDeferrals, closeAyahEditor,
     closeDailyQuoteModal, closeFullMapModal, closeGuideModal, closeInstallHelp, closeListenerSummary,
     closeMobileReaderTray, closeMushafDrawer, closeQuickFill, closeRadarDiffModal, closeReaderMutSheet, closeReaderSheets,
@@ -416,6 +417,7 @@ safeBootStep('initReciterSelect', initReciterSelect);
 safeBootStep('updateStorageUsageUI', updateStorageUsageUI);
 safeBootStep('renderQcfFontManager', renderQcfFontManager);
 safeBootStep('syncDailyQuoteSettingUI', syncDailyQuoteSettingUI);
+safeBootStep('syncAppVersionUI', syncAppVersionUI);
 safeBootStep('syncMushafDrawerA11y', syncMushafDrawerA11y);
 safeBootStep('syncMobileFloatingHud', syncMobileFloatingHud);
 safeBootStep('syncRadarUI', syncRadarUI);

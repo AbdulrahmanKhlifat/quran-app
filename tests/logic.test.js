@@ -1736,3 +1736,46 @@ test('Tajweed Mode glyph repair & Auto-Fit cache separation: U+0672 -> U+0670, c
   assert.ok(mushafSrc.includes("tajweedHtmlOn ? 'tj-on' : (tajweedBarOn ? 'tj-load' : '')"),
     'fitMushafToViewport must separate tj-load (pre-fetch plain fallback) from tj-on (rendered Tajweed HTML)');
 });
+
+test('PWA auto-update architecture: separated caches, network-first app shell, SKIP_WAITING & busy-session deferral', () => {
+  const { run } = loadApp();
+  const root = path.join(__dirname, '..');
+  const swSrc = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const uiSrc = fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8');
+  const stateSrc = fs.readFileSync(path.join(root, 'js/state.js'), 'utf8');
+  const htmlSrc = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+
+  // 1. Version stays synced between sw.js, js/state.js, and index.html badge
+  const swVer = swSrc.match(/const APP_VERSION = '([^']+)'/)?.[1];
+  const stVer = stateSrc.match(/export const APP_VERSION = '([^']+)'/)?.[1];
+  assert.ok(swVer && swVer === stVer, `sw.js (${swVer}) and js/state.js (${stVer}) APP_VERSION must match`);
+  assert.ok(htmlSrc.includes(`id="appVersionBadge"`), 'index.html missing #appVersionBadge');
+  assert.ok(htmlSrc.includes('onclick="checkForAppUpdates()"'), 'index.html missing checkForAppUpdates button');
+
+  // 2. sw.js separates APP_CACHE, STATIC_MEDIA_CACHE, AUDIO_OFFLINE_CACHE, and QCF_FONT_CACHE
+  assert.ok(swSrc.includes('const APP_CACHE = `atqin-app-${APP_VERSION}`'));
+  assert.ok(swSrc.includes("const STATIC_MEDIA_CACHE = 'atqin-media-v1'"));
+  assert.ok(swSrc.includes("const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1'"));
+  assert.ok(swSrc.includes("const QCF_FONT_CACHE = 'atqin-qcf-v2-fonts-v1'"));
+  assert.ok(swSrc.includes("k.startsWith('atqin-app-') || k.startsWith('atqin-cache-')"));
+  assert.ok(swSrc.includes('k !== STATIC_MEDIA_CACHE'));
+
+  // 3. sw.js uses Network-First with 3.5s timeout + cache: 'no-cache' for app shell and supports SKIP_WAITING message
+  assert.ok(swSrc.includes('NETWORK_TIMEOUT_MS = 3500'));
+  assert.ok(swSrc.includes("cache: 'no-cache'"));
+  assert.ok(swSrc.includes("event.data.type === 'SKIP_WAITING'"));
+  assert.ok(!swSrc.includes('.then(() => self.skipWaiting())'), 'install must NOT call unconditional skipWaiting()');
+
+  // 4. js/ui.js registers with updateViaCache: 'none', checks visibilitychange + online, and guards busy sessions
+  assert.ok(uiSrc.includes("updateViaCache: 'none'"));
+  assert.ok(uiSrc.includes("document.addEventListener('visibilitychange'"));
+  assert.ok(uiSrc.includes("window.addEventListener('online'"));
+
+  assert.equal(run('isUserBusyForAutoUpdate({ active: false }, null, { playing: false })'), false);
+  assert.equal(run('isUserBusyForAutoUpdate({ active: true }, null, { playing: false })'), true);
+  assert.equal(run('isUserBusyForAutoUpdate({ active: false }, { mode: "passage" }, { playing: false })'), true);
+  assert.equal(run('isUserBusyForAutoUpdate({ active: false }, null, { playing: true })'), true);
+  assert.equal(run('shouldAutoReloadOnSwControllerChange(false, false)'), false);
+  assert.equal(run('shouldAutoReloadOnSwControllerChange(true, false)'), true);
+  assert.equal(run('shouldAutoReloadOnSwControllerChange(true, true)'), false);
+});

@@ -7,6 +7,9 @@ import {
   state,
   setState,
   isDemoMode,
+  APP_VERSION,
+  APP_CACHE_PREFIX,
+  LEGACY_CACHE_PREFIX,
   HINTS_STORAGE_KEY,
   appStateVersion,
   dirtyTabs,
@@ -409,11 +412,12 @@ export function toastWithUndo(msg, before) {
 
 let _toastUndoFn = null;
 let _toastTimer = null;
-export function showToast(msg, undoFn = null, duration = 2600) {
+export function showToast(msg, undoFn = null, duration = 2600, actionLabel = 'تراجع') {
   const el = document.getElementById('toast');
+  if (!el) return;
   _toastUndoFn = typeof undoFn === 'function' ? undoFn : null;
   if (_toastUndoFn) {
-    el.innerHTML = `<span class="toast-msg">${escapeHtml(msg)}</span><button type="button" class="toast-undo" onclick="runToastUndo()">تراجع</button>`;
+    el.innerHTML = `<span class="toast-msg">${escapeHtml(msg)}</span><button type="button" class="toast-undo" onclick="runToastUndo()">${escapeHtml(actionLabel || 'تراجع')}</button>`;
     duration = Math.max(duration, 4200);
   } else {
     el.innerHTML = `<span class="toast-msg">${escapeHtml(msg)}</span>`;
@@ -1130,6 +1134,171 @@ export function bindGlobalKeyboardShortcuts() {
   });
 
 }
+const SW_UPDATE_THROTTLE_MS = 5 * 60 * 1000;
+let _swRegistration = null;
+let _pendingWaitingSw = null;
+let _swReloading = false;
+let _swHadInitialController = false;
+let _lastSwUpdateCheckAt = 0;
+
+export function isUserBusyForAutoUpdate(
+  listener = uiDeps.getListenerSession?.(),
+  quiz = uiDeps.getQuizState?.(),
+  audio = uiDeps.getAudioState?.()
+) {
+  return Boolean(listener?.active || quiz || audio?.playing);
+}
+
+export function shouldAutoReloadOnSwControllerChange(hadInitialController, alreadyReloading) {
+  return Boolean(hadInitialController && !alreadyReloading);
+}
+
+export function syncAppVersionUI() {
+  const badge = document.getElementById('appVersionBadge');
+  if (badge) badge.textContent = APP_VERSION;
+}
+
+export function applyPendingSwUpdate() {
+  const waiting = _pendingWaitingSw || _swRegistration?.waiting;
+  if (waiting) {
+    try {
+      waiting.postMessage({ type: 'SKIP_WAITING' });
+      return true;
+    } catch { }
+  }
+  return false;
+}
+
+function handleWaitingServiceWorker(worker) {
+  if (!worker) return;
+  _pendingWaitingSw = worker;
+  if (!navigator.serviceWorker?.controller) return;
+  if (!isUserBusyForAutoUpdate()) {
+    applyPendingSwUpdate();
+  } else {
+    showToast('يتوفر تحديث جديد — اضغط للتحديث', applyPendingSwUpdate, 15000, 'تحديث');
+  }
+}
+
+function watchSwRegistration(reg) {
+  if (!reg) return;
+  _swRegistration = reg;
+  if (reg.waiting && navigator.serviceWorker?.controller) {
+    handleWaitingServiceWorker(reg.waiting);
+  }
+  reg.addEventListener('updatefound', () => {
+    const installing = reg.installing;
+    if (!installing) return;
+    installing.addEventListener('statechange', () => {
+      if (installing.state === 'installed' && navigator.serviceWorker?.controller) {
+        handleWaitingServiceWorker(installing);
+      }
+    });
+  });
+}
+
+function requestSwUpdateCheck(force = false) {
+  if (!_swRegistration) return Promise.resolve();
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve();
+  const now = Date.now();
+  if (!force && (now - _lastSwUpdateCheckAt) < SW_UPDATE_THROTTLE_MS) return Promise.resolve();
+  _lastSwUpdateCheckAt = now;
+  try {
+    return Promise.resolve(_swRegistration.update()).catch(() => {});
+  } catch {
+    return Promise.resolve();
+  }
+}
+
+async function clearAppShellCachesOnly() {
+  if (typeof caches === 'undefined') return 0;
+  const keys = await caches.keys();
+  const targets = keys.filter((k) => k.startsWith(APP_CACHE_PREFIX) || k.startsWith(LEGACY_CACHE_PREFIX));
+  await Promise.all(targets.map((k) => caches.delete(k)));
+  return targets.length;
+}
+
+export async function checkForAppUpdates() {
+  const btn = document.getElementById('checkUpdatesBtn');
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    showToast('أنت غير متصل بالإنترنت حالياً');
+    return;
+  }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'جاري التحقق...';
+  }
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = _swRegistration || await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        _swRegistration = reg;
+        _lastSwUpdateCheckAt = Date.now();
+        await reg.update().catch(() => {});
+
+        // Wait briefly if a new SW just began installing during reg.update()
+        if (reg.installing && !reg.waiting) {
+          await new Promise((resolve) => {
+            const w = reg.installing;
+            if (!w) { resolve(); return; }
+            const timer = setTimeout(resolve, 6000);
+            w.addEventListener('statechange', () => {
+              if (w.state === 'installed' || w.state === 'activated' || w.state === 'redundant') {
+                clearTimeout(timer);
+                resolve();
+              }
+            });
+          });
+        }
+
+        if (reg.waiting) {
+          _pendingWaitingSw = reg.waiting;
+          _swHadInitialController = true;
+          showToast('تم العثور على تحديث — جاري التطبيق...');
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          setTimeout(() => {
+            if (!_swReloading) {
+              _swReloading = true;
+              window.location.reload();
+            }
+          }, 1800);
+          return;
+        }
+      }
+    }
+
+    // Double-check live sw.js version on server (bypasses HTTP cache completely)
+    let serverVersion = '';
+    try {
+      const res = await fetch('./sw.js', { cache: 'no-store' });
+      if (res && res.ok) {
+        const txt = await res.text();
+        const m = txt.match(/APP_VERSION\s*=\s*['"]([^'"]+)['"]/);
+        if (m) serverVersion = m[1];
+      }
+    } catch { }
+
+    if (serverVersion && serverVersion !== APP_VERSION) {
+      await clearAppShellCachesOnly();
+      showToast(`يتوفر إصدار جديد (${serverVersion}) — جاري التحديث...`);
+      setTimeout(() => {
+        _swReloading = true;
+        window.location.reload();
+      }, 350);
+      return;
+    }
+
+    showToast(`أنت على أحدث إصدار بالفعل (${APP_VERSION})`);
+  } catch {
+    showToast('تعذر التحقق من التحديثات حالياً');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'التحقق من وجود تحديثات';
+    }
+  }
+}
+
 let _pwaListenersBound = false;
 export function bindPwaAndSwListeners() {
   if (_pwaListenersBound || typeof window === 'undefined') return;
@@ -1147,25 +1316,39 @@ export function bindPwaAndSwListeners() {
     showInstallHelp('ابحث عن أيقونة «أتقن» في جهازك. إن لم تظهر خلال دقيقة فافتح الرابط في Chrome وثبّته منه.');
   });
 
-
   window.addEventListener('load', () => setInstallButton(!isStandalone()));
 
   if ('serviceWorker' in navigator) {
-    const hadController = Boolean(navigator.serviceWorker.controller);
-    let swReloaded = false;
+    _swHadInitialController = Boolean(navigator.serviceWorker.controller);
+    _swReloading = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadController || swReloaded) return;
-      swReloaded = true;
+      if (!_swHadInitialController) {
+        // First-time SW claim: never double-reload on initial visit, then track future updates
+        _swHadInitialController = true;
+        return;
+      }
+      if (!shouldAutoReloadOnSwControllerChange(_swHadInitialController, _swReloading)) return;
+      _swReloading = true;
       try { window.location.reload(); } catch { }
     });
-    window.addEventListener('load', () => {
+
+    const registerSw = () => {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
-        .then((reg) => { try { reg.update(); } catch { } })
+        .then((reg) => {
+          watchSwRegistration(reg);
+          requestSwUpdateCheck(true);
+        })
         .catch(() => { });
+    };
+    if (document.readyState === 'complete') registerSw();
+    else window.addEventListener('load', registerSw, { once: true });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') requestSwUpdateCheck(false);
+    });
+    window.addEventListener('online', () => {
+      requestSwUpdateCheck(true);
     });
   }
-
-
-  // ========================
 }
 
