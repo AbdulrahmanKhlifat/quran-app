@@ -6904,3 +6904,399 @@ body.mushaf-focus-mode #wirdGradePrompt,
   flex-shrink: 0;
   opacity: 0.9;
 }
+
+/* =========================================================
+   TAB 2 REDESIGN: DUAL-WIRD HUB (ورد المراجعة | ورد القراءة)
+   ========================================================= */
+.wird-tab-hero {
+  margin-bottom: 10px;
+}
+.wird-segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+.wird-seg-btn {
+  min-height: 44px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 160ms, color 160ms, box-shadow 160ms;
+}
+.wird-seg-btn.active {
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: 0 2px 8px rgba(15, 36, 28, 0.08);
+}
+[data-theme="dark"] .wird-seg-btn.active {
+  color: #4bd09a;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+.wird-hero-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 14px 15px;
+  margin-bottom: 12px;
+}
+.wird-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wird-hero-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.wird-hero-title {
+  font-weight: 900;
+  font-size: 0.96rem;
+  color: var(--text);
+}
+.wird-hero-counter {
+  font-size: 0.78rem;
+  padding: 4px 10px;
+  font-variant-numeric: tabular-nums;
+}
+.wird-settings-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+.wird-plan-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-border);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.wird-plan-chip-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.wird-chip-link {
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  min-height: 30px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--primary);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.wird-chip-link.is-danger {
+  color: var(--weak);
+}
+
+/* Compact Single-Line Review Rows */
+.review-compact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.review-compact-row {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 10px 12px;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+.review-compact-row.is-expanded {
+  border-color: var(--primary-border);
+  box-shadow: 0 3px 12px rgba(15, 76, 58, 0.08);
+}
+.review-row-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.review-row-info {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+}
+.review-row-title {
+  font-weight: 800;
+  font-size: 0.88rem;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.review-row-tag {
+  font-size: 0.7rem;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+.review-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.review-read-btn {
+  min-height: 36px;
+  padding: 5px 12px;
+  font-size: 0.78rem;
+}
+.review-grade-toggle {
+  min-height: 36px;
+  padding: 5px 10px;
+  font-size: 0.76rem;
+}
+.review-row-drawer {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+.review-row-meta {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.review-row-meta.is-mut {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* Bottom Sheet Modals (Tab 2 Settings & Reading Wird) */
+@media (max-width: 767px) {
+  .modal-backdrop.bottom-sheet-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal.bottom-sheet-modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: 86vh;
+    max-height: 86dvh;
+    border-radius: 20px 20px 0 0;
+    margin: 0;
+    padding-bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  }
+}
+.wird-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.wird-sheet-section {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.wird-sheet-section-title {
+  font-weight: 900;
+  font-size: 0.88rem;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+.wird-sheet-fold {
+  border-top: none;
+  padding-top: 0;
+}
+.khatmah-chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+
+/* Reading Wird (ورد القراءة) Setup & Active Card */
+.rw-setup-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rw-setup-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 900;
+  color: var(--text);
+}
+.rw-config-form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.rw-mode-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.rw-mode-btn {
+  min-height: 40px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.rw-mode-btn.active {
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: 0 1px 6px rgba(15, 36, 28, 0.08);
+}
+[data-theme="dark"] .rw-mode-btn.active {
+  color: #4bd09a;
+}
+.rw-field-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rw-input-lbl {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.rw-start-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rw-range-box {
+  background: var(--mushaf-paper);
+  border: 1px solid var(--mushaf-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.rw-range-pages {
+  font-size: 1.24rem;
+  font-weight: 900;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="dark"] .rw-range-pages {
+  color: #4bd09a;
+}
+.rw-range-surahs {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.rw-range-sub {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.rw-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rw-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.rw-cta-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rw-mark-done-btn {
+  width: 100%;
+  min-height: 44px;
+  font-size: 0.82rem;
+}
+
+/* Distraction-Free Reading Wird Session inside Mushaf */
+body.reading-wird-active #readerStatusBtns,
+body.reading-wird-active #wirdGradePrompt,
+body.reading-wird-active #wirdSessionBar,
+body.reading-wird-active #mobileGradeTrayBtn {
+  display: none !important;
+}
+.reading-wird-session-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 12px;
+  min-height: 32px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--primary-border);
+  box-shadow: 0 3px 10px rgba(15, 36, 28, 0.1);
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--primary);
+  white-space: nowrap;
+  margin: 6px auto 0;
+  max-width: 420px;
+}
+[data-theme="dark"] .reading-wird-session-bar {
+  color: #4bd09a;
+}
+.rw-session-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 1023px) {
+  body.tab-mushaf-active.reading-wird-active:not(.mushaf-focus-mode):not(.listener-fullscreen) #readerBody {
+    padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px));
+  }
+  body.tab-mushaf-active.reading-wird-active:not(.listener-fullscreen) .reading-wird-session-bar {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(114px + env(safe-area-inset-bottom, 0px));
+    z-index: 28;
+    width: auto;
+    max-width: calc(100vw - 24px);
+    margin: 0;
+    transition: opacity 200ms ease, transform 200ms ease;
+  }
+  body.tab-mushaf-active.reading-wird-active.mushaf-focus-mode:not(.listener-fullscreen) .reading-wird-session-bar,
+  body.mobile-sheet-open .reading-wird-session-bar {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transform: translateX(-50%) translateY(140%);
+  }
+}

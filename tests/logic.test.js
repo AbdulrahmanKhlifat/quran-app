@@ -1807,3 +1807,122 @@ test('Uthmanic HAFS display adapter for Quiz/Radar/Search/Tafsir snippets: open 
   assert.ok(/\.passage-reveal-box\s*\{[^}]*KFGQPC Uthmanic Script HAFS/.test(cssSrc), '.passage-reveal-box must use KFGQPC Uthmanic Script HAFS');
   assert.ok(/\.quiz-ayah-box\s*\{[^}]*KFGQPC Uthmanic Script HAFS/.test(cssSrc), '.quiz-ayah-box must use KFGQPC Uthmanic Script HAFS');
 });
+
+test('Tab 2 Dual-Wird Hub: 20÷5=4 distribution math, re-run clears stale deferrals, unified counters & independent Reading Wird', () => {
+  const { run } = loadApp();
+
+  // 1. Distributing 20 memorized pages over 5 days -> strictly 4 pages today + 4/day across days 1..5 (even if recently mastered!)
+  const dist20 = run(`(() => {
+    const t = todayStr();
+    const yesterday = dateOffsetStr(1);
+    for (let p = 1; p <= 20; p++) {
+      state.pages[String(p)] = { status: p === 1 ? 'shaky' : 'mastered', note: '', lastReviewed: yesterday };
+    }
+    const plan1 = applyBacklogSpread(5, 'memorized');
+    const q1 = buildReviewQueue();
+    const sum1 = getTodayReviewSummary();
+    const bucketSizes = plan1.buckets.map(b => b.length);
+
+    // 2. Re-running distribution over 5 days clears previous deferrals cleanly (NEVER shrinks to 1 page!)
+    const plan2 = applyBacklogSpread(5, 'memorized');
+    const q2 = buildReviewQueue();
+    const sum2 = getTodayReviewSummary();
+    return {
+      keep1: plan1.keepTodayCount,
+      q1Len: q1.length,
+      sum1: { goal: sum1.goal, doneToday: sum1.doneToday, remaining: sum1.remaining },
+      bucketSizes,
+      keep2: plan2.keepTodayCount,
+      q2Len: q2.length,
+      sum2: { goal: sum2.goal, doneToday: sum2.doneToday, remaining: sum2.remaining }
+    };
+  })()`);
+  assert.equal(dist20.keep1, 4);
+  assert.equal(dist20.q1Len, 4);
+  assert.deepEqual(dist20.bucketSizes, [4, 4, 4, 4, 4]);
+  assert.deepEqual(dist20.sum1, { goal: 4, doneToday: 0, remaining: 4 });
+  assert.equal(dist20.keep2, 4);
+  assert.equal(dist20.q2Len, 4);
+  assert.deepEqual(dist20.sum2, { goal: 4, doneToday: 0, remaining: 4 });
+
+  // 3. Re-running 'due' distribution also ignores old deferrals (20 due pages ÷ 5 days = 4 today both times!)
+  const distDue = run(`(() => {
+    state = defaultState();
+    const old = dateOffsetStr(40);
+    for (let p = 1; p <= 20; p++) {
+      state.pages[String(p)] = { status: 'shaky', note: '', lastReviewed: old };
+    }
+    applyBacklogSpread(5, 'due');
+    const len1 = buildReviewQueue().length;
+    applyBacklogSpread(5, 'due');
+    const len2 = buildReviewQueue().length;
+    return { len1, len2 };
+  })()`);
+  assert.equal(distDue.len1, 4);
+  assert.equal(distDue.len2, 4);
+
+  // 4. Unified getTodayReviewSummary() prevents 1/21 vs 10 mismatch (1 done + 10 due with target 21 -> goal 11, remaining 10)
+  const unified = run(`(() => {
+    state = defaultState();
+    state.settings.dailyTarget = 21;
+    const t = todayStr();
+    const old = dateOffsetStr(5);
+    state.dailyLog[t] = [1];
+    state.pages['1'] = { status: 'mastered', note: '', lastReviewed: t };
+    for (let p = 2; p <= 11; p++) {
+      state.pages[String(p)] = { status: 'shaky', note: '', lastReviewed: old };
+    }
+    const s = getTodayReviewSummary();
+    return { goal: s.goal, doneToday: s.doneToday, remaining: s.remaining, sessionLen: s.sessionPages.length };
+  })()`);
+  assert.deepEqual(unified, { goal: 11, doneToday: 1, remaining: 10, sessionLen: 10 });
+
+  // 5. Reading Wird math: fixed pages/day, Khatmah-in-N-days, extra pages beyond target, page 604 completion & legacy backup import
+  const rwTest = run(`(() => {
+    const daysPace = computeReadingDailyPages('days', 20, 30, 1); // ceil(604 / 30) = 21
+    const daysPaceMid = computeReadingDailyPages('days', 20, 10, 505); // ceil(100 / 10) = 10
+
+    const rw = defaultReadingWird();
+    rw.enabled = true;
+    rw.mode = 'pages';
+    rw.pagesPerDay = 20;
+    rw.currentPage = 21;
+    const s0 = getReadingWirdSummary(rw, '2026-12-31');
+
+    // Read 22 pages (2 extra pages past today's 20-page quota: 21 -> 43)
+    const progExtra = recordReadingWirdPageProgress(rw, 43, { today: '2026-12-31' });
+    const sAfterExtra = getReadingWirdSummary(rw, '2026-12-31');
+    const sTomorrow = getReadingWirdSummary(rw, '2027-01-01');
+
+    // Reaching & completing page 604 increments completedKhatmahs and resets to page 1
+    rw.currentPage = 600;
+    rw.lastReadDate = '2027-01-02';
+    rw.todayStartPage = 600;
+    rw.todayPagesRead = 0;
+    const fin = recordReadingWirdPageProgress(rw, 604, { today: '2027-01-02', completeFinalPage: true });
+
+    // Legacy backup JSON without readingWird imports cleanly with defaultReadingWird()
+    const legacySan = sanitizeBackup({ pages: { '1': { status: 'mastered', note: '', lastReviewed: '2026-12-30' } } });
+
+    return {
+      daysPace,
+      daysPaceMid,
+      s0: { start: s0.todayStart, end: s0.todayEnd, rem: s0.remainingToday, pct: s0.khatmahPct },
+      progExtra,
+      sAfterExtra: { doneToday: sAfterExtra.doneToday, isDoneToday: sAfterExtra.isDoneToday, cur: sAfterExtra.currentPage },
+      sTomorrow: { start: sTomorrow.todayStart, end: sTomorrow.todayEnd, doneToday: sTomorrow.doneToday },
+      fin: { khatmahCompleted: fin.khatmahCompleted, currentPage: rw.currentPage, completedKhatmahs: rw.completedKhatmahs },
+      legacyRwEnabled: legacySan.readingWird.enabled,
+      legacyRwCur: legacySan.readingWird.currentPage
+    };
+  })()`);
+  assert.equal(rwTest.daysPace, 21);
+  assert.equal(rwTest.daysPaceMid, 10);
+  assert.deepEqual(rwTest.s0, { start: 21, end: 40, rem: 20, pct: 3 });
+  assert.equal(rwTest.progExtra.advancedBy, 22);
+  assert.deepEqual(rwTest.sAfterExtra, { doneToday: 22, isDoneToday: true, cur: 43 });
+  assert.deepEqual(rwTest.sTomorrow, { start: 43, end: 62, doneToday: 0 });
+  assert.deepEqual(rwTest.fin, { khatmahCompleted: true, currentPage: 1, completedKhatmahs: 1 });
+  assert.equal(rwTest.legacyRwEnabled, false);
+  assert.equal(rwTest.legacyRwCur, 1);
+});

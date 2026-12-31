@@ -81,6 +81,7 @@ let uiDeps = {
   applyPresetRange: () => { },
   applyPreset110: () => { },
   buildReviewQueue: () => [],
+  getTodayReviewSummary: () => ({ remaining: 0, dueTodayCount: 0, goal: 10, doneToday: 0 }),
   openPageReader: async () => { },
   renderAll: () => { },
   renderUnitModal: () => { },
@@ -116,6 +117,8 @@ let uiDeps = {
   closeFullMapModal: () => { },
   closeUnitModal: () => { },
   closeQuickFill: () => { },
+  closeReviewSettingsSheet: () => { },
+  closeReadingWirdSettings: () => { },
   getListenerCounts: () => ({ total: 0 }),
   openListenerSummary: () => { },
   cancelListenerMode: () => { },
@@ -572,7 +575,8 @@ export function renderGlobalStats() {
   }
   const bmMap = getBookmarksCountMap();
   const bmCount = getBookmarksArray().length;
-  const dueCount = uiDeps.buildReviewQueue(bmMap).length;
+  const revSummary = uiDeps.getTodayReviewSummary(bmMap);
+  const dueCount = revSummary ? revSummary.remaining : uiDeps.buildReviewQueue(bmMap).length;
   const { streak } = getStreakData();
   const streakUnit = streak === 1 ? 'يوم' : streak === 2 ? 'يومان' : (streak >= 3 && streak <= 10) || streak === 0 ? 'أيام' : 'يوماً';
 
@@ -878,6 +882,8 @@ export function closeTopLayer() {
   else if (isOpen('fullMapModal')) uiDeps.closeFullMapModal();
   else if (isOpen('unitModal')) uiDeps.closeUnitModal();
   else if (isOpen('quickFillModal')) uiDeps.closeQuickFill();
+  else if (isOpen('reviewSettingsModal')) uiDeps.closeReviewSettingsSheet();
+  else if (isOpen('readingWirdModal')) uiDeps.closeReadingWirdSettings();
   else if (!isDesktopDrawerMode() && uiDeps.getMushafDrawerOpen()) uiDeps.closeMushafDrawer();
   else if (uiDeps.getReaderToolsOpen()) uiDeps.closeReaderToolsSheet();
   else if (uiDeps.getReaderMutSheetOpen()) uiDeps.closeReaderMutSheet();
@@ -900,7 +906,9 @@ export const MODAL_Z_ORDER = [
   'shareCardModal',
   'fullMapModal',
   'unitModal',
-  'quickFillModal'
+  'quickFillModal',
+  'reviewSettingsModal',
+  'readingWirdModal'
 ];
 
 export function getActiveTopDialog() {

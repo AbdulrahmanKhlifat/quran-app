@@ -8,7 +8,7 @@ export const QURAN_CACHE_KEY = 'miqyas_quran_page_cache_v2';
 export const TAJWEED_CACHE_KEY = 'miqyas_tajweed_cache_v2';
 export const LAST_PAGE_KEY = 'miqyas_last_page_v1';
 export const HINTS_STORAGE_KEY = 'atqin_hints_v1';
-export const APP_VERSION = 'v73';
+export const APP_VERSION = 'v74';
 export const APP_CACHE_PREFIX = 'atqin-app-';
 export const LEGACY_CACHE_PREFIX = 'atqin-cache-';
 export const STATIC_MEDIA_CACHE = 'atqin-media-v1';
@@ -180,6 +180,84 @@ export function clampSettingInt(rawValue, min, max, fallback) {
   return Math.min(max, Math.max(min, parsed));
 }
 
+export function defaultReadingWird() {
+  return {
+    enabled: false,
+    mode: 'pages',
+    pagesPerDay: 20,
+    targetDays: 30,
+    currentPage: 1,
+    completedKhatmahs: 0,
+    lastReadDate: '',
+    todayStartPage: 1,
+    todayPagesRead: 0,
+    history: {}
+  };
+}
+
+export function sanitizeReadingWird(raw) {
+  const def = defaultReadingWird();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return def;
+  const isDay = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+  const mode = raw.mode === 'days' ? 'days' : 'pages';
+  const pagesPerDay = clampSettingInt(raw.pagesPerDay, 1, 604, def.pagesPerDay);
+  const targetDays = clampSettingInt(raw.targetDays, 1, 365, def.targetDays);
+  const currentPage = clampSettingInt(raw.currentPage, 1, 604, def.currentPage);
+  const completedKhatmahs = clampSettingInt(raw.completedKhatmahs, 0, 999, 0);
+  const lastReadDate = isDay(raw.lastReadDate) ? raw.lastReadDate : '';
+  const todayStartPage = clampSettingInt(raw.todayStartPage, 1, 604, currentPage);
+  const todayPagesRead = clampSettingInt(raw.todayPagesRead, 0, 604, 0);
+  const history = {};
+  if (raw.history && typeof raw.history === 'object' && !Array.isArray(raw.history)) {
+    Object.entries(raw.history).forEach(([k, v]) => {
+      if (isDay(k)) {
+        const n = clampSettingInt(v, 0, 604, 0);
+        if (n > 0) history[k] = n;
+      }
+    });
+  }
+  return {
+    enabled: Boolean(raw.enabled),
+    mode,
+    pagesPerDay,
+    targetDays,
+    currentPage,
+    completedKhatmahs,
+    lastReadDate,
+    todayStartPage,
+    todayPagesRead,
+    history
+  };
+}
+
+export function sanitizeReviewSpreadPlan(raw, today = todayStr()) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const isDay = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+  const days = clampSettingInt(raw.days, 2, 60, 0);
+  const pagesPerDay = clampSettingInt(raw.pagesPerDay, 1, 604, 0);
+  const totalPages = clampSettingInt(raw.totalPages, 1, 604, 0);
+  const startDate = isDay(raw.startDate) ? raw.startDate : '';
+  const endDate = isDay(raw.endDate) ? raw.endDate : '';
+  if (!days || !pagesPerDay || !totalPages || !startDate) return null;
+  if (endDate && endDate < today) return null;
+  const scope = raw.scope === 'memorized' ? 'memorized' : 'due';
+  const schedule = {};
+  if (raw.schedule && typeof raw.schedule === 'object' && !Array.isArray(raw.schedule)) {
+    Object.entries(raw.schedule).forEach(([p, d]) => {
+      if (isPageNumber(Number(p)) && isDay(d)) schedule[String(Number(p))] = d;
+    });
+  }
+  return {
+    days,
+    totalPages,
+    pagesPerDay,
+    scope,
+    startDate,
+    endDate: endDate || dateAddDays(startDate, days - 1),
+    ...(Object.keys(schedule).length ? { schedule } : {})
+  };
+}
+
 // --- Default state, load, repair, backup sanitize & merge ---
 export function defaultState() {
   return {
@@ -206,7 +284,9 @@ export function defaultState() {
     },
     dailyLog: {},
     reviewDeferrals: {},
+    reviewSpreadPlan: null,
     khatmahPlan: null,
+    readingWird: defaultReadingWird(),
     readingRibbon: null,
     offlineAudioMeta: {}
   };
@@ -241,7 +321,9 @@ export function loadState() {
       ayahBookmarks: parsed.ayahBookmarks && typeof parsed.ayahBookmarks === 'object' ? parsed.ayahBookmarks : {},
       dailyLog: parsed.dailyLog || {},
       reviewDeferrals: pruneExpiredDeferrals(parsed.reviewDeferrals, todayStr()),
+      reviewSpreadPlan: sanitizeReviewSpreadPlan(parsed.reviewSpreadPlan, todayStr()),
       khatmahPlan: (parsed.khatmahPlan && typeof parsed.khatmahPlan === 'object') ? parsed.khatmahPlan : null,
+      readingWird: sanitizeReadingWird(parsed.readingWird),
       readingRibbon: (parsed.readingRibbon && typeof parsed.readingRibbon === 'object') ? parsed.readingRibbon : null,
       offlineAudioMeta: (parsed.offlineAudioMeta && typeof parsed.offlineAudioMeta === 'object') ? parsed.offlineAudioMeta : {}
     };
@@ -312,6 +394,8 @@ export function sanitizeBackup(data) {
     if (isDay(k) && Array.isArray(list)) out.dailyLog[k] = [...new Set(list.map(Number).filter(isPageNumber))];
   });
   out.reviewDeferrals = pruneExpiredDeferrals(data.reviewDeferrals, todayStr());
+  out.reviewSpreadPlan = sanitizeReviewSpreadPlan(data.reviewSpreadPlan, todayStr());
+  out.readingWird = sanitizeReadingWird(data.readingWird);
   if (isObj(data.khatmahPlan) && isDay(data.khatmahPlan.startDate) && isDay(data.khatmahPlan.targetDate)) {
     out.khatmahPlan = {
       startDate: data.khatmahPlan.startDate,
@@ -360,6 +444,9 @@ export function mergeBackup(cur, inc) {
   inc.mutashabihat.forEach(m => {
     if (!cur.mutashabihat.some(x => x.p1 === m.p1 && x.p2 === m.p2 && normalizeAr(x.note) === normalizeAr(m.note))) cur.mutashabihat.push(m);
   });
+  if (inc.readingWird?.enabled && (!cur.readingWird?.enabled || (inc.readingWird.lastReadDate || '') > (cur.readingWird.lastReadDate || ''))) {
+    cur.readingWird = sanitizeReadingWird(inc.readingWird);
+  }
 }
 
 // --- Live shared state & dirty-tab tracking ---

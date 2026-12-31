@@ -772,6 +772,17 @@
             </div>
           </div>
 
+          <!-- Slim Reading Wird Pill Bar (shown ONLY during independent Reading Wird session) -->
+          <div class="reading-wird-session-bar" id="readingWirdSessionBar" style="display:none;" role="region"
+            aria-label="جلسة ورد القراءة">
+            <span class="rw-session-label" id="readingWirdSessionLabel">ورد القراءة: 0 / 20</span>
+            <div class="rw-session-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="readingWirdKhatmahDoneBtn" hidden
+                onclick="finishReadingWirdKhatmahFromMushaf()">أتممت الختمة ✓</button>
+              <button type="button" class="wird-link-btn" onclick="endReadingWirdSession(true)">إنهاء</button>
+            </div>
+          </div>
+
           <!-- Minimal Multi-Page Bottom Navigation (shown only in Listener Mode) -->
           <div class="listener-bottom-nav" id="listenerBottomNav" style="display:none;">
             <button type="button" class="btn btn-outline btn-sm" id="listenerPrevBtn" onclick="navigateListenerPage(-1)"
@@ -784,64 +795,63 @@
       </div>
     </section>
 
-    <!-- TAB 2: SMART REVIEW -->
+    <!-- TAB 2: DUAL-WIRD HUB (ورد المراجعة | ورد القراءة) -->
     <section class="view-section" id="tab-review">
-      <div class="section-hero">
+      <div class="section-hero wird-tab-hero">
         <div>
           <h2>ورد اليوم</h2>
-          <p>اقرأ الصفحة ثم قيّم حفظك لها.</p>
+          <p>مراجعة محفوظك وتلاوتك اليومية في مكان واحد هادئ.</p>
         </div>
-        <span class="tag tag-m" style="font-size:0.8rem;padding:6px 12px;" id="reviewDoneBadge">أنجزت اليوم: 0
-          صفحة</span>
       </div>
 
-      <div class="first-hint" id="hint-review" style="display:none;">
-        <span>افتح الصفحة وسمّعها، ثم اختر تقييمك لتحديد موعد مراجعتها القادم تلقائياً.</span>
-        <button type="button" class="first-hint-close" onclick="dismissHint('review')"
-          aria-label="إخفاء التلميح">×</button>
+      <!-- Top Segmented Control -->
+      <div class="wird-segmented" role="tablist" aria-label="اختر نوع الورد">
+        <button type="button" class="wird-seg-btn active" id="wirdSegReview" role="tab" aria-selected="true"
+          aria-controls="wirdPanelReview" onclick="setWirdSubTab('review')">ورد المراجعة</button>
+        <button type="button" class="wird-seg-btn" id="wirdSegReading" role="tab" aria-selected="false"
+          aria-controls="wirdPanelReading" onclick="setWirdSubTab('reading')">ورد القراءة</button>
       </div>
 
-      <div id="reviewWirdStartWrap"></div>
-      <div id="reviewBacklogCard"></div>
-
-      <div class="card">
-        <div class="seg-bar" style="height:10px;">
-          <div class="seg-m" id="dailyProgressBar" style="width:0%"></div>
+      <!-- SUB-TAB 1: REVIEW WIRD (ورد المراجعة) -->
+      <div id="wirdPanelReview" role="tabpanel" aria-labelledby="wirdSegReview">
+        <div class="first-hint" id="hint-review" style="display:none;">
+          <span>افتح الصفحة وسمّعها، ثم قيّم حفظك لتحديد موعد مراجعتها القادم تلقائياً.</span>
+          <button type="button" class="first-hint-close" onclick="dismissHint('review')"
+            aria-label="إخفاء التلميح">×</button>
         </div>
-        <details class="fold">
-          <summary>إعدادات وردي اليومي</summary>
-          <div class="grid-2" style="margin-top:10px;">
-            <div>
-              <label for="dailyTargetInput" style="font-size:0.8rem;font-weight:700;color:var(--muted);">هدف المراجعة
-                اليومي (صفحات)</label>
-              <input type="number" id="dailyTargetInput" class="input" style="width:100%;margin-top:5px;" min="1"
-                max="100" onchange="updateSettings()" />
+
+        <!-- Single Unified Hero Summary Card -->
+        <div class="card wird-hero-card">
+          <div class="wird-hero-top">
+            <div class="wird-hero-title-group">
+              <span class="wird-hero-title">ورد المراجعة اليومي</span>
+              <span class="tag tag-m wird-hero-counter" id="reviewDoneBadge">أنجزت 0 / 10</span>
             </div>
-            <div>
-              <label for="staleDaysInput" style="font-size:0.8rem;font-weight:700;color:var(--muted);">مراجعة الصفحة
-                المتقنة كل (أيام)</label>
-              <input type="number" id="staleDaysInput" class="input" style="width:100%;margin-top:5px;" min="3"
-                max="120" onchange="updateSettings()" />
-            </div>
+            <button type="button" class="icon-btn wird-settings-btn" id="reviewSettingsBtn"
+              onclick="openReviewSettingsSheet()" aria-label="إعدادات الورد والتوزيع"
+              title="إعدادات الورد والتوزيع">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" />
+                <path
+                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+            </button>
           </div>
-          <p class="help-text">الترتيب التلقائي: الضعيفة، ثم التي تحتاج تثبيت، ثم الآيات المعلّمة، ثم المتأخرة.</p>
-          <div id="reviewDeferralNotice"></div>
-        </details>
+          <div class="seg-bar" style="height:9px;">
+            <div class="seg-m" id="dailyProgressBar" style="width:0%"></div>
+          </div>
+          <div id="reviewActivePlanChip"></div>
+          <div id="reviewWirdStartWrap"></div>
+        </div>
+
+        <div id="reviewBacklogCard"></div>
+        <div id="reviewGoalBanner"></div>
+        <div id="reviewQueueList"></div>
       </div>
 
-      <!-- Target-Date Khatmah / Revision Planner (Collapsible) -->
-      <details class="card fold khatmah-fold" id="khatmahPlannerFold">
-        <summary>
-          <span class="khatmah-summary-wrap">
-            <span>مخطط الختمة والمراجعة</span>
-            <span class="khatmah-summary-pill" id="khatmahSummaryPill" style="display:none;"></span>
-          </span>
-        </summary>
-        <div id="khatmahPlannerBody"></div>
-      </details>
-
-      <div id="reviewGoalBanner"></div>
-      <div id="reviewQueueList"></div>
+      <!-- SUB-TAB 2: READING WIRD (ورد القراءة) -->
+      <div id="wirdPanelReading" role="tabpanel" aria-labelledby="wirdSegReading" hidden></div>
     </section>
 
     <!-- TAB 3: SMART EXAMINER -->
@@ -1187,7 +1197,7 @@
           style="border-top:1px solid var(--border);padding-top:12px;margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span class="help-text" style="margin:0;font-weight:700;color:var(--text);">إصدار التطبيق</span>
-            <span class="tag" id="appVersionBadge" dir="ltr">v73</span>
+            <span class="tag" id="appVersionBadge" dir="ltr">v74</span>
           </div>
           <button type="button" class="btn btn-outline btn-sm" id="checkUpdatesBtn"
             onclick="checkForAppUpdates()">التحقق من وجود تحديثات</button>
@@ -1683,6 +1693,93 @@
         </button>
       </div>
       <div class="modal-body radar-diff-body" id="radarDiffBody"></div>
+    </div>
+  </div>
+
+  <!-- Review Wird Settings & Distribution Bottom Sheet -->
+  <div class="modal-backdrop bottom-sheet-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="reviewSettingsTitle" id="reviewSettingsModal"
+    onclick="if(event.target===this) closeReviewSettingsSheet()">
+    <div class="modal bottom-sheet-modal">
+      <div class="modal-head">
+        <h2 id="reviewSettingsTitle">إعدادات ورد المراجعة والتوزيع</h2>
+        <button type="button" class="close-btn" onclick="closeReviewSettingsSheet()"
+          aria-label="إغلاق إعدادات الورد">×</button>
+      </div>
+      <div class="modal-body wird-sheet-body">
+        <div class="wird-sheet-section">
+          <div class="wird-sheet-section-title">1. الهدف اليومي وفترة المراجعة</div>
+          <div class="grid-2">
+            <div>
+              <label for="dailyTargetInput" class="rw-input-lbl">هدف المراجعة اليومي (صفحات)</label>
+              <input type="number" id="dailyTargetInput" class="input" style="width:100%;margin-top:5px;" min="1"
+                max="100" onchange="updateSettings()" />
+            </div>
+            <div>
+              <label for="staleDaysInput" class="rw-input-lbl">مراجعة المتقنة كل (أيام)</label>
+              <input type="number" id="staleDaysInput" class="input" style="width:100%;margin-top:5px;" min="3"
+                max="120" onchange="updateSettings()" />
+            </div>
+          </div>
+          <p class="help-text" style="margin-top:6px;">عند تفعيل خطة توزيع أو ختمة، تُحدّد وتيرة الخطة وردك اليومي
+            تلقائياً بدلاً من الهدف الثابت.</p>
+        </div>
+
+        <div class="wird-sheet-section">
+          <div class="wird-sheet-section-title">2. توزيع الصفحات على عدة أيام</div>
+          <div class="khatmah-scope-row" style="margin-bottom:8px;">
+            <label class="khatmah-scope-opt">
+              <input type="radio" id="spreadScopeDue" name="spreadScope" value="due"
+                onchange="setSpreadDraftScope('due')" />
+              <span id="spreadScopeDueLbl">المستحقة حالياً</span>
+            </label>
+            <label class="khatmah-scope-opt">
+              <input type="radio" id="spreadScopeMem" name="spreadScope" value="memorized"
+                onchange="setSpreadDraftScope('memorized')" />
+              <span id="spreadScopeMemLbl">كل محفوظي</span>
+            </label>
+          </div>
+          <div class="khatmah-chips" id="spreadDaysChips">
+            <button type="button" class="khatmah-chip" data-days="5" onclick="setSpreadDraftDays(5)">5 أيام</button>
+            <button type="button" class="khatmah-chip" data-days="7" onclick="setSpreadDraftDays(7)">7 أيام</button>
+            <button type="button" class="khatmah-chip" data-days="14" onclick="setSpreadDraftDays(14)">14 يوماً</button>
+            <button type="button" class="khatmah-chip" data-days="30" onclick="setSpreadDraftDays(30)">30 يوماً</button>
+          </div>
+          <div style="margin-top:8px;">
+            <label for="spreadDaysInput" class="rw-input-lbl">أو أدخل عدد الأيام (2–60):</label>
+            <input type="number" id="spreadDaysInput" class="input" style="width:100%;margin-top:4px;" min="2" max="60"
+              value="5" oninput="onSpreadDaysInputChange(this.value)" onchange="onSpreadDaysInputChange(this.value)" />
+          </div>
+          <div class="khatmah-preview-box" id="spreadPreviewBox" style="margin-top:8px;"></div>
+          <button type="button" class="btn btn-primary" style="width:100%;margin-top:8px;"
+            onclick="applySpreadFromSheet()">تطبيق التوزيع على وردي</button>
+          <div id="reviewDeferralNotice" style="margin-top:8px;"></div>
+        </div>
+
+        <details class="fold wird-sheet-fold" id="khatmahPlannerFold">
+          <summary>
+            <span class="khatmah-summary-wrap">
+              <span>مخطط ختمة بتاريخ محدد</span>
+              <span class="khatmah-summary-pill" id="khatmahSummaryPill" style="display:none;"></span>
+            </span>
+          </summary>
+          <div id="khatmahPlannerBody" style="margin-top:10px;"></div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reading Wird Settings Bottom Sheet -->
+  <div class="modal-backdrop bottom-sheet-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="readingWirdModalTitle" id="readingWirdModal"
+    onclick="if(event.target===this) closeReadingWirdSettings()">
+    <div class="modal bottom-sheet-modal">
+      <div class="modal-head">
+        <h2 id="readingWirdModalTitle">إعدادات ورد القراءة</h2>
+        <button type="button" class="close-btn" onclick="closeReadingWirdSettings()"
+          aria-label="إغلاق إعدادات ورد القراءة">×</button>
+      </div>
+      <div class="modal-body" id="readingWirdModalBody"></div>
     </div>
   </div>
 
