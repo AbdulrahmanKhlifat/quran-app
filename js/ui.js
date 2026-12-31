@@ -352,7 +352,7 @@ export function syncFeedbackVisibility() {
   const show = isFeedbackConfigured();
   const backupRow = document.getElementById('backupFeedbackRow');
   const guideBtn = document.getElementById('guideFeedbackBtn');
-  if (backupRow) backupRow.style.display = show ? 'flex' : 'none';
+  if (backupRow) backupRow.style.display = show ? '' : 'none';
   if (guideBtn) guideBtn.style.display = show ? '' : 'none';
 }
 
@@ -463,13 +463,17 @@ export function applyTheme() {
   syncThemeChromeColor();
   const themeBtn = document.getElementById('themeBtn');
   const nextLabel = t === 'dark' ? 'تفعيل الوضع الفاتح' : 'تفعيل الوضع الداكن';
+  const moonSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
+  const sunSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`;
   if (themeBtn) {
     themeBtn.setAttribute('aria-label', nextLabel);
     themeBtn.setAttribute('title', nextLabel);
-    themeBtn.innerHTML = t === 'dark'
-      ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`
-      : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
+    themeBtn.innerHTML = t === 'dark' ? sunSvg : moonSvg;
   }
+  const moreThemeSub = document.getElementById('moreThemeSubtitle');
+  if (moreThemeSub) moreThemeSub.textContent = t === 'dark' ? 'ليلي' : 'فاتح';
+  const moreThemeIcon = document.getElementById('moreThemeIcon');
+  if (moreThemeIcon) moreThemeIcon.innerHTML = t === 'dark' ? sunSvg : moonSvg;
   uiDeps.syncReaderPaperUI();
 }
 
@@ -488,6 +492,9 @@ export function switchTab(tab, skipScroll = false, preserveReturn = false) {
     if (uiDeps.getReaderToolsOpen()) uiDeps.closeReaderToolsSheet();
     if (uiDeps.getReaderMutSheetOpen()) uiDeps.closeReaderMutSheet();
     uiDeps.clearMobileReaderTray();
+  }
+  if (tab !== 'backup' && document.getElementById('moreSheetModal')?.classList.contains('open')) {
+    closeMoreSheet();
   }
   if (!preserveReturn) uiDeps.setReaderReturnOrigin(null);
 
@@ -719,6 +726,8 @@ export function setInstallButton(visible) {
   }
   const toolsBtn = document.getElementById('toolsInstallBtn');
   if (toolsBtn) toolsBtn.style.display = showGeneric ? 'inline-flex' : 'none';
+  const moreInstallRow = document.getElementById('moreSettingsInstallRow');
+  if (moreInstallRow) moreInstallRow.style.display = showGeneric ? 'flex' : 'none';
   const mobilePill = document.getElementById('mobileInstallPillBtn');
   if (mobilePill) {
     const showPill = Boolean(visible) && shouldShowMobileInstallPill(standalone, Boolean(deferredInstallPrompt), isIOS && !isInApp);
@@ -753,9 +762,71 @@ export async function copyAppLink() {
   const link = location.origin + location.pathname;
   try {
     await navigator.clipboard.writeText(link);
-    showToast('نُسخ الرابط');
+    showToast('تم نسخ رابط التطبيق');
   } catch (e) {
     window.prompt('انسخ الرابط:', link);
+  }
+}
+
+export async function shareApp() {
+  const link = location.origin + location.pathname;
+  const payload = {
+    title: 'أتقن — رفيقك في رحلة إتقان القرآن',
+    text: 'أتقن — رفيقك في رحلة حفظ ومراجعة القرآن الكريم (مصحف المدينة ١٤٤١هـ أوفلاين، ورد يومي، اختبارات، ورادار المتشابهات).',
+    url: link
+  };
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      await navigator.share(payload);
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  await copyAppLink();
+}
+
+const MORE_SHEET_TITLES = {
+  fonts: 'المصحف أوفلاين (طبعة المدينة ١٤٤١هـ)',
+  audio: 'التلاوات المحفوظة أوفلاين',
+  cache: 'التخزين المؤقت للصفحات',
+  backup: 'النسخ الاحتياطي ونقل البيانات',
+  settings: 'إعدادات التطبيق',
+  credits: 'المصادر والحقوق والخصوصية'
+};
+
+let moreSheetOpener = null;
+
+export function openMoreSheet(paneId) {
+  const modal = document.getElementById('moreSheetModal');
+  if (!modal || !MORE_SHEET_TITLES[paneId]) return;
+  moreSheetOpener = document.activeElement;
+
+  const titleEl = document.getElementById('moreSheetTitle');
+  if (titleEl) titleEl.textContent = MORE_SHEET_TITLES[paneId];
+
+  modal.querySelectorAll('[data-more-pane]').forEach(pane => {
+    pane.hidden = pane.dataset.morePane !== paneId;
+  });
+
+  if (paneId === 'fonts' || paneId === 'audio') uiDeps.renderOfflineAudioManager();
+  if (paneId === 'cache') uiDeps.refreshReportPreview();
+  if (paneId === 'settings') syncAppVersionUI();
+
+  modal.classList.add('open');
+  syncLayerInertState();
+  haptic(8);
+}
+
+export function closeMoreSheet() {
+  const modal = document.getElementById('moreSheetModal');
+  if (!modal || !modal.classList.contains('open')) return;
+  modal.classList.remove('open');
+  syncLayerInertState();
+  const opener = moreSheetOpener;
+  moreSheetOpener = null;
+  if (opener && typeof opener.focus === 'function' && document.contains(opener)) {
+    try { opener.focus(); } catch {}
   }
 }
 
@@ -847,14 +918,21 @@ export function closeDailyQuoteModal() {
 }
 
 export function syncDailyQuoteSettingUI() {
+  const enabled = state?.settings?.dailyQuoteEnabled !== false;
   const cb = document.getElementById('dailyQuoteToggle');
-  if (cb) cb.checked = state?.settings?.dailyQuoteEnabled !== false;
+  if (cb) cb.checked = enabled;
+  const statusPill = document.getElementById('dailyQuoteStatusPill');
+  if (statusPill) {
+    statusPill.textContent = enabled ? 'مفعل' : 'معطل';
+    statusPill.classList.toggle('is-off', !enabled);
+  }
 }
 
 export function toggleDailyQuoteSetting(enabled) {
   if (!state?.settings) return;
   state.settings.dailyQuoteEnabled = Boolean(enabled);
   saveState(false);
+  syncDailyQuoteSettingUI();
   showToast(enabled ? 'تم تفعيل إشراقة اليوم عند الفتح' : 'تم إيقاف إشراقة اليوم التلقائية');
 }
 
@@ -884,6 +962,7 @@ export function closeTopLayer() {
   else if (isOpen('quickFillModal')) uiDeps.closeQuickFill();
   else if (isOpen('reviewSettingsModal')) uiDeps.closeReviewSettingsSheet();
   else if (isOpen('readingWirdModal')) uiDeps.closeReadingWirdSettings();
+  else if (isOpen('moreSheetModal')) closeMoreSheet();
   else if (!isDesktopDrawerMode() && uiDeps.getMushafDrawerOpen()) uiDeps.closeMushafDrawer();
   else if (uiDeps.getReaderToolsOpen()) uiDeps.closeReaderToolsSheet();
   else if (uiDeps.getReaderMutSheetOpen()) uiDeps.closeReaderMutSheet();
@@ -908,7 +987,8 @@ export const MODAL_Z_ORDER = [
   'unitModal',
   'quickFillModal',
   'reviewSettingsModal',
-  'readingWirdModal'
+  'readingWirdModal',
+  'moreSheetModal'
 ];
 
 export function getActiveTopDialog() {
@@ -1168,6 +1248,8 @@ export function shouldAutoReloadOnSwControllerChange(hadInitialController, alrea
 export function syncAppVersionUI() {
   const badge = document.getElementById('appVersionBadge');
   if (badge) badge.textContent = APP_VERSION;
+  const aboutPill = document.getElementById('aboutVersionPill');
+  if (aboutPill) aboutPill.textContent = `الإصدار ${APP_VERSION}`;
 }
 
 export function applyPendingSwUpdate() {

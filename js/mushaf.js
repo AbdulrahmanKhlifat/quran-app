@@ -4215,6 +4215,8 @@ export async function renderQcfFontManager() {
 
   if (qcfBulkDownload && qcfBulkDownload.active) {
     const pct = Math.round((qcfBulkDownload.done / qcfBulkDownload.total) * 100);
+    const fontsPill = document.getElementById('offlineFontsSummaryPill');
+    if (fontsPill) fontsPill.textContent = `جاري التحميل · ${qcfBulkDownload.done} / ${qcfBulkDownload.total}`;
     host.innerHTML = `
       <div style="font-size:0.84rem;font-weight:700;color:var(--text);">جاري تحميل خط المصحف أوفلاين: ${qcfBulkDownload.done} / ${qcfBulkDownload.total} صفحة (${pct}%)</div>
       <div class="qcf-font-progress-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
@@ -4229,7 +4231,7 @@ export async function renderQcfFontManager() {
 
   const cachedCount = await countCachedQcfFonts();
   const fontsPill = document.getElementById('offlineFontsSummaryPill');
-  if (fontsPill) fontsPill.textContent = cachedCount >= 604 ? '604 / 604 ✓' : `${cachedCount} / 604`;
+  if (fontsPill) fontsPill.textContent = cachedCount >= 604 ? 'مكتمل · 604 صفحة' : `${cachedCount} / 604 صفحة`;
   const pct = Math.round((cachedCount / 604) * 100);
   const statusLine = cachedCount >= 604
     ? `جميع صفحات المصحف محمّلة أوفلاين (${cachedCount} / 604 صفحة) ✓`

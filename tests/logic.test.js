@@ -1963,3 +1963,19 @@ test('Offline audio on multi-Surah page (p.221 Yunus/Hud): getTargetAudioSurah r
   assert.ok(audioSrc.includes('offline-audio-actions'), 'Row must group actions in .offline-audio-actions');
   assert.ok(audioSrc.includes('▶ تشغيل'), 'Row must include green Play button');
 });
+
+test('Tab 5 «المزيد» elevated hub: bottom sheet panes, shareApp, dynamic subtitles & exact Arabic spelling', () => {
+  const htmlSrc = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const uiSrc = fs.readFileSync(path.join(__dirname, '..', 'js/ui.js'), 'utf8');
+
+  // Exact spelling & key sections
+  assert.ok(htmlSrc.includes('رفيقك في رحلة إتقان القرآن'), 'Tagline must use exact spelling رفيقك');
+  assert.ok(!htmlSrc.includes('مشتبهات'), 'Nav/UI must keep exact spelling متشابهات (not مشتبهات)');
+  assert.ok(htmlSrc.includes('id="moreSheetModal"'), 'Unified Tab 5 Bottom Sheet modal must exist');
+  for (const pane of ['fonts', 'audio', 'cache', 'backup', 'settings', 'credits']) {
+    assert.ok(htmlSrc.includes(`data-more-pane="${pane}"`), `Missing Tab 5 bottom sheet pane: ${pane}`);
+  }
+  assert.ok(htmlSrc.includes('onclick="shareApp()"'), 'Share App button must be wired');
+  assert.ok(uiSrc.includes('export async function shareApp()'), 'shareApp must be exported from js/ui.js');
+  assert.ok(uiSrc.includes('export function openMoreSheet('), 'openMoreSheet must be exported from js/ui.js');
+});

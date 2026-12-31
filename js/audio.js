@@ -720,14 +720,20 @@ export function renderOfflineAudioManager() {
   const host = document.getElementById('offlineAudioManagerBody');
   const pill = document.getElementById('offlineAudioSummaryPill');
   const entries = Object.values(state.offlineAudioMeta || {});
-  if (pill) pill.textContent = entries.length ? `${entries.length} سورة` : '0';
+  const totalBytes = entries.reduce((sum, e) => sum + (Number(e.sizeBytes) || 0), 0);
+  const totalMb = (totalBytes / 1048576).toFixed(1);
+  if (pill) {
+    if (!entries.length) pill.textContent = 'لا توجد تلاوات محفوظة';
+    else if (entries.length === 1) pill.textContent = `سورة واحدة · ${totalMb} م.ب`;
+    else if (entries.length === 2) pill.textContent = `سورتان · ${totalMb} م.ب`;
+    else if (entries.length <= 10) pill.textContent = `${entries.length} سور · ${totalMb} م.ب`;
+    else pill.textContent = `${entries.length} سورة · ${totalMb} م.ب`;
+  }
   if (!host) return;
   if (!entries.length) {
     host.innerHTML = `<p class="help-text" style="margin:0;">لم يتم تنزيل أي سورة أوفلاين بعد. افتح شريط «استماع» في المصحف واضغط «⬇ تنزيل السورة».</p>`;
     return;
   }
-  const totalBytes = entries.reduce((sum, e) => sum + (Number(e.sizeBytes) || 0), 0);
-  const totalMb = (totalBytes / 1048576).toFixed(1);
   host.innerHTML = `
     <div class="storage-meta">المحفوظ أوفلاين: <b>${entries.length}</b> سورة · الإجمالي: <b>${totalMb} م.ب</b></div>
     <div class="offline-audio-list">
