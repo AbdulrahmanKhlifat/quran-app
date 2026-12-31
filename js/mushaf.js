@@ -4140,6 +4140,13 @@ export function bindDrawerAndViewportListeners() {
     };
     window.addEventListener('resize', onVpChange, { passive: true });
     window.addEventListener('orientationchange', onVpChange, { passive: true });
+    if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+      window.visualViewport.addEventListener('resize', () => {
+        const ae = document.activeElement;
+        if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT')) return;
+        onVpChange();
+      }, { passive: true });
+    }
     window.addEventListener('pagehide', flushPendingNavSave);
   }
   if (typeof document.addEventListener === 'function') {

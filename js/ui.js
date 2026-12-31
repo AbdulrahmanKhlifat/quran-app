@@ -437,10 +437,19 @@ export function runToastUndo() {
 // ========================
 // 3. THEME & NAVIGATION
 // ========================
+export function syncThemeChromeColor(tabOverride = null) {
+  const t = state.settings.theme || 'light';
+  const activeTab = tabOverride || getActiveTabName();
+  const isMushafLight = t !== 'dark' && activeTab === 'mushaf' && !isDesktopDrawerMode();
+  const color = t === 'dark' ? '#0E1412' : (isMushafLight ? '#FBF8EF' : '#FFFFFF');
+  document.getElementById('metaThemeColor')?.setAttribute('content', color);
+  document.getElementById('metaAppleStatusBar')?.setAttribute('content', t === 'dark' ? 'black-translucent' : 'default');
+}
+
 export function applyTheme() {
   const t = state.settings.theme || 'light';
   document.documentElement.setAttribute('data-theme', t);
-  document.getElementById('metaThemeColor')?.setAttribute('content', t === 'dark' ? '#0E1412' : '#FFFFFF');
+  syncThemeChromeColor();
   const themeBtn = document.getElementById('themeBtn');
   const nextLabel = t === 'dark' ? 'تفعيل الوضع الفاتح' : 'تفعيل الوضع الداكن';
   if (themeBtn) {
@@ -474,6 +483,7 @@ export function switchTab(tab, skipScroll = false, preserveReturn = false) {
   document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
   document.getElementById('tab-' + tab)?.classList.add('active');
   document.body?.classList?.toggle('tab-mushaf-active', tab === 'mushaf');
+  syncThemeChromeColor(tab);
   document.querySelectorAll('.dtab, .mtab').forEach(b => {
     const isAct = b.dataset.tab === tab;
     b.classList.toggle('active', isAct);
@@ -665,6 +675,7 @@ let deferredInstallPrompt = null;
 
 const UA = typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '';
 const isIOS = /iPad|iPhone|iPod/.test(UA) || (/Macintosh/.test(UA) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1);
+const isIOSNonSafari = isIOS && /CriOS|FxiOS|EdgiOS|OPiOS/.test(UA);
 const isAndroid = /Android/.test(UA);
 // UA detection is best-effort: some in-app browsers look exactly like Chrome/Safari
 const isInApp = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|; wv\)/.test(UA);
@@ -673,7 +684,8 @@ const isStandalone = () => (typeof window !== 'undefined' && typeof window.match
 
 export function installHelpText() {
   if (isInApp) return 'أنت داخل متصفح تطبيق آخر، ولا يمكن التثبيت منه. انسخ الرابط وافتحه في ' + (isIOS ? 'Safari.' : 'Chrome.');
-  if (isIOS) return 'في Safari: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».';
+  if (isIOSNonSafari) return 'لتثبيت التطبيق على iPhone/iPad: افتح الرابط في Safari (أو من قائمة المشاركة ⬆︎) ثم اختر «إضافة إلى الشاشة الرئيسية».';
+  if (isIOS) return 'في Safari: اضغط زر المشاركة (⬆︎) أسفل الشاشة، ثم اختر «إضافة إلى الشاشة الرئيسية» ← «إضافة».';
   if (isAndroid && isBrave) return 'تثبيت Brave قد لا يكتمل على بعض الأجهزة أو يفتح بشريط العنوان. ننصح بفتح الرابط في Chrome.';
   if (isAndroid) return 'من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».';
   return 'ابحث في قائمة المتصفح أو شريط العنوان عن خيار تثبيت التطبيق.';

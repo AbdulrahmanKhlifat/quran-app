@@ -5,26 +5,27 @@
   <meta charset="UTF-8" />
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-  <meta name="theme-color" content="#FFFFFF" id="metaThemeColor" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#FBF8EF" id="metaThemeColor" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" id="metaAppleStatusBar" />
   <meta name="apple-mobile-web-app-title" content="أتقن" />
   <meta name="description"
-    content="مِقياس الحِفظ — تطبيق تفاعلي هجين لمتابعة وتثبيت حفظ القرآن الكريم بالصفحات والسور والأجزاء، مع قارئ المصحف وعلامات الآيات (Bookmarks) والتكرار المتباعد ودليل المتشابهات." />
+    content="مِقياس الحِفظ — تطبيق تفاعلي  لمتابعة وتثبيت حفظ القرآن الكريم بالصفحات والسور والأجزاء، مع قارئ المصحف وعلامات الآيات (Bookmarks) والتكرار المتباعد ودليل المتشابهات." />
 
   <!-- Open Graph / LinkedIn Share Metadata -->
   <meta property="og:type" content="website" />
   <meta property="og:title" content="أتقن — مقياس حفظ القرآن الكريم" />
   <meta property="og:image" content="https://abdulrahmankhlifat.github.io/quran-app/assets/icon.png" />
   <meta property="og:description"
-    content="نظام هجين (114 سورة × 604 صفحات) للتكرار المتباعد، اختبار عشوائي موزون، قارئ صفحات المصحف مع تحديد آيات الأخطاء، ودليل متشابهات ذكي. يعمل أوفلاين بدون تسجيل." />
+    content="نظام (114 سورة × 604 صفحات) للتكرار المتباعد، اختبار عشوائي موزون، قارئ صفحات المصحف مع تحديد آيات الأخطاء، ودليل متشابهات ذكي. يعمل أوفلاين بدون تسجيل." />
   <meta property="og:locale" content="ar_AR" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="أتقن — مقياس حفظ القرآن الكريم" />
   <meta name="twitter:image" content="https://abdulrahmankhlifat.github.io/quran-app/assets/icon.png" />
   <meta name="twitter:description"
-    content="نظام هجين للتكرار المتباعد، قارئ المصحف وعلامات الآيات، اختبارات الحفظ، ودليل المتشابهات." />
+    content="نظام للتكرار المتباعد، قارئ المصحف وعلامات الآيات، اختبارات الحفظ، ودليل المتشابهات." />
 
   <title>أتقن — مقياس حفظ القرآن الكريم</title>
   <!-- Privacy-friendly Analytics (GoatCounter — مجاني وبدون Cookies):
@@ -35,6 +36,7 @@
   <link rel="shortcut icon" type="image/png" href="assets/icon-192.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="assets/icon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icon.png" />
   <link rel="apple-touch-icon" href="assets/icon.png" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
@@ -73,7 +75,8 @@
           </svg>
           <span>تثبيت</span>
         </button>
-        <button type="button" class="icon-circle gold" id="topBmBtn" onclick="openBookmarksView()" title="الآيات المعلّمة" aria-label="الآيات المعلّمة">
+        <button type="button" class="icon-circle gold" id="topBmBtn" onclick="openBookmarksView()"
+          title="الآيات المعلّمة" aria-label="الآيات المعلّمة">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
@@ -89,7 +92,8 @@
             <line x1="12" y1="17" x2="12.01" y2="17" />
           </svg>
         </button>
-        <button type="button" class="icon-circle" onclick="toggleTheme()" id="themeBtn" title="تبديل المظهر" aria-label="تبديل المظهر"></button>
+        <button type="button" class="icon-circle" onclick="toggleTheme()" id="themeBtn" title="تبديل المظهر"
+          aria-label="تبديل المظهر"></button>
       </div>
     </div>
   </header>
@@ -146,7 +150,8 @@
     <!-- TAB 1: DIRECT MUSHAF WORKSPACE + RTL INDEX DRAWER -->
     <section class="view-section active" id="tab-mushaf">
       <div class="mushaf-shell" id="mushafShell">
-        <div class="mushaf-drawer-backdrop" id="mushafDrawerBackdrop" onclick="closeMushafDrawer()" aria-hidden="true"></div>
+        <div class="mushaf-drawer-backdrop" id="mushafDrawerBackdrop" onclick="closeMushafDrawer()" aria-hidden="true">
+        </div>
 
         <!-- RTL Index Drawer (Off-canvas < 1024px, Collapsible Sidebar >= 1024px) -->
         <div class="mushaf-drawer" id="mushafDrawer" role="complementary" aria-labelledby="mushafDrawerTitle">
@@ -154,10 +159,13 @@
             <div class="mushaf-drawer-title-row">
               <h2 id="mushafDrawerTitle">فهرس المصحف</h2>
               <div class="mushaf-drawer-head-actions">
-                <button type="button" class="btn btn-outline btn-sm" onclick="openFullMapModal()" title="خريطة المصحف 604 صفحة">خريطة 604</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="openFullMapModal()"
+                  title="خريطة المصحف 604 صفحة">خريطة 604</button>
                 <button type="button" class="btn btn-outline btn-sm" onclick="openQuickFill()">+ محفوظك</button>
-                <button type="button" class="close-btn" id="mushafDrawerCloseBtn" onclick="toggleMushafDrawer(false)" aria-label="إغلاق فهرس المصحف">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                <button type="button" class="close-btn" id="mushafDrawerCloseBtn" onclick="toggleMushafDrawer(false)"
+                  aria-label="إغلاق فهرس المصحف">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                    stroke-linecap="round" aria-hidden="true">
                     <line x1="18" y1="6" x2="6" y2="18" />
                     <line x1="6" y1="6" x2="18" y2="18" />
                   </svg>
@@ -186,7 +194,8 @@
             <div id="drawerRibbonBanner"></div>
 
             <!-- Compact Progress Snapshot inside Drawer -->
-            <section class="home-compact-bar drawer-progress-bar" id="homeCompactBar" style="display:none;" aria-label="ملخص التقدم">
+            <section class="home-compact-bar drawer-progress-bar" id="homeCompactBar" style="display:none;"
+              aria-label="ملخص التقدم">
               <div class="home-compact-row">
                 <span class="home-compact-stat" id="compactMemText">المحفوظ 0/604</span>
                 <span class="home-compact-sep" aria-hidden="true">·</span>
@@ -202,7 +211,8 @@
             <details class="home-more-fold drawer-progress-fold" id="homeProgressDetails" style="display:none;">
               <summary>
                 <span>تفاصيل التقدّم وخريطة الحفظ</span>
-                <svg class="fold-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg class="fold-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polyline points="6 9 12 15 18 9" />
                 </svg>
               </summary>
@@ -230,7 +240,8 @@
             </details>
 
             <div class="seg-toggle">
-              <button type="button" id="modeSurahs" class="active" onclick="setMushafMode('surahs')">السور (114)</button>
+              <button type="button" id="modeSurahs" class="active" onclick="setMushafMode('surahs')">السور
+                (114)</button>
               <button type="button" id="modeJuzs" onclick="setMushafMode('juzs')">الأجزاء (30)</button>
               <button type="button" id="modeBookmarks" onclick="setMushafMode('bookmarks')">الآيات المعلّمة</button>
             </div>
@@ -238,25 +249,35 @@
             <details class="mushaf-filter-fold" id="mushafFiltersFold">
               <summary>
                 <span id="mushafFilterSummary">تصفية النتائج</span>
-                <svg class="fold-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg class="fold-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polyline points="6 9 12 15 18 9" />
                 </svg>
               </summary>
               <div class="mushaf-filter-body">
                 <div class="pills" id="filterPills">
                   <button type="button" class="pill active" data-f="all" onclick="setFilter('all')">الكل</button>
-                  <button type="button" class="pill" data-f="needsWork" onclick="setFilter('needsWork')">تحتاج تثبيت</button>
-                  <button type="button" class="pill" data-f="bookmarks" onclick="setFilter('bookmarks')">فيها آيات معلّمة</button>
-                  <button type="button" class="pill" data-f="overdue" onclick="setFilter('overdue')">متأخرة المراجعة</button>
-                  <button type="button" class="pill" data-f="mastered" onclick="setFilter('mastered')">متقنة 100%</button>
-                  <button type="button" class="pill" data-f="unmemorized" onclick="setFilter('unmemorized')">غير مكتملة</button>
+                  <button type="button" class="pill" data-f="needsWork" onclick="setFilter('needsWork')">تحتاج
+                    تثبيت</button>
+                  <button type="button" class="pill" data-f="bookmarks" onclick="setFilter('bookmarks')">فيها آيات
+                    معلّمة</button>
+                  <button type="button" class="pill" data-f="overdue" onclick="setFilter('overdue')">متأخرة
+                    المراجعة</button>
+                  <button type="button" class="pill" data-f="mastered" onclick="setFilter('mastered')">متقنة
+                    100%</button>
+                  <button type="button" class="pill" data-f="unmemorized" onclick="setFilter('unmemorized')">غير
+                    مكتملة</button>
                 </div>
 
                 <div class="pills" id="bmFilterPills" style="display:none;">
-                  <button type="button" class="pill active" data-bf="all" onclick="setBmFilter('all')">كل العلامات</button>
-                  <button type="button" class="pill" data-bf="forget" onclick="setBmFilter('forget')">نسيان / تردد</button>
-                  <button type="button" class="pill" data-bf="mutashabih" onclick="setBmFilter('mutashabih')">متشابه</button>
-                  <button type="button" class="pill" data-bf="tajweed" onclick="setBmFilter('tajweed')">تشكيل / لحن</button>
+                  <button type="button" class="pill active" data-bf="all" onclick="setBmFilter('all')">كل
+                    العلامات</button>
+                  <button type="button" class="pill" data-bf="forget" onclick="setBmFilter('forget')">نسيان /
+                    تردد</button>
+                  <button type="button" class="pill" data-bf="mutashabih"
+                    onclick="setBmFilter('mutashabih')">متشابه</button>
+                  <button type="button" class="pill" data-bf="tajweed" onclick="setBmFilter('tajweed')">تشكيل /
+                    لحن</button>
                   <button type="button" class="pill" data-bf="start" onclick="setBmFilter('start')">بداية آية</button>
                   <button type="button" class="pill" data-bf="general" onclick="setBmFilter('general')">عامة</button>
                 </div>
@@ -275,10 +296,10 @@
         <div class="mushaf-workspace" id="mushafReaderWorkspace">
           <!-- Mobile (< 1024px) Floating Translucent Top Pills -->
           <div class="mhud-top" id="mushafFloatingTop" aria-label="شريط أدوات المصحف السريع">
-            <button type="button" class="mhud-pill mhud-icon-btn" id="mobileDrawerBtn"
-              onclick="openMushafDrawer()" aria-controls="mushafDrawer" aria-expanded="false"
-              aria-label="فتح فهرس السور والأجزاء">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <button type="button" class="mhud-pill mhud-icon-btn" id="mobileDrawerBtn" onclick="openMushafDrawer()"
+              aria-controls="mushafDrawer" aria-expanded="false" aria-label="فتح فهرس السور والأجزاء">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" aria-hidden="true">
                 <line x1="3" y1="6" x2="21" y2="6" />
                 <line x1="3" y1="12" x2="21" y2="12" />
                 <line x1="3" y1="18" x2="21" y2="18" />
@@ -287,7 +308,8 @@
 
             <button type="button" class="mhud-pill mhud-search-pill" id="mobileSearchPillBtn"
               onclick="openDrawerAndFocusSearch()" aria-label="بحث بآية أو سورة أو رقم صفحة">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="8" />
                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
               </svg>
@@ -295,9 +317,8 @@
             </button>
 
             <div class="mhud-top-left">
-              <button type="button" class="mhud-pill mhud-install-pill" id="mobileInstallPillBtn"
-                style="display:none;" onclick="triggerPwaInstall()"
-                title="تثبيت التطبيق على جهازك" aria-label="تثبيت التطبيق">
+              <button type="button" class="mhud-pill mhud-install-pill" id="mobileInstallPillBtn" style="display:none;"
+                onclick="triggerPwaInstall()" title="تثبيت التطبيق على جهازك" aria-label="تثبيت التطبيق">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -309,7 +330,8 @@
               <button type="button" class="mhud-pill mhud-icon-btn" id="mobileToolsBtn"
                 onclick="toggleReaderToolsSheet()" aria-controls="readerToolsSheet" aria-expanded="false"
                 aria-label="أدوات القراءة والإعدادات" title="أدوات القراءة">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <line x1="4" y1="21" x2="4" y2="14" />
                   <line x1="4" y1="10" x2="4" y2="3" />
                   <line x1="12" y1="21" x2="12" y2="12" />
@@ -322,10 +344,10 @@
                 </svg>
                 <span class="mhud-tools-dot" id="mobileToolsActiveDot" aria-hidden="true"></span>
               </button>
-              <button type="button" class="mhud-pill mhud-icon-btn" id="mobileZenBtn"
-                onclick="toggleFocusMode()" aria-pressed="false"
-                aria-label="وضع التركيز — إخفاء الأشرطة" title="وضع التركيز">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <button type="button" class="mhud-pill mhud-icon-btn" id="mobileZenBtn" onclick="toggleFocusMode()"
+                aria-pressed="false" aria-label="وضع التركيز — إخفاء الأشرطة" title="وضع التركيز">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polyline points="15 3 21 3 21 9" />
                   <polyline points="9 21 3 21 3 15" />
                   <line x1="21" y1="3" x2="14" y2="10" />
@@ -338,9 +360,8 @@
           <!-- Printed-Mushaf Subtle Running Header & Footer (shown ONLY when mobile HUD is hidden) -->
           <div class="mushaf-running-head" id="mushafRunningHead">
             <span id="mushafRunSurah" aria-hidden="true">سورة الفاتحة</span>
-            <button type="button" class="mushaf-run-mut-pill" id="mushafRunMutPill"
-              hidden onclick="toggleReaderMutPanel(event)"
-              aria-controls="readerMutSheet" aria-expanded="false"
+            <button type="button" class="mushaf-run-mut-pill" id="mushafRunMutPill" hidden
+              onclick="toggleReaderMutPanel(event)" aria-controls="readerMutSheet" aria-expanded="false"
               aria-label="متشابهات هذه الصفحة"></button>
             <span id="mushafRunJuz" aria-hidden="true">الجزء ١</span>
           </div>
@@ -349,9 +370,10 @@
           </div>
 
           <!-- Quiet Zen Mode Restore Pill (shown only in Focus/Zen Mode on mobile) -->
-          <button type="button" class="mhud-pill zen-exit-btn" id="zenExitBtn"
-            onclick="toggleFocusMode(false)" aria-label="إظهار أدوات المصحف" title="إظهار الأشرطة">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <button type="button" class="mhud-pill zen-exit-btn" id="zenExitBtn" onclick="toggleFocusMode(false)"
+            aria-label="إظهار أدوات المصحف" title="إظهار الأشرطة">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="4 14 10 14 10 20" />
               <polyline points="20 10 14 10 14 4" />
               <line x1="14" y1="10" x2="21" y2="3" />
@@ -362,7 +384,8 @@
 
           <!-- Cross-Tab Return Chip (shown when arriving from Review / Quiz / Mutashabihat) -->
           <div class="reader-return-bar" id="readerReturnBar" style="display:none;">
-            <button type="button" class="btn btn-soft btn-sm reader-return-chip" id="readerReturnChip" onclick="returnFromMushafReader()">
+            <button type="button" class="btn btn-soft btn-sm reader-return-chip" id="readerReturnChip"
+              onclick="returnFromMushafReader()">
               <span>← العودة</span>
             </button>
           </div>
@@ -375,14 +398,20 @@
                   <div class="onb-step-label">أهلاً بك في أتقن · ابدأ في 10 ثوانٍ</div>
                   <p class="onb-banner-sub">اختر نقطة البداية أو تخطَّ للقراءة مباشرة.</p>
                 </div>
-                <button type="button" class="btn btn-outline btn-sm onb-skip-btn" onclick="dismissOnboardingBanner()">تخطّي</button>
+                <button type="button" class="btn btn-outline btn-sm onb-skip-btn"
+                  onclick="dismissOnboardingBanner()">تخطّي</button>
               </div>
               <div class="onb-chips">
-                <button type="button" class="onb-chip" onclick="onboardingQuickPick(582, 604, 'جزء عمّ')">جزء عمّ</button>
-                <button type="button" class="onb-chip" onclick="onboardingQuickPick(542, 604, 'آخر 3 أجزاء')">آخر 3 أجزاء</button>
-                <button type="button" class="onb-chip" onclick="onboardingQuickPick(502, 604, 'آخر 5 أجزاء')">آخر 5 أجزاء</button>
-                <button type="button" class="onb-chip" onclick="onboardingQuickPick(1, 604, 'المصحف كاملاً')">المصحف كاملاً</button>
-                <button type="button" class="onb-chip onb-chip-ghost" onclick="openQuickFill()">اختيار سور محددة…</button>
+                <button type="button" class="onb-chip" onclick="onboardingQuickPick(582, 604, 'جزء عمّ')">جزء
+                  عمّ</button>
+                <button type="button" class="onb-chip" onclick="onboardingQuickPick(542, 604, 'آخر 3 أجزاء')">آخر 3
+                  أجزاء</button>
+                <button type="button" class="onb-chip" onclick="onboardingQuickPick(502, 604, 'آخر 5 أجزاء')">آخر 5
+                  أجزاء</button>
+                <button type="button" class="onb-chip" onclick="onboardingQuickPick(1, 604, 'المصحف كاملاً')">المصحف
+                  كاملاً</button>
+                <button type="button" class="onb-chip onb-chip-ghost" onclick="openQuickFill()">اختيار سور
+                  محددة…</button>
               </div>
               <button type="button" class="onb-demo-link" onclick="enterDemoMode()">أو جرّب التطبيق بمثال جاهز</button>
             </div>
@@ -390,9 +419,11 @@
               <div class="onb-step-label">تم تسجيل محفوظك بنجاح</div>
               <p class="onb-confirm" id="onbConfirmText"></p>
               <div class="hero-actions">
-                <button type="button" class="btn btn-primary btn-sm" onclick="onboardingStartReview()">ابدأ ورد اليوم الآن</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="onboardingStartReview()">ابدأ ورد اليوم
+                  الآن</button>
                 <button type="button" class="btn btn-outline btn-sm" onclick="openQuickFill()">تعديل المحفوظ</button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="dismissOnboardingBanner()">متابعة القراءة</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="dismissOnboardingBanner()">متابعة
+                  القراءة</button>
               </div>
             </div>
           </div>
@@ -410,15 +441,19 @@
                   <line x1="3" y1="18" x2="21" y2="18" />
                 </svg>
                 <span class="mushaf-trigger-text" id="readerTitle">سورة الفاتحة · ص 1 · ج 1</span>
-                <svg class="mushaf-trigger-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg class="mushaf-trigger-chev" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
+                  aria-hidden="true">
                   <polyline points="6 9 12 15 18 9" />
                 </svg>
               </button>
               <div class="mushaf-topbar-right">
                 <span class="mushaf-status-chip" id="readerSub">غير محفوظ</span>
-                <button type="button" class="btn btn-outline btn-sm focus-toggle-btn" id="btnFocusToggle" onclick="toggleFocusMode()" aria-pressed="false" title="ملء الشاشة — وضع القراءة الهادئ بدون تشتيت" aria-label="ملء الشاشة (وضع التركيز)">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <button type="button" class="btn btn-outline btn-sm focus-toggle-btn" id="btnFocusToggle"
+                  onclick="toggleFocusMode()" aria-pressed="false" title="ملء الشاشة — وضع القراءة الهادئ بدون تشتيت"
+                  aria-label="ملء الشاشة (وضع التركيز)">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <polyline points="15 3 21 3 21 9" />
                     <polyline points="9 21 3 21 3 15" />
                     <line x1="21" y1="3" x2="14" y2="10" />
@@ -431,13 +466,20 @@
 
             <div class="reader-toolbar">
               <div class="actions-row">
-                <button type="button" class="btn btn-soft btn-sm" id="btnMaskToggle" onclick="toggleReaderMask()">إخفاء الآيات</button>
-                <button type="button" class="btn btn-outline btn-sm" id="btnTajweedToggle" onclick="toggleTajweedMode()">تجويد</button>
-                <button type="button" class="btn btn-outline btn-sm" id="btnRadarToggle" aria-pressed="false" onclick="toggleRadarLayer()">رادار المتشابهات</button>
-                <button type="button" class="btn btn-soft btn-sm" id="btnRadarScopeDesktop" style="display:none;" onclick="cycleRadarScope()" title="تبديل نطاق رادار المتشابهات">ضمن محفوظي</button>
-                <button type="button" class="btn btn-outline btn-sm" id="btnAudioToggle" onclick="toggleAudioBar()">استماع</button>
-                <button type="button" class="btn btn-outline btn-sm" id="btnListenerToggle" onclick="startListenerMode()">وضع المُسمّع</button>
-                <button type="button" class="btn btn-outline btn-sm" id="btnPaperToggle" style="display:none;" onclick="toggleReaderPaper()" title="تبديل خلفية ورق المصحف">ورق مصحف</button>
+                <button type="button" class="btn btn-soft btn-sm" id="btnMaskToggle" onclick="toggleReaderMask()">إخفاء
+                  الآيات</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnTajweedToggle"
+                  onclick="toggleTajweedMode()">تجويد</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnRadarToggle" aria-pressed="false"
+                  onclick="toggleRadarLayer()">رادار المتشابهات</button>
+                <button type="button" class="btn btn-soft btn-sm" id="btnRadarScopeDesktop" style="display:none;"
+                  onclick="cycleRadarScope()" title="تبديل نطاق رادار المتشابهات">ضمن محفوظي</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnAudioToggle"
+                  onclick="toggleAudioBar()">استماع</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnListenerToggle"
+                  onclick="startListenerMode()">وضع المُسمّع</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnPaperToggle" style="display:none;"
+                  onclick="toggleReaderPaper()" title="تبديل خلفية ورق المصحف">ورق مصحف</button>
                 <div class="font-stepper" title="تغيير حجم خط المصحف">
                   <button type="button" onclick="adjustReaderFont(1)" aria-label="تكبير الخط">أ+</button>
                   <button type="button" onclick="adjustReaderFont(-1)" aria-label="تصغير الخط">أ-</button>
@@ -461,8 +503,10 @@
                 <button type="button" onclick="adjustReaderFont(1)" aria-label="تكبير الخط">أ+</button>
                 <button type="button" onclick="adjustReaderFont(-1)" aria-label="تصغير الخط">أ-</button>
               </div>
-              <button type="button" class="btn btn-primary btn-sm" onclick="openListenerSummary()">إنهاء التسميع</button>
-              <button type="button" class="btn btn-outline btn-sm" id="listenerCancelBtn" onclick="cancelListenerMode()">إلغاء</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="openListenerSummary()">إنهاء
+                التسميع</button>
+              <button type="button" class="btn btn-outline btn-sm" id="listenerCancelBtn"
+                onclick="cancelListenerMode()">إلغاء</button>
             </div>
           </div>
 
@@ -477,21 +521,23 @@
                 <span id="tajweedStatusNote" style="color:var(--primary);"></span>
               </div>
               <div class="tajweed-pills" id="tajweedFilterPills">
-                <button type="button" class="tajweed-pill active" data-tjf="all" aria-pressed="true" onclick="setTajweedFilter('all')">الكل</button>
-                <button type="button" class="tajweed-pill" data-tjf="ghunnah" aria-pressed="false" onclick="setTajweedFilter('ghunnah')"><i
-                    class="tj-dot tj-dot-ghunnah"></i>الغنة والإدغام</button>
-                <button type="button" class="tajweed-pill" data-tjf="ikhafa" aria-pressed="false" onclick="setTajweedFilter('ikhafa')"><i
-                    class="tj-dot tj-dot-ikhafa"></i>الإخفاء والإقلاب</button>
-                <button type="button" class="tajweed-pill" data-tjf="qalqalah" aria-pressed="false" onclick="setTajweedFilter('qalqalah')"><i
-                    class="tj-dot tj-dot-qalqalah"></i>القلقلة</button>
-                <button type="button" class="tajweed-pill" data-tjf="madd" aria-pressed="false" onclick="setTajweedFilter('madd')"><i
-                    class="tj-dot tj-dot-madd"></i>المدود</button>
+                <button type="button" class="tajweed-pill active" data-tjf="all" aria-pressed="true"
+                  onclick="setTajweedFilter('all')">الكل</button>
+                <button type="button" class="tajweed-pill" data-tjf="ghunnah" aria-pressed="false"
+                  onclick="setTajweedFilter('ghunnah')"><i class="tj-dot tj-dot-ghunnah"></i>الغنة والإدغام</button>
+                <button type="button" class="tajweed-pill" data-tjf="ikhafa" aria-pressed="false"
+                  onclick="setTajweedFilter('ikhafa')"><i class="tj-dot tj-dot-ikhafa"></i>الإخفاء والإقلاب</button>
+                <button type="button" class="tajweed-pill" data-tjf="qalqalah" aria-pressed="false"
+                  onclick="setTajweedFilter('qalqalah')"><i class="tj-dot tj-dot-qalqalah"></i>القلقلة</button>
+                <button type="button" class="tajweed-pill" data-tjf="madd" aria-pressed="false"
+                  onclick="setTajweedFilter('madd')"><i class="tj-dot tj-dot-madd"></i>المدود</button>
               </div>
             </div>
 
             <div class="first-hint" id="hint-reader" style="display:none;">
               <span id="readerHintText">اضغط على أي آية لإخفائها واختبار حفظك، أو لتعليمها وقراءة تفسيرها.</span>
-              <button type="button" class="first-hint-close" onclick="dismissHint('reader')" aria-label="إخفاء التلميح">×</button>
+              <button type="button" class="first-hint-close" onclick="dismissHint('reader')"
+                aria-label="إخفاء التلميح">×</button>
             </div>
 
             <div id="readerMutBar"></div>
@@ -501,16 +547,20 @@
             </div>
           </div>
 
-          <div class="reader-sheet-backdrop" id="readerSheetBackdrop" onclick="closeReaderSheets()" aria-hidden="true"></div>
+          <div class="reader-sheet-backdrop" id="readerSheetBackdrop" onclick="closeReaderSheets()" aria-hidden="true">
+          </div>
           <div class="reader-bottom-sheet" id="tajweedExplainContainer"></div>
           <div class="reader-bottom-sheet" id="ayahEditorContainer" aria-hidden="true" inert></div>
 
           <!-- Mobile Reader Tools Floating Sheet -->
-          <div class="reader-bottom-sheet reader-tools-sheet" id="readerToolsSheet" role="dialog" aria-modal="true" aria-labelledby="readerToolsTitle" aria-hidden="true">
+          <div class="reader-bottom-sheet reader-tools-sheet" id="readerToolsSheet" role="dialog" aria-modal="true"
+            aria-labelledby="readerToolsTitle" aria-hidden="true">
             <div class="reader-tools-head">
               <h2 id="readerToolsTitle">أدوات القراءة</h2>
-              <button type="button" class="close-btn" id="readerToolsCloseBtn" onclick="closeReaderToolsSheet()" aria-label="إغلاق أدوات القراءة">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+              <button type="button" class="close-btn" id="readerToolsCloseBtn" onclick="closeReaderToolsSheet()"
+                aria-label="إغلاق أدوات القراءة">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                  stroke-linecap="round" aria-hidden="true">
                   <line x1="18" y1="6" x2="6" y2="18" />
                   <line x1="6" y1="6" x2="18" y2="18" />
                 </svg>
@@ -519,44 +569,62 @@
             <div class="reader-tools-body">
               <div class="reader-tools-section-lbl">أوضاع الحفظ والمراجعة</div>
               <div class="reader-tools-grid reader-tools-grid-2">
-                <button type="button" class="btn btn-soft btn-sm" id="toolsMaskBtn" onclick="toggleReaderMask(); closeReaderToolsSheet();">إخفاء الآيات</button>
-                <button type="button" class="btn btn-outline btn-sm" id="toolsTajweedBtn" onclick="toggleTajweedMode(); closeReaderToolsSheet();">تجويد</button>
-                <button type="button" class="btn btn-outline btn-sm" id="toolsRadarBtn" aria-pressed="false" onclick="toggleRadarLayer()">رادار المتشابهات</button>
-                <button type="button" class="btn btn-outline btn-sm" id="toolsListenerBtn" onclick="closeReaderToolsSheet(); startListenerMode();">وضع المُسمّع</button>
-                <button type="button" class="btn btn-gold btn-sm tools-mut-btn" id="toolsMutBtn" hidden onclick="closeReaderToolsSheet(); openReaderMutSheet();">⇄ متشابهات الصفحة</button>
+                <button type="button" class="btn btn-soft btn-sm" id="toolsMaskBtn"
+                  onclick="toggleReaderMask(); closeReaderToolsSheet();">إخفاء الآيات</button>
+                <button type="button" class="btn btn-outline btn-sm" id="toolsTajweedBtn"
+                  onclick="toggleTajweedMode(); closeReaderToolsSheet();">تجويد</button>
+                <button type="button" class="btn btn-outline btn-sm" id="toolsRadarBtn" aria-pressed="false"
+                  onclick="toggleRadarLayer()">رادار المتشابهات</button>
+                <button type="button" class="btn btn-outline btn-sm" id="toolsListenerBtn"
+                  onclick="closeReaderToolsSheet(); startListenerMode();">وضع المُسمّع</button>
+                <button type="button" class="btn btn-gold btn-sm tools-mut-btn" id="toolsMutBtn" hidden
+                  onclick="closeReaderToolsSheet(); openReaderMutSheet();">⇄ متشابهات الصفحة</button>
               </div>
               <div class="radar-scope-bar" id="toolsRadarScopeRow" style="display:none;">
                 <span class="radar-scope-lbl">نطاق الرادار:</span>
                 <div class="radar-scope-pills" role="group" aria-label="نطاق رادار المتشابهات">
-                  <button type="button" class="pill" id="toolsRadarScopeMem" onclick="setRadarScope('memorized')">ضمن محفوظي</button>
-                  <button type="button" class="pill" id="toolsRadarScopeAll" onclick="setRadarScope('all')">المصحف كاملاً</button>
+                  <button type="button" class="pill" id="toolsRadarScopeMem" onclick="setRadarScope('memorized')">ضمن
+                    محفوظي</button>
+                  <button type="button" class="pill" id="toolsRadarScopeAll" onclick="setRadarScope('all')">المصحف
+                    كاملاً</button>
                 </div>
               </div>
 
               <div class="reader-tools-section-lbl">حجم الخط وملاءمة الشاشة</div>
               <div class="reader-tools-font-row">
-                <button type="button" class="btn btn-outline btn-sm" onclick="adjustReaderFont(-1)" aria-label="تصغير خط المصحف">أ-</button>
-                <button type="button" class="btn btn-soft btn-sm" id="toolsAutoFitBtn" onclick="resetMushafAutoFit()">ملاءمة الشاشة ✓</button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="adjustReaderFont(1)" aria-label="تكبير خط المصحف">أ+</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="adjustReaderFont(-1)"
+                  aria-label="تصغير خط المصحف">أ-</button>
+                <button type="button" class="btn btn-soft btn-sm" id="toolsAutoFitBtn"
+                  onclick="resetMushafAutoFit()">ملاءمة الشاشة ✓</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="adjustReaderFont(1)"
+                  aria-label="تكبير خط المصحف">أ+</button>
               </div>
 
               <div class="reader-tools-section-lbl">المظهر والاختصارات</div>
               <div class="reader-tools-grid">
-                <button type="button" class="btn btn-outline btn-sm" id="toolsThemeBtn" onclick="toggleTheme()">المظهر الداكن</button>
-                <button type="button" class="btn btn-outline btn-sm" id="toolsPaperBtn" style="display:none;" onclick="toggleReaderPaper()">ورق مصحف</button>
-                <button type="button" class="btn btn-outline btn-sm" id="toolsBmBtn" onclick="closeReaderToolsSheet(); openBookmarksView();">الآيات المعلّمة</button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="closeReaderToolsSheet(); openGuideModal();">دليل الاستخدام</button>
-                <button type="button" class="btn btn-outline btn-sm" id="toolsInstallBtn" style="display:none;" onclick="closeReaderToolsSheet(); triggerPwaInstall();">تثبيت التطبيق</button>
+                <button type="button" class="btn btn-outline btn-sm" id="toolsThemeBtn" onclick="toggleTheme()">المظهر
+                  الداكن</button>
+                <button type="button" class="btn btn-outline btn-sm" id="toolsPaperBtn" style="display:none;"
+                  onclick="toggleReaderPaper()">ورق مصحف</button>
+                <button type="button" class="btn btn-outline btn-sm" id="toolsBmBtn"
+                  onclick="closeReaderToolsSheet(); openBookmarksView();">الآيات المعلّمة</button>
+                <button type="button" class="btn btn-outline btn-sm"
+                  onclick="closeReaderToolsSheet(); openGuideModal();">دليل الاستخدام</button>
+                <button type="button" class="btn btn-outline btn-sm" id="toolsInstallBtn" style="display:none;"
+                  onclick="closeReaderToolsSheet(); triggerPwaInstall();">تثبيت التطبيق</button>
               </div>
             </div>
           </div>
 
           <!-- Mobile Floating Mutashabihat Comparison Sheet -->
-          <div class="reader-bottom-sheet reader-mut-sheet" id="readerMutSheet" role="dialog" aria-modal="true" aria-labelledby="readerMutSheetTitle" aria-hidden="true">
+          <div class="reader-bottom-sheet reader-mut-sheet" id="readerMutSheet" role="dialog" aria-modal="true"
+            aria-labelledby="readerMutSheetTitle" aria-hidden="true">
             <div class="reader-tools-head">
               <h2 id="readerMutSheetTitle">متشابهات هذه الصفحة</h2>
-              <button type="button" class="close-btn" id="readerMutSheetCloseBtn" onclick="closeReaderMutSheet()" aria-label="إغلاق مقارنة المتشابهات">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+              <button type="button" class="close-btn" id="readerMutSheetCloseBtn" onclick="closeReaderMutSheet()"
+                aria-label="إغلاق مقارنة المتشابهات">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                  stroke-linecap="round" aria-hidden="true">
                   <line x1="18" y1="6" x2="6" y2="18" />
                   <line x1="6" y1="6" x2="18" y2="18" />
                 </svg>
@@ -568,20 +636,28 @@
           <!-- Mobile (< 1024px) Floating Location & Quick-Tray Strip -->
           <div class="mhud-location-strip" id="mushafFloatingLocation" aria-label="موقع الصفحة والتحكم السريع">
             <div class="mhud-loc-nav">
-              <button type="button" class="mhud-pill mhud-step-btn" id="mobilePrevPageBtn" onclick="navigateWirdOrMushaf(-1)" aria-label="الصفحة السابقة">→</button>
-              <button type="button" class="mhud-pill mhud-loc-pill" id="mobileLocPillBtn" onclick="onMobileLocationPillClick()" aria-label="معلومات الصفحة الحالية">
+              <button type="button" class="mhud-pill mhud-step-btn" id="mobilePrevPageBtn"
+                onclick="navigateWirdOrMushaf(-1)" aria-label="الصفحة السابقة">→</button>
+              <button type="button" class="mhud-pill mhud-loc-pill" id="mobileLocPillBtn"
+                onclick="onMobileLocationPillClick()" aria-label="معلومات الصفحة الحالية">
                 <span class="mhud-loc-text" id="mobileLocText">الفاتحة · ص 1 · الحزب 1</span>
               </button>
-              <button type="button" class="mhud-pill mhud-step-btn" id="mobileNextPageBtn" onclick="navigateWirdOrMushaf(1)" aria-label="الصفحة التالية">←</button>
+              <button type="button" class="mhud-pill mhud-step-btn" id="mobileNextPageBtn"
+                onclick="navigateWirdOrMushaf(1)" aria-label="الصفحة التالية">←</button>
             </div>
             <div class="mhud-loc-triggers">
-              <button type="button" class="mhud-pill mhud-tray-btn" id="mobileAudioTrayBtn" onclick="toggleMobileReaderTray('audio')" aria-expanded="false" aria-label="فتح مشغّل التلاوة" title="التلاوة">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <button type="button" class="mhud-pill mhud-tray-btn" id="mobileAudioTrayBtn"
+                onclick="toggleMobileReaderTray('audio')" aria-expanded="false" aria-label="فتح مشغّل التلاوة"
+                title="التلاوة">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
-                  <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+                  <path
+                    d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
                 </svg>
               </button>
-              <button type="button" class="mhud-pill mhud-tray-btn mhud-grade-trigger" id="mobileGradeTrayBtn" onclick="toggleMobileReaderTray('grade')" aria-expanded="false" aria-label="تقييم الصفحة وخيارات الورد">
+              <button type="button" class="mhud-pill mhud-tray-btn mhud-grade-trigger" id="mobileGradeTrayBtn"
+                onclick="toggleMobileReaderTray('grade')" aria-expanded="false" aria-label="تقييم الصفحة وخيارات الورد">
                 <span class="mhud-status-dot" id="mobileStatusDot" aria-hidden="true"></span>
                 <span id="mobileGradeTrayLabel">تقييم</span>
               </button>
@@ -592,25 +668,32 @@
             <!-- Mobile Floating Overlay Tray Header (hidden on desktop) -->
             <div class="reader-tray-head" id="readerTrayHead">
               <span class="reader-tray-title" id="readerTrayTitle">تقييم الصفحة</span>
-              <button type="button" class="reader-tray-collapse" id="readerTrayCollapseBtn" onclick="closeMobileReaderTray()" aria-label="طي اللوحة">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <button type="button" class="reader-tray-collapse" id="readerTrayCollapseBtn"
+                onclick="closeMobileReaderTray()" aria-label="طي اللوحة">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polyline points="6 9 12 15 18 9" />
                 </svg>
               </button>
             </div>
             <div class="reader-audio-mini" id="readerAudioMini" style="display:none;">
-              <button type="button" class="audio-btn primary" id="audioMiniPlayBtn" onclick="toggleAudioPlay()" aria-label="تشغيل أو إيقاف التلاوة" title="تشغيل / إيقاف مؤقت">▶</button>
+              <button type="button" class="audio-btn primary" id="audioMiniPlayBtn" onclick="toggleAudioPlay()"
+                aria-label="تشغيل أو إيقاف التلاوة" title="تشغيل / إيقاف مؤقت">▶</button>
               <span class="audio-status" id="audioMiniStatusText">جاهز للتلاوة</span>
-              <button type="button" class="btn btn-outline btn-sm" onclick="expandAudioFromMini()">إظهار المشغّل</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="expandAudioFromMini()">إظهار
+                المشغّل</button>
             </div>
             <div class="reader-audio-bar" id="readerAudioBar" style="display:none;">
               <div class="audio-row-top">
                 <div class="audio-controls" dir="ltr">
-                  <button type="button" class="audio-btn" onclick="stepAudioAyah(-1)" aria-label="الآية السابقة" title="الآية السابقة">⏮</button>
+                  <button type="button" class="audio-btn" onclick="stepAudioAyah(-1)" aria-label="الآية السابقة"
+                    title="الآية السابقة">⏮</button>
                   <button type="button" class="audio-btn primary" id="audioPlayBtn" onclick="toggleAudioPlay()"
                     aria-label="تشغيل أو إيقاف التلاوة" title="تشغيل / إيقاف مؤقت">▶</button>
-                  <button type="button" class="audio-btn" onclick="stepAudioAyah(1)" aria-label="الآية التالية" title="الآية التالية">⏭</button>
-                  <button type="button" class="audio-btn" onclick="stopAudioPlayback()" aria-label="إيقاف التلاوة" title="إيقاف">■</button>
+                  <button type="button" class="audio-btn" onclick="stepAudioAyah(1)" aria-label="الآية التالية"
+                    title="الآية التالية">⏭</button>
+                  <button type="button" class="audio-btn" onclick="stopAudioPlayback()" aria-label="إيقاف التلاوة"
+                    title="إيقاف">■</button>
                 </div>
                 <div class="audio-status-wrap">
                   <div class="audio-status" id="audioStatusText">جاهز لتلاوة الصفحة</div>
@@ -620,17 +703,20 @@
               <div class="audio-range-row">
                 <label class="audio-range-field">
                   <span>من</span>
-                  <select id="audioFromSelect" class="audio-select audio-range-select" onchange="onAudioRangeChange('from')" aria-label="من الآية"></select>
+                  <select id="audioFromSelect" class="audio-select audio-range-select"
+                    onchange="onAudioRangeChange('from')" aria-label="من الآية"></select>
                 </label>
                 <label class="audio-range-field">
                   <span>إلى</span>
-                  <select id="audioToSelect" class="audio-select audio-range-select" onchange="onAudioRangeChange('to')" aria-label="إلى الآية"></select>
+                  <select id="audioToSelect" class="audio-select audio-range-select" onchange="onAudioRangeChange('to')"
+                    aria-label="إلى الآية"></select>
                 </label>
               </div>
               <div class="audio-tahfiz-row">
                 <label class="audio-range-field" for="audioAyahRepeatSelect">
                   <span>تكرار الآية</span>
-                  <select id="audioAyahRepeatSelect" class="audio-select audio-tahfiz-select" onchange="onAudioAyahRepeatChange(this.value)" aria-label="تكرار الآية">
+                  <select id="audioAyahRepeatSelect" class="audio-select audio-tahfiz-select"
+                    onchange="onAudioAyahRepeatChange(this.value)" aria-label="تكرار الآية">
                     <option value="1">1×</option>
                     <option value="2">2×</option>
                     <option value="3">3×</option>
@@ -640,7 +726,8 @@
                 </label>
                 <label class="audio-range-field" for="audioRangeRepeatSelect">
                   <span>تكرار المقطع</span>
-                  <select id="audioRangeRepeatSelect" class="audio-select audio-tahfiz-select" onchange="onAudioRangeRepeatChange(this.value)" aria-label="تكرار المقطع">
+                  <select id="audioRangeRepeatSelect" class="audio-select audio-tahfiz-select"
+                    onchange="onAudioRangeRepeatChange(this.value)" aria-label="تكرار المقطع">
                     <option value="1">1×</option>
                     <option value="2">2×</option>
                     <option value="3">3×</option>
@@ -648,7 +735,8 @@
                     <option value="0">∞</option>
                   </select>
                 </label>
-                <button type="button" class="audio-chip" id="audioSpeedBtn" onclick="cycleAudioSpeed()" title="سرعة التلاوة">1x</button>
+                <button type="button" class="audio-chip" id="audioSpeedBtn" onclick="cycleAudioSpeed()"
+                  title="سرعة التلاوة">1x</button>
               </div>
               <div class="audio-row-bottom">
                 <select id="reciterSelect" class="audio-select" onchange="changeReciter(this.value)"
@@ -658,7 +746,8 @@
             </div>
             <div class="reader-bottom-stack">
               <!-- Slim Continuous Wird Session Bar (anchored cleanly in footer; 0px added above #mushafSheet) -->
-              <div class="wird-session-bar" id="wirdSessionBar" style="display:none;" role="region" aria-label="جلسة الورد المتصلة">
+              <div class="wird-session-bar" id="wirdSessionBar" style="display:none;" role="region"
+                aria-label="جلسة الورد المتصلة">
                 <div class="wird-session-top">
                   <span class="wird-session-label" id="wirdSessionLabel">جلسة الورد: 1 من 10</span>
                   <div class="wird-session-actions">
@@ -674,18 +763,22 @@
               <div class="wird-grade-prompt" id="wirdGradePrompt" style="display:none;"></div>
               <div class="reader-rating-row" id="readerStatusBtns"></div>
               <div class="reader-bottom-nav" id="readerBottomNav">
-                <button type="button" class="btn btn-outline btn-sm" id="readerPrevBottom" aria-label="الصفحة السابقة" onclick="navigateWirdOrMushaf(-1)">→ <span class="nav-word">السابقة</span></button>
+                <button type="button" class="btn btn-outline btn-sm" id="readerPrevBottom" aria-label="الصفحة السابقة"
+                  onclick="navigateWirdOrMushaf(-1)">→ <span class="nav-word">السابقة</span></button>
                 <span class="reader-bottom-page-pill" id="readerBottomPageLabel">ص 1</span>
-                <button type="button" class="btn btn-outline btn-sm" id="readerNextBottom" aria-label="الصفحة التالية" onclick="navigateWirdOrMushaf(1)"><span class="nav-word">التالية</span> ←</button>
+                <button type="button" class="btn btn-outline btn-sm" id="readerNextBottom" aria-label="الصفحة التالية"
+                  onclick="navigateWirdOrMushaf(1)"><span class="nav-word">التالية</span> ←</button>
               </div>
             </div>
           </div>
 
           <!-- Minimal Multi-Page Bottom Navigation (shown only in Listener Mode) -->
           <div class="listener-bottom-nav" id="listenerBottomNav" style="display:none;">
-            <button type="button" class="btn btn-outline btn-sm" id="listenerPrevBtn" onclick="navigateListenerPage(-1)" aria-label="الصفحة السابقة">→ <span>الصفحة السابقة</span></button>
+            <button type="button" class="btn btn-outline btn-sm" id="listenerPrevBtn" onclick="navigateListenerPage(-1)"
+              aria-label="الصفحة السابقة">→ <span>الصفحة السابقة</span></button>
             <span class="listener-page-pill" id="listenerPageIndicator">ص 1</span>
-            <button type="button" class="btn btn-outline btn-sm" id="listenerNextBtn" onclick="navigateListenerPage(1)" aria-label="الصفحة التالية"><span>الصفحة التالية</span> ←</button>
+            <button type="button" class="btn btn-outline btn-sm" id="listenerNextBtn" onclick="navigateListenerPage(1)"
+              aria-label="الصفحة التالية"><span>الصفحة التالية</span> ←</button>
           </div>
         </div>
       </div>
@@ -704,7 +797,8 @@
 
       <div class="first-hint" id="hint-review" style="display:none;">
         <span>افتح الصفحة وسمّعها، ثم اختر تقييمك لتحديد موعد مراجعتها القادم تلقائياً.</span>
-        <button type="button" class="first-hint-close" onclick="dismissHint('review')" aria-label="إخفاء التلميح">×</button>
+        <button type="button" class="first-hint-close" onclick="dismissHint('review')"
+          aria-label="إخفاء التلميح">×</button>
       </div>
 
       <div id="reviewWirdStartWrap"></div>
@@ -715,21 +809,23 @@
           <div class="seg-m" id="dailyProgressBar" style="width:0%"></div>
         </div>
         <details class="fold">
-        <summary>إعدادات وردي اليومي</summary>
-        <div class="grid-2" style="margin-top:10px;">
-          <div>
-            <label for="dailyTargetInput" style="font-size:0.8rem;font-weight:700;color:var(--muted);">هدف المراجعة اليومي (صفحات)</label>
-            <input type="number" id="dailyTargetInput" class="input" style="width:100%;margin-top:5px;" min="1"
-              max="100" onchange="updateSettings()" />
+          <summary>إعدادات وردي اليومي</summary>
+          <div class="grid-2" style="margin-top:10px;">
+            <div>
+              <label for="dailyTargetInput" style="font-size:0.8rem;font-weight:700;color:var(--muted);">هدف المراجعة
+                اليومي (صفحات)</label>
+              <input type="number" id="dailyTargetInput" class="input" style="width:100%;margin-top:5px;" min="1"
+                max="100" onchange="updateSettings()" />
+            </div>
+            <div>
+              <label for="staleDaysInput" style="font-size:0.8rem;font-weight:700;color:var(--muted);">مراجعة الصفحة
+                المتقنة كل (أيام)</label>
+              <input type="number" id="staleDaysInput" class="input" style="width:100%;margin-top:5px;" min="3"
+                max="120" onchange="updateSettings()" />
+            </div>
           </div>
-          <div>
-            <label for="staleDaysInput" style="font-size:0.8rem;font-weight:700;color:var(--muted);">مراجعة الصفحة المتقنة كل (أيام)</label>
-            <input type="number" id="staleDaysInput" class="input" style="width:100%;margin-top:5px;" min="3" max="120"
-              onchange="updateSettings()" />
-          </div>
-        </div>
-        <p class="help-text">الترتيب التلقائي: الضعيفة، ثم التي تحتاج تثبيت، ثم الآيات المعلّمة، ثم المتأخرة.</p>
-        <div id="reviewDeferralNotice"></div>
+          <p class="help-text">الترتيب التلقائي: الضعيفة، ثم التي تحتاج تثبيت، ثم الآيات المعلّمة، ثم المتأخرة.</p>
+          <div id="reviewDeferralNotice"></div>
         </details>
       </div>
 
@@ -759,46 +855,55 @@
 
       <div class="first-hint" id="hint-quiz" style="display:none;">
         <span>اختر نوع الاختبار واضغط «ابدأ الاختبار الآن» — لن يتغيّر تقييم صفحاتك إلا بعد اختيارك.</span>
-        <button type="button" class="first-hint-close" onclick="dismissHint('quiz')" aria-label="إخفاء التلميح">×</button>
+        <button type="button" class="first-hint-close" onclick="dismissHint('quiz')"
+          aria-label="إخفاء التلميح">×</button>
       </div>
 
       <div class="card" id="quizSetupCard">
         <div class="quiz-mode-grid" id="quizModeGrid" role="radiogroup" aria-label="اختر نوع الاختبار">
-          <button type="button" class="quiz-mode-card active" id="qModePassage" role="radio" aria-checked="true" tabindex="0" onclick="setQuizMode('passage')">
+          <button type="button" class="quiz-mode-card active" id="qModePassage" role="radio" aria-checked="true"
+            tabindex="0" onclick="setQuizMode('passage')">
             <span class="qmc-title">أكمل من بداية الآية</span>
             <span class="qmc-sub">مقطع ~نصف صفحة</span>
           </button>
-          <button type="button" class="quiz-mode-card" id="qModeBridges" role="radio" aria-checked="false" tabindex="-1" onclick="setQuizMode('bridges')">
+          <button type="button" class="quiz-mode-card" id="qModeBridges" role="radio" aria-checked="false" tabindex="-1"
+            onclick="setQuizMode('bridges')">
             <span class="qmc-title">جسور الصفحات</span>
             <span class="qmc-sub">نهاية ص ← بداية التالية</span>
           </button>
-          <button type="button" class="quiz-mode-card" id="qModeCleanup" role="radio" aria-checked="false" tabindex="-1" onclick="setQuizMode('cleanup')">
+          <button type="button" class="quiz-mode-card" id="qModeCleanup" role="radio" aria-checked="false" tabindex="-1"
+            onclick="setQuizMode('cleanup')">
             <span class="qmc-head-row">
               <span class="qmc-title">تنظيف الأخطاء</span>
               <span class="qmc-badge empty" id="quizCleanupBadge">0</span>
             </span>
             <span class="qmc-sub">تثبيت الآيات المعلّمة</span>
           </button>
-          <button type="button" class="quiz-mode-card" id="qModePages" role="radio" aria-checked="false" tabindex="-1" onclick="setQuizMode('pages')">
+          <button type="button" class="quiz-mode-card" id="qModePages" role="radio" aria-checked="false" tabindex="-1"
+            onclick="setQuizMode('pages')">
             <span class="qmc-title">برقم الصفحة</span>
             <span class="qmc-sub">تسميع أوفلاين</span>
           </button>
-          <button type="button" class="quiz-mode-card" id="qModeMutashabihat" role="radio" aria-checked="false" tabindex="-1" onclick="setQuizMode('mutashabihat')">
+          <button type="button" class="quiz-mode-card" id="qModeMutashabihat" role="radio" aria-checked="false"
+            tabindex="-1" onclick="setQuizMode('mutashabihat')">
             <span class="qmc-title">اختبار المتشابهات</span>
             <span class="qmc-sub">تمييز الآيات المتشابهة</span>
           </button>
-          <button type="button" class="quiz-mode-card" id="qModeEndings" role="radio" aria-checked="false" tabindex="-1" onclick="setQuizMode('endings')">
+          <button type="button" class="quiz-mode-card" id="qModeEndings" role="radio" aria-checked="false" tabindex="-1"
+            onclick="setQuizMode('endings')">
             <span class="qmc-title">خواتيم الآيات</span>
             <span class="qmc-sub">إكمال آخر كلمتين–3</span>
           </button>
         </div>
 
-        <p class="help-text" id="quizModeDesc" style="margin:0 0 12px;">يعرض لك بداية آية من محفوظك لتكمل التسميع (~نصف صفحة / 5–6 آيات)، مع دعم الاستمرار للصفحة التالية تلقائياً.</p>
+        <p class="help-text" id="quizModeDesc" style="margin:0 0 12px;">يعرض لك بداية آية من محفوظك لتكمل التسميع (~نصف
+          صفحة / 5–6 آيات)، مع دعم الاستمرار للصفحة التالية تلقائياً.</p>
 
         <div id="quizOptionsWrap">
           <div class="grid-2" style="margin-bottom:12px;">
             <div>
-              <label id="quizCountLabel" for="quizCount" style="font-size:0.8rem;font-weight:700;color:var(--muted);">عدد المقاطع في الاختبار</label>
+              <label id="quizCountLabel" for="quizCount"
+                style="font-size:0.8rem;font-weight:700;color:var(--muted);">عدد المقاطع في الاختبار</label>
               <select id="quizCount" class="select" style="width:100%;margin-top:5px;">
                 <option value="5">5 أسئلة (سريع)</option>
                 <option value="10">10 أسئلة (متوسط)</option>
@@ -818,9 +923,12 @@
             </div>
           </div>
           <div id="quizUnitWrap" style="display:none;margin-bottom:12px;">
-            <label id="quizUnitLabel" for="quizSurahSelect" style="font-size:0.8rem;font-weight:700;color:var(--muted);">اختر السورة:</label>
-            <select id="quizSurahSelect" class="select" aria-label="اختر السورة للاختبار" style="width:100%;margin-top:5px;"></select>
-            <select id="quizJuzSelect" class="select" aria-label="اختر الجزء للاختبار" style="width:100%;margin-top:5px;display:none;"></select>
+            <label id="quizUnitLabel" for="quizSurahSelect"
+              style="font-size:0.8rem;font-weight:700;color:var(--muted);">اختر السورة:</label>
+            <select id="quizSurahSelect" class="select" aria-label="اختر السورة للاختبار"
+              style="width:100%;margin-top:5px;"></select>
+            <select id="quizJuzSelect" class="select" aria-label="اختر الجزء للاختبار"
+              style="width:100%;margin-top:5px;display:none;"></select>
           </div>
           <label class="quiz-opt-row" id="quizSurahToggleRow">
             <input type="checkbox" id="quizShowSurahToggle" checked onchange="setQuizShowSurah(this.checked)" />
@@ -834,7 +942,8 @@
 
         <div id="quizCleanupNotice" style="display:none;"></div>
 
-        <button type="button" class="btn btn-primary" id="quizStartBtn" style="width:100%;" onclick="startQuiz()">ابدأ الاختبار الآن</button>
+        <button type="button" class="btn btn-primary" id="quizStartBtn" style="width:100%;" onclick="startQuiz()">ابدأ
+          الاختبار الآن</button>
       </div>
 
       <div id="quizStage" style="display:none;"></div>
@@ -864,14 +973,15 @@
               <p class="help-text" id="radarTabCount" style="margin:2px 0 0;">جاري تجهيز الرادار أوفلاين...</p>
             </div>
             <div class="radar-scope-pills" role="group" aria-label="نطاق رادار المتشابهات">
-              <button type="button" class="pill active" id="radarTabScopeMem" onclick="setRadarScope('memorized')">ضمن محفوظي</button>
-              <button type="button" class="pill" id="radarTabScopeAll" onclick="setRadarScope('all')">المصحف كاملاً</button>
+              <button type="button" class="pill active" id="radarTabScopeMem" onclick="setRadarScope('memorized')">ضمن
+                محفوظي</button>
+              <button type="button" class="pill" id="radarTabScopeAll" onclick="setRadarScope('all')">المصحف
+                كاملاً</button>
             </div>
           </div>
           <div class="radar-tab-filter-row">
             <input type="search" id="radarTabSearch" class="input" style="flex:1;min-width:160px;"
-              aria-label="ابحث في رادار المتشابهات بسورة أو كلمة"
-              placeholder="ابحث بسورة أو كلمة من الآية..."
+              aria-label="ابحث في رادار المتشابهات بسورة أو كلمة" placeholder="ابحث بسورة أو كلمة من الآية..."
               oninput="onRadarTabSearchInput()" />
           </div>
           <div class="pills" id="radarTabTypePills" role="group" aria-label="تصفية نوع التشابه">
@@ -900,28 +1010,30 @@
           <summary>+ ربط صفحتين متشابهتين يدوياً</summary>
           <div class="grid-2" style="margin-bottom:8px;">
             <div>
-              <label for="mutP1" style="font-size:0.78rem;font-weight:700;color:var(--muted);">الصفحة الأولى (1–604)</label>
+              <label for="mutP1" style="font-size:0.78rem;font-weight:700;color:var(--muted);">الصفحة الأولى
+                (1–604)</label>
               <input type="number" id="mutP1" class="input" style="width:100%;margin-top:4px;" min="1" max="604"
                 placeholder="مثلاً 156" />
             </div>
             <div>
-              <label for="mutP2" style="font-size:0.78rem;font-weight:700;color:var(--muted);">الصفحة الثانية (1–604)</label>
+              <label for="mutP2" style="font-size:0.78rem;font-weight:700;color:var(--muted);">الصفحة الثانية
+                (1–604)</label>
               <input type="number" id="mutP2" class="input" style="width:100%;margin-top:4px;" min="1" max="604"
                 placeholder="مثلاً 369" />
             </div>
           </div>
           <input type="text" id="mutNote" class="input" style="width:100%;margin-bottom:10px;"
-            aria-label="وجه التشابه أو الضابط"
-            placeholder="وجه التشابه أو الضابط (مثلاً: الأعراف مع الشعراء...)" />
+            aria-label="وجه التشابه أو الضابط" placeholder="وجه التشابه أو الضابط (مثلاً: الأعراف مع الشعراء...)" />
           <button type="button" class="btn btn-primary" onclick="addManualMutashabih()">حفظ الربط</button>
         </details>
 
         <div class="filter-panel" style="display:flex;gap:8px;flex-wrap:wrap;">
-          <select id="mutSurahFilter" class="select" aria-label="تصفية المتشابهات حسب السورة" style="flex:1;min-width:140px;" onchange="renderMyMutashabihat()">
+          <select id="mutSurahFilter" class="select" aria-label="تصفية المتشابهات حسب السورة"
+            style="flex:1;min-width:140px;" onchange="renderMyMutashabihat()">
             <option value="all">كل السور</option>
           </select>
-          <input type="search" id="mutSearch" class="input" aria-label="ابحث في متشابهاتي" style="flex:1;min-width:140px;"
-            placeholder="ابحث في متشابهاتي..." oninput="renderMyMutashabihat()" />
+          <input type="search" id="mutSearch" class="input" aria-label="ابحث في متشابهاتي"
+            style="flex:1;min-width:140px;" placeholder="ابحث في متشابهاتي..." oninput="renderMyMutashabihat()" />
         </div>
 
         <div id="myMutList"></div>
@@ -930,28 +1042,34 @@
         <details class="card fold advanced-fold" id="mut-imp">
           <summary>استيراد نص متشابهات (أوفلاين)</summary>
           <p class="help-text" style="margin-bottom:12px;">
-            ميزة اختيارية لمن لديه قائمة نصية جاهزة بالمتشابهات. يعمل الاستخراج <b>أوفلاين بالكامل</b> على جهازك دون إرسال أي بيانات.
+            ميزة اختيارية لمن لديه قائمة نصية جاهزة بالمتشابهات. يعمل الاستخراج <b>أوفلاين بالكامل</b> على جهازك دون
+            إرسال أي بيانات.
           </p>
 
           <div style="margin-bottom:8px;">
-            <label for="smartTextInput" style="font-size:0.8rem;font-weight:700;color:var(--muted);">الصق نص المتشابهات (يعمل أوفلاين):</label>
+            <label for="smartTextInput" style="font-size:0.8rem;font-weight:700;color:var(--muted);">الصق نص المتشابهات
+              (يعمل أوفلاين):</label>
             <textarea id="smartTextInput" class="textarea" rows="3" style="width:100%;margin-top:5px;" placeholder="مثال:
 صفحة 156 مع صفحة 369: تشابه قصة موسى بين الأعراف والشعراء"></textarea>
-            <button type="button" class="btn btn-outline btn-sm" style="margin-top:8px;" onclick="runSmartExtract('local')">استخراج من النص (أوفلاين)</button>
+            <button type="button" class="btn btn-outline btn-sm" style="margin-top:8px;"
+              onclick="runSmartExtract('local')">استخراج من النص (أوفلاين)</button>
           </div>
 
           <div id="extractStatus" class="help-text" style="margin-top:8px;"></div>
 
-          <div id="previewCard" style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
+          <div id="previewCard"
+            style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
             <div class="card-title">
               <span>معاينة قبل الحفظ</span>
-              <button type="button" class="btn btn-primary btn-sm" onclick="commitPreviewMutashabihat()">حفظ المحدد في متشابهاتي</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="commitPreviewMutashabihat()">حفظ المحدد في
+                متشابهاتي</button>
             </div>
             <div class="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th><input type="checkbox" checked onchange="toggleAllPreview(this.checked)" aria-label="تحديد الكل" /></th>
+                    <th><input type="checkbox" checked onchange="toggleAllPreview(this.checked)"
+                        aria-label="تحديد الكل" /></th>
                     <th>صفحة 1</th>
                     <th>صفحة 2</th>
                     <th>الضابط / الوصف</th>
@@ -977,32 +1095,38 @@
       <!-- Group 1: Backup & Restore -->
       <div class="card">
         <div class="card-title">النسخ الاحتياطي والاستعادة</div>
-        <p class="help-text" style="margin-bottom:12px;">احفظ ملفاً بكل تقييماتك ومتشابهاتك وآياتك المعلّمة لنقله لأي جهاز آخر.</p>
-        <button type="button" class="btn btn-primary" style="width:100%;margin-bottom:14px;" onclick="exportBackup()">حفظ نسخة احتياطية على جهازي</button>
+        <p class="help-text" style="margin-bottom:12px;">احفظ ملفاً بكل تقييماتك ومتشابهاتك وآياتك المعلّمة لنقله لأي
+          جهاز آخر.</p>
+        <button type="button" class="btn btn-primary" style="width:100%;margin-bottom:14px;"
+          onclick="exportBackup()">حفظ نسخة احتياطية على جهازي</button>
 
         <div style="border-top:1px solid var(--border);padding-top:12px;">
           <div style="font-weight:800;font-size:0.86rem;margin-bottom:8px;">استعادة من ملف سابق:</div>
           <div style="display:flex;gap:12px;margin-bottom:10px;font-size:0.82rem;flex-wrap:wrap;">
-            <label><input type="radio" name="importMode" value="merge" checked /> <b>دمج</b> (يحفظ الأحدث من كل صفحة)</label>
+            <label><input type="radio" name="importMode" value="merge" checked /> <b>دمج</b> (يحفظ الأحدث من كل
+              صفحة)</label>
             <label><input type="radio" name="importMode" value="replace" /> <b>استبدال كامل</b></label>
           </div>
           <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;"
             onchange="importBackup(this)" />
-          <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('importJsonInput').click()">اختيار ملف نسخة احتياطية</button>
+          <button type="button" class="btn btn-outline btn-sm"
+            onclick="document.getElementById('importJsonInput').click()">اختيار ملف نسخة احتياطية</button>
         </div>
       </div>
 
       <!-- Group 2: Report & Share -->
       <div class="card">
         <div class="card-title">تقرير حفظي ومشاركة التقدّم</div>
-        <p class="help-text" style="margin-bottom:10px;">انسخ ملخصاً لنسبتك والصفحات التي تحتاج تثبيت، أو احفظ بطاقة مصوّرة لإنجازك.</p>
+        <p class="help-text" style="margin-bottom:10px;">انسخ ملخصاً لنسبتك والصفحات التي تحتاج تثبيت، أو احفظ بطاقة
+          مصوّرة لإنجازك.</p>
         <div class="actions-row" style="margin-bottom:10px;">
           <button type="button" class="btn btn-soft btn-sm" onclick="copyAnalysisReport()">نسخ تقرير حفظي</button>
           <button type="button" class="btn btn-gold btn-sm" onclick="openShareCardModal()">بطاقة إنجازي (صورة)</button>
         </div>
         <details class="fold">
           <summary>معاينة نص التقرير</summary>
-          <textarea id="reportPreview" class="textarea" rows="7" style="width:100%;font-size:0.8rem;" aria-label="معاينة نص تقرير الحفظ" readonly></textarea>
+          <textarea id="reportPreview" class="textarea" rows="7" style="width:100%;font-size:0.8rem;"
+            aria-label="معاينة نص تقرير الحفظ" readonly></textarea>
         </details>
       </div>
 
@@ -1014,16 +1138,27 @@
             <input type="checkbox" id="dailyQuoteToggle" checked onchange="toggleDailyQuoteSetting(this.checked)" />
             <span>عرض أثر قرآني يومي عند الفتح</span>
           </label>
-          <button type="button" class="btn btn-outline btn-sm" onclick="openDailyQuoteModal(true)">عرض أثر اليوم</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="openDailyQuoteModal(true)">عرض أثر
+            اليوم</button>
         </div>
-        <details class="fold" id="sourcesCard" style="margin-top:0;border-top:1px solid var(--border);padding-top:12px;">
+        <details class="fold" id="sourcesCard"
+          style="margin-top:0;border-top:1px solid var(--border);padding-top:12px;">
           <summary>المصادر والحقوق والخصوصية</summary>
           <ul class="sources">
-            <li><b>نص القرآن:</b> <a href="https://tanzil.net" target="_blank" rel="noopener">مشروع تنزيل Tanzil.net</a> (رخصة CC BY 3.0، دون أي تعديل على النص)، عبر <a href="https://alquran.cloud" target="_blank" rel="noopener">AlQuran Cloud</a>.</li>
-            <li><b>ألوان التجويد وتفسير السعدي:</b> <a href="https://quran.foundation" target="_blank" rel="noopener">مؤسسة القرآن Quran Foundation (Quran.com)</a>.</li>
-            <li><b>التلاوات:</b> بث مباشر من <a href="https://everyayah.com" target="_blank" rel="noopener">EveryAyah.com</a> و<a href="https://quran.foundation" target="_blank" rel="noopener">Quran.com / QuranicAudio</a> و<a href="https://mp3quran.net" target="_blank" rel="noopener">MP3Quran.net</a>، وحقوقها محفوظة للقرّاء وناشريها.</li>
-            <li><b>الخطوط:</b> <a href="https://fonts.qurancomplex.gov.sa" target="_blank" rel="noopener">خطوط مجمع الملك فهد لطباعة المصحف الشريف — طبعة المدينة ١٤٤١هـ (KFGQPC QCF V2)</a> وخط KFGQPC Uthmanic Script HAFS، و Amiri و Cairo (رخصة SIL OFL). <b>الأيقونات:</b> Lucide / Feather (رخصة ISC / MIT).</li>
-            <li><b>الخصوصية:</b> لا حسابات ولا إعلانات ولا تتبّع. بياناتك على جهازك فقط. عند فتح تفسير أو تلاوة أو ألوان التجويد يتصل جهازك بالمواقع أعلاه، فيصلها رقم الصفحة أو الآية وعنوان IP.</li>
+            <li><b>نص القرآن:</b> <a href="https://tanzil.net" target="_blank" rel="noopener">مشروع تنزيل Tanzil.net</a>
+              (رخصة CC BY 3.0، دون أي تعديل على النص)، عبر <a href="https://alquran.cloud" target="_blank"
+                rel="noopener">AlQuran Cloud</a>.</li>
+            <li><b>ألوان التجويد وتفسير السعدي:</b> <a href="https://quran.foundation" target="_blank"
+                rel="noopener">مؤسسة القرآن Quran Foundation (Quran.com)</a>.</li>
+            <li><b>التلاوات:</b> بث مباشر من <a href="https://everyayah.com" target="_blank"
+                rel="noopener">EveryAyah.com</a> و<a href="https://quran.foundation" target="_blank"
+                rel="noopener">Quran.com / QuranicAudio</a> و<a href="https://mp3quran.net" target="_blank"
+                rel="noopener">MP3Quran.net</a>، وحقوقها محفوظة للقرّاء وناشريها.</li>
+            <li><b>الخطوط:</b> <a href="https://fonts.qurancomplex.gov.sa" target="_blank" rel="noopener">خطوط مجمع
+                الملك فهد لطباعة المصحف الشريف — طبعة المدينة ١٤٤١هـ (KFGQPC QCF V2)</a> وخط KFGQPC Uthmanic Script
+              HAFS، و Amiri و Cairo (رخصة SIL OFL). <b>الأيقونات:</b> Lucide / Feather (رخصة ISC / MIT).</li>
+            <li><b>الخصوصية:</b> لا حسابات ولا إعلانات ولا تتبّع. بياناتك على جهازك فقط. عند فتح تفسير أو تلاوة أو ألوان
+              التجويد يتصل جهازك بالمواقع أعلاه، فيصلها رقم الصفحة أو الآية وعنوان IP.</li>
           </ul>
         </details>
 
@@ -1044,19 +1179,23 @@
         <details class="fold" style="border-top:1px solid var(--border);padding-top:12px;">
           <summary>التخزين المؤقت للصفحات</summary>
           <div class="storage-meta" id="storageUsageText">المساحة المستخدمة محلياً: جاري الحساب...</div>
-          <button type="button" class="btn btn-outline btn-sm" onclick="clearQuranCache()">مسح ذاكرة الصفحات المؤقتة (لا يمس حفظك)</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="clearQuranCache()">مسح ذاكرة الصفحات المؤقتة (لا
+            يمس حفظك)</button>
         </details>
 
-        <div id="backupFeedbackRow" style="border-top:1px solid var(--border);padding-top:12px;margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div id="backupFeedbackRow"
+          style="border-top:1px solid var(--border);padding-top:12px;margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
           <span class="help-text" style="margin:0;">عندك اقتراح أو واجهت مشكلة؟</span>
-          <button type="button" class="btn btn-outline btn-sm" onclick="openFeedbackLink()">أرسل ملاحظة أو اقتراح ↗</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="openFeedbackLink()">أرسل ملاحظة أو اقتراح
+            ↗</button>
         </div>
       </div>
 
       <!-- Isolated Danger Zone -->
       <div class="card danger-zone-card">
         <div class="card-title" style="color:var(--weak);margin-bottom:6px;">منطقة الخطر</div>
-        <p class="help-text" style="margin-bottom:10px;">حذف جميع تقييمات الصفحات والآيات المعلّمة والمتشابهات نهائياً من هذا الجهاز.</p>
+        <p class="help-text" style="margin-bottom:10px;">حذف جميع تقييمات الصفحات والآيات المعلّمة والمتشابهات نهائياً
+          من هذا الجهاز.</p>
         <button type="button" class="btn btn-danger btn-sm" onclick="resetAllData()">حذف جميع بياناتي</button>
       </div>
     </section>
@@ -1111,7 +1250,8 @@
   </nav>
 
   <!-- Surah / Juz Detail Modal -->
-  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="unitModalTitle" id="unitModal" onclick="if(event.target===this) closeUnitModal()">
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="unitModalTitle" id="unitModal"
+    onclick="if(event.target===this) closeUnitModal()">
     <div class="modal">
       <div class="modal-head">
         <div>
@@ -1128,10 +1268,10 @@
       </div>
       <div class="modal-body">
         <div class="seg-toggle">
-            <button type="button" id="toolBrushBtn" class="active" onclick="setUnitTool('brush')">تحديد الحفظ</button>
-            <button type="button" id="toolReadBtn" onclick="setUnitTool('read')">فتح للقراءة</button>
-            <button type="button" id="toolDetailBtn" onclick="setUnitTool('detail')">تفاصيل الصفحة</button>
-          </div>
+          <button type="button" id="toolBrushBtn" class="active" onclick="setUnitTool('brush')">تحديد الحفظ</button>
+          <button type="button" id="toolReadBtn" onclick="setUnitTool('read')">فتح للقراءة</button>
+          <button type="button" id="toolDetailBtn" onclick="setUnitTool('detail')">تفاصيل الصفحة</button>
+        </div>
 
         <div class="help-text" id="readToolHint"
           style="display:none;margin-bottom:10px;background:var(--primary-soft);border:1px solid var(--primary-border);border-radius:12px;padding:9px 12px;color:var(--text);">
@@ -1139,17 +1279,21 @@
         </div>
 
         <div class="brush-bar" id="brushPanel">
-          <div style="font-size:0.78rem;font-weight:700;color:var(--muted);">اختر الحالة ثم اضغط على الصفحات (ضغطة ثانية للتراجع):</div>
+          <div style="font-size:0.78rem;font-weight:700;color:var(--muted);">اختر الحالة ثم اضغط على الصفحات (ضغطة ثانية
+            للتراجع):</div>
           <div class="brush-row">
             <button type="button" class="brush-btn st-mastered selected" data-st="mastered"
               onclick="selectBrush('mastered')">متقن</button>
-            <button type="button" class="brush-btn st-shaky" data-st="shaky" onclick="selectBrush('shaky')">تحتاج تثبيت</button>
+            <button type="button" class="brush-btn st-shaky" data-st="shaky" onclick="selectBrush('shaky')">تحتاج
+              تثبيت</button>
             <button type="button" class="brush-btn st-weak" data-st="weak" onclick="selectBrush('weak')">ضعيف</button>
-            <button type="button" class="brush-btn st-none" data-st="none" onclick="selectBrush('none')">غير محفوظ</button>
+            <button type="button" class="brush-btn st-none" data-st="none" onclick="selectBrush('none')">غير
+              محفوظ</button>
           </div>
           <div class="actions-row" style="margin-top:10px;">
             <button type="button" class="btn btn-soft btn-sm" onclick="markUnitAllMastered()">تحديد الكل كمتقن</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="markUnitReviewedToday()">راجعتها اليوم؟</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="markUnitReviewedToday()">راجعتها
+              اليوم؟</button>
           </div>
         </div>
 
@@ -1206,7 +1350,8 @@
   </div>
 
   <!-- Quick Fill & Demo Modal (Multi-Select Juzs & Surahs) -->
-  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="quickFillModalHeading" id="quickFillModal" onclick="if(event.target===this) closeQuickFill()">
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="quickFillModalHeading"
+    id="quickFillModal" onclick="if(event.target===this) closeQuickFill()">
     <div class="modal" style="max-width:600px;">
       <div class="modal-head">
         <h2 id="quickFillModalHeading">حدّد محفوظك</h2>
@@ -1228,8 +1373,10 @@
         </button>
 
         <div class="seg-toggle" style="margin-bottom:10px;">
-          <button type="button" id="qfTabJuzs" class="active" onclick="setQuickFillTab('juzs')">أجزاء محددة (30)</button>
-          <button type="button" id="qfTabSurahs" onclick="setQuickFillTab('surahs')">سور محددة (114) <span id="qfSurahCountBadge"></span></button>
+          <button type="button" id="qfTabJuzs" class="active" onclick="setQuickFillTab('juzs')">أجزاء محددة
+            (30)</button>
+          <button type="button" id="qfTabSurahs" onclick="setQuickFillTab('surahs')">سور محددة (114) <span
+              id="qfSurahCountBadge"></span></button>
         </div>
 
         <div id="qfJuzsPanel">
@@ -1264,21 +1411,25 @@
             </select>
           </div>
           <div class="qf-summary" id="qfSummaryBox">اختر جزءاً أو سورة واحدة على الأقل للتطبيق.</div>
-          <button type="button" class="btn btn-primary" id="qfApplyBtn" style="width:100%;" disabled onclick="applyMultiQuickFill()">تطبيق التحديد</button>
+          <button type="button" class="btn btn-primary" id="qfApplyBtn" style="width:100%;" disabled
+            onclick="applyMultiQuickFill()">تطبيق التحديد</button>
         </div>
 
-        <button type="button" class="btn btn-outline btn-sm" style="width:100%;margin-top:10px;" onclick="enterDemoMode(); closeQuickFill();">أو جرّب التطبيق بمثال جاهز</button>
+        <button type="button" class="btn btn-outline btn-sm" style="width:100%;margin-top:10px;"
+          onclick="enterDemoMode(); closeQuickFill();">أو جرّب التطبيق بمثال جاهز</button>
       </div>
     </div>
   </div>
 
   <!-- Daily Quranic Quote Modal («إشراقة اليوم») -->
-  <div class="modal-backdrop daily-quote-backdrop" role="dialog" aria-modal="true" aria-labelledby="dailyQuoteHeading" id="dailyQuoteModal" onclick="if(event.target===this) closeDailyQuoteModal()">
+  <div class="modal-backdrop daily-quote-backdrop" role="dialog" aria-modal="true" aria-labelledby="dailyQuoteHeading"
+    id="dailyQuoteModal" onclick="if(event.target===this) closeDailyQuoteModal()">
     <div class="modal daily-quote-modal">
       <div class="daily-quote-head">
         <span class="daily-quote-badge" id="dailyQuoteType">حديث شريف</span>
         <button type="button" class="close-btn" onclick="closeDailyQuoteModal()" aria-label="إغلاق">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+            stroke-linecap="round">
             <line x1="18" y1="6" x2="6" y2="18" />
             <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
@@ -1297,8 +1448,8 @@
   </div>
 
   <!-- Full 604-Page Pixel Map Modal -->
-  <div class="modal-backdrop full-map-backdrop" role="dialog" aria-modal="true" aria-labelledby="fullMapModalHeading" id="fullMapModal"
-    onclick="if(event.target===this) closeFullMapModal()">
+  <div class="modal-backdrop full-map-backdrop" role="dialog" aria-modal="true" aria-labelledby="fullMapModalHeading"
+    id="fullMapModal" onclick="if(event.target===this) closeFullMapModal()">
     <div class="modal" style="max-width:860px;">
       <div class="modal-head">
         <div>
@@ -1317,9 +1468,12 @@
       <div class="modal-body" style="padding-bottom:14px;">
         <div class="pills" id="mapFilterPills" style="margin-bottom:12px;">
           <button type="button" class="pill active" data-mf="all" onclick="setMapFilter('all')">الكل</button>
-          <button type="button" class="pill" data-mf="needsWork" onclick="setMapFilter('needsWork')">ضعيفة وتحتاج تثبيت</button>
-          <button type="button" class="pill" data-mf="bookmarks" onclick="setMapFilter('bookmarks')">فيها آيات معلّمة</button>
-          <button type="button" class="pill" data-mf="overdue" onclick="setMapFilter('overdue')">متأخرة المراجعة</button>
+          <button type="button" class="pill" data-mf="needsWork" onclick="setMapFilter('needsWork')">ضعيفة وتحتاج
+            تثبيت</button>
+          <button type="button" class="pill" data-mf="bookmarks" onclick="setMapFilter('bookmarks')">فيها آيات
+            معلّمة</button>
+          <button type="button" class="pill" data-mf="overdue" onclick="setMapFilter('overdue')">متأخرة
+            المراجعة</button>
           <button type="button" class="pill" data-mf="mastered" onclick="setMapFilter('mastered')">متقن</button>
           <button type="button" class="pill" data-mf="none" onclick="setMapFilter('none')">غير محفوظ</button>
         </div>
@@ -1341,8 +1495,8 @@
   </div>
 
   <!-- Share Achievement Card Modal -->
-  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="shareCardModalHeading" id="shareCardModal" style="z-index:140;"
-    onclick="if(event.target===this) closeShareCardModal()">
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="shareCardModalHeading"
+    id="shareCardModal" style="z-index:140;" onclick="if(event.target===this) closeShareCardModal()">
     <div class="modal" style="max-width:480px;">
       <div class="modal-head">
         <div>
@@ -1371,7 +1525,8 @@
   </div>
 
   <!-- User Guide Modal -->
-  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="guideModalHeading" id="guideModal" style="z-index:150;" onclick="if(event.target===this) closeGuideModal()">
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="guideModalHeading" id="guideModal"
+    style="z-index:150;" onclick="if(event.target===this) closeGuideModal()">
     <div class="modal" style="max-width:600px;">
       <div class="modal-head">
         <div>
@@ -1401,7 +1556,8 @@
             <div class="guide-ico gold">2</div>
             <div class="guide-body">
               <h4>وصول فوري للصفحات والقراءة</h4>
-              <p>اضغط <b>«قراءة»</b> أو <b>«مراجعة»</b> مباشرة من أي بطاقة سورة، أو اكتب رقم الصفحة (1–604) في مربع البحث
+              <p>اضغط <b>«قراءة»</b> أو <b>«مراجعة»</b> مباشرة من أي بطاقة سورة، أو اكتب رقم الصفحة (1–604) في مربع
+                البحث
                 لفتحها فوراً، أو افتح <b>«خريطة الحفظ»</b> لمشاهدة الـ 604 صفحات بلمحة واحدة.</p>
             </div>
           </div>
@@ -1410,7 +1566,8 @@
             <div class="guide-ico">3</div>
             <div class="guide-body">
               <h4>التقييم والتراجع</h4>
-              <p>قيّم كل صفحة: متقن، تحتاج تثبيت، أو ضعيف. إذا أخطأت فاضغط <b>التقييم نفسه مرة ثانية في اليوم نفسه</b> للتراجع. وفي الأيام التالية تُسجَّل الضغطة مراجعةً جديدة.</p>
+              <p>قيّم كل صفحة: متقن، تحتاج تثبيت، أو ضعيف. إذا أخطأت فاضغط <b>التقييم نفسه مرة ثانية في اليوم نفسه</b>
+                للتراجع. وفي الأيام التالية تُسجَّل الضغطة مراجعةً جديدة.</p>
             </div>
           </div>
 
@@ -1418,9 +1575,11 @@
             <div class="guide-ico blue">4</div>
             <div class="guide-body">
               <h4>إخفاء الآيات، التجويد، الاستماع، ووضع المُسمّع</h4>
-              <p>داخل القارئ: شغّل <b>«إخفاء الآيات»</b> من الشريط السفلي للتسميع (ضغطة أولى تكشف أول كلمتين، ثانية تكشف الآية
+              <p>داخل القارئ: شغّل <b>«إخفاء الآيات»</b> من الشريط السفلي للتسميع (ضغطة أولى تكشف أول كلمتين، ثانية تكشف
+                الآية
                 كاملة)، أو فعّل <b>«تجويد»</b> لإبراز حكم أو أكثر والضغط على أي حرف ملوّن لشرحه، أو <b>«استماع»</b>
-                لـ<b>تلاوة النطاق من–إلى</b> بصوت 6 قرّاء مع التكرار والسرعة، أو <b>«وضع المُسمّع»</b> لمتابعة التسميع وتحديد الأخطاء والتردد.</p>
+                لـ<b>تلاوة النطاق من–إلى</b> بصوت 6 قرّاء مع التكرار والسرعة، أو <b>«وضع المُسمّع»</b> لمتابعة التسميع
+                وتحديد الأخطاء والتردد.</p>
             </div>
           </div>
 
@@ -1428,8 +1587,10 @@
             <div class="guide-ico gold">5</div>
             <div class="guide-body">
               <h4>ورد اليوم، اختبرني، والنسخ الاحتياطي</h4>
-              <p>تبويب <b>«ورد اليوم»</b> يرتّب أولويات مراجعتك تلقائياً، و<b>«اختبرني»</b> يتيح لك <b>«أكمل من بداية الآية»</b>
-                و<b>«جسور الصفحات»</b> و<b>«تنظيف الأخطاء»</b> و<b>«برقم الصفحة»</b>. بياناتك محفوظة على جهازك فقط ويمكنك حفظ نسخة منها من تبويب <b>«بياناتي»</b>.</p>
+              <p>تبويب <b>«ورد اليوم»</b> يرتّب أولويات مراجعتك تلقائياً، و<b>«اختبرني»</b> يتيح لك <b>«أكمل من بداية
+                  الآية»</b>
+                و<b>«جسور الصفحات»</b> و<b>«تنظيف الأخطاء»</b> و<b>«برقم الصفحة»</b>. بياناتك محفوظة على جهازك فقط
+                ويمكنك حفظ نسخة منها من تبويب <b>«بياناتي»</b>.</p>
             </div>
           </div>
         </div>
@@ -1441,8 +1602,10 @@
 
         <div class="actions-row" style="justify-content:center;margin-top:14px;">
           <button type="button" class="btn btn-primary btn-sm" onclick="closeGuideModal()">فهمت، لنبدأ</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="closeGuideModal(); openQuickFill();">حدّد محفوظك</button>
-          <button type="button" class="btn btn-soft btn-sm" id="guideFeedbackBtn" onclick="openFeedbackLink()">أرسل ملاحظة أو اقتراح ↗</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="closeGuideModal(); openQuickFill();">حدّد
+            محفوظك</button>
+          <button type="button" class="btn btn-soft btn-sm" id="guideFeedbackBtn" onclick="openFeedbackLink()">أرسل
+            ملاحظة أو اقتراح ↗</button>
         </div>
       </div>
     </div>
@@ -1461,13 +1624,16 @@
           <div class="radar-diff-sub-row">
             <span class="tafsir-modal-sub" id="radarDiffSub"></span>
             <div class="radar-scope-pills radar-modal-scope" role="group" aria-label="تغيير نطاق المقارنة">
-              <button type="button" class="pill" id="radarModalScopeMem" onclick="setRadarScope('memorized')">ضمن محفوظي</button>
+              <button type="button" class="pill" id="radarModalScopeMem" onclick="setRadarScope('memorized')">ضمن
+                محفوظي</button>
               <button type="button" class="pill" id="radarModalScopeAll" onclick="setRadarScope('all')">الكل</button>
             </div>
           </div>
         </div>
-        <button type="button" class="close-btn" id="radarDiffCloseBtn" onclick="closeRadarDiffModal()" aria-label="إغلاق مقارنة الفوارق">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+        <button type="button" class="close-btn" id="radarDiffCloseBtn" onclick="closeRadarDiffModal()"
+          aria-label="إغلاق مقارنة الفوارق">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+            stroke-linecap="round" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18" />
             <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
@@ -1481,8 +1647,10 @@
 
   <div id="installHelp" class="install-help" role="dialog" aria-modal="true" aria-label="تثبيت التطبيق" hidden>
     <p id="installHelpText"></p>
-    <p class="help-text">تقدمك محفوظ في هذا المتصفح فقط. صدّر نسخة احتياطية قبل الانتقال إلى متصفح آخر أو تطبيق مثبّت.</p>
-    <button type="button" class="btn btn-primary btn-sm" id="installNativeBtn" onclick="runNativeInstall()">تثبيت من هذا المتصفح</button>
+    <p class="help-text">تقدمك محفوظ في هذا المتصفح فقط. صدّر نسخة احتياطية قبل الانتقال إلى متصفح آخر أو تطبيق مثبّت.
+    </p>
+    <button type="button" class="btn btn-primary btn-sm" id="installNativeBtn" onclick="runNativeInstall()">تثبيت من هذا
+      المتصفح</button>
     <button type="button" class="btn btn-sm" onclick="copyAppLink()">نسخ الرابط</button>
     <button type="button" class="btn btn-sm" onclick="closeInstallHelp()">إغلاق</button>
   </div>

@@ -28,6 +28,48 @@ export const quranAudio = typeof Audio === 'function'
   ? new Audio()
   : { preload: 'auto', playbackRate: 1, currentTime: 0, paused: true, src: '', play: () => Promise.resolve(), pause() {}, removeAttribute() {}, load() {}, addEventListener() {} };
 quranAudio.preload = 'auto';
+try {
+  quranAudio.playsInline = true;
+  if (typeof quranAudio.setAttribute === 'function') quranAudio.setAttribute('playsinline', '');
+} catch {}
+
+// 44-byte silent WAV data URI used to synchronously unlock the reused HTMLAudioElement
+// inside the initial user gesture on iOS Safari before async timestamp/page fetches run.
+const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+let _iosAudioUnlocked = false;
+
+export function unlockAudioForIOS() {
+  if (_iosAudioUnlocked) return;
+  if (!quranAudio || typeof quranAudio.play !== 'function') {
+    _iosAudioUnlocked = true;
+    return;
+  }
+  try {
+    const prevMuted = Boolean(quranAudio.muted);
+    const hasRealSrc = Boolean(quranAudio.src && !quranAudio.src.startsWith('data:audio/wav'));
+    if (!hasRealSrc && quranAudio.paused) {
+      quranAudio.muted = true;
+      quranAudio.src = SILENT_WAV_DATA_URI;
+      const p = quranAudio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          _iosAudioUnlocked = true;
+          if (quranAudio.src === SILENT_WAV_DATA_URI) {
+            try { quranAudio.pause(); } catch {}
+          }
+          quranAudio.muted = prevMuted;
+        }).catch(() => {
+          quranAudio.muted = prevMuted;
+        });
+      } else {
+        _iosAudioUnlocked = true;
+        quranAudio.muted = prevMuted;
+      }
+    } else {
+      _iosAudioUnlocked = true;
+    }
+  } catch {}
+}
 
 export let audioState = {
   barOpen: false,
@@ -814,6 +856,7 @@ export function _playAyahInternal(surah, ayah, key, mode, pageNum, resetRepeat =
 
   const playable = audioPrefetchCache.getPlayableSrc(cacheKey, rawUrl);
   quranAudio.pause();
+  quranAudio.muted = false;
   quranAudio.src = playable.src;
   quranAudio.playbackRate = spd;
   syncAudioBarUI();
@@ -1095,6 +1138,7 @@ export function seekAndPlayChapter(audioUrl, startMs, mySeq, curItem) {
 
   const beginPlay = () => {
     if (audioState.seqId !== mySeq) return;
+    quranAudio.muted = false;
     try { quranAudio.currentTime = targetSec; } catch {}
     quranAudio.playbackRate = spd;
     quranAudio.play().then(() => {
@@ -1108,6 +1152,14 @@ export function seekAndPlayChapter(audioUrl, startMs, mySeq, curItem) {
     }).catch((err) => {
       if (audioState.seqId !== mySeq) return;
       if (err && err.name === 'AbortError') return;
+      if (err && err.name === 'NotAllowedError') {
+        audioState.loading = false;
+        audioState.playing = false;
+        syncAudioBarUI();
+        audioDeps.syncWakeLock();
+        audioDeps.showToast('اضغط زر التشغيل مرة أخرى لبدء التلاوة');
+        return;
+      }
       // Silent fallback to EveryAyah Blob-prefetch queue if chapter MP3 fails
       fallbackRangeToEveryAyah(Math.max(0, audioState.queueIndex));
     });
@@ -1413,6 +1465,7 @@ export function startRangePlayback(startIdx = 0, loopNum = 1) {
 }
 
 export function playSingleAyah(surah, ayah, key, openBar = true) {
+  unlockAudioForIOS();
   clearChapterEndTimer();
   audioState.engine = 'everyayah';
   audioState.chapterChunks = [];
@@ -1462,10 +1515,12 @@ export function toggleAudioPlay() {
     syncMediaSession(audioState.queue[audioState.queueIndex] || null);
     return;
   }
-  if (audioState.ayahKey && quranAudio.src) {
+  if (audioState.ayahKey && quranAudio.src && !quranAudio.src.startsWith('data:audio/wav')) {
     const mySeq = ++audioState.seqId;
+    quranAudio.muted = false;
     quranAudio.playbackRate = Number(state.settings.audioSpeed) || 1;
     quranAudio.play().then(() => {
+      _iosAudioUnlocked = true;
       if (audioState.seqId !== mySeq) return;
       audioState.playing = true;
       syncAudioBarUI();
@@ -1474,6 +1529,10 @@ export function toggleAudioPlay() {
       if (audioState.engine === 'chapter') scheduleChapterEndTimer();
       else prefetchUpcomingQueueAyahs();
     }).catch(() => {
+      if (audioState.seqId !== mySeq) return;
+      audioState.loading = false;
+      audioState.playing = false;
+      syncAudioBarUI();
       audioDeps.showToast('تعذر استئناف التلاوة');
     });
     return;
@@ -1482,10 +1541,12 @@ export function toggleAudioPlay() {
     audioDeps.showToast('انتظر تحميل آيات الصفحة أولاً');
     return;
   }
+  unlockAudioForIOS();
   startRangePlayback(0, 1);
 }
 
 export function stepAudioAyah(delta) {
+  unlockAudioForIOS();
   if (audioState.mode === 'range' && audioState.queue.length) {
     const nextIdx = audioState.queueIndex + delta;
     if (nextIdx < 0 || nextIdx >= audioState.queue.length) {
