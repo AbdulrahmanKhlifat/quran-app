@@ -1,8 +1,8 @@
 {
   "id": "/quran-app/",
-  "name": "أتقن",
+  "name": "أتقن — مقياس حفظ القرآن الكريم",
   "short_name": "أتقن",
-  "description": "تطبيق ويب تفاعلي هجين لمتابعة وتثبيت حفظ القرآن الكريم بالصفحات والسور والأجزاء، مع قارئ المصحف وعلامات الآيات والتكرار المتباعد والمتشابهات.",
+  "description": "مصحف المدينة (١٤٤١هـ) مع التكرار المتباعد لورد اليوم، رادار المتشابهات الذكي بالمقارنة الحرفية، اختبارات الحفظ والتسميع، وتلاوة وتكرار التحفيظ — يعمل أوفلاين بدون تسجيل.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -11,6 +11,11 @@
   "lang": "ar",
   "background_color": "#F9F9F6",
   "theme_color": "#FFFFFF",
+  "categories": [
+    "books",
+    "education",
+    "lifestyle"
+  ],
   "icons": [
     {
       "src": "./assets/icon-192.png",
@@ -29,6 +34,77 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "./assets/screenshots/mobile-mushaf.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "مصحف المدينة ١٤٤١هـ كامل الشاشة بدون تمرير"
+    },
+    {
+      "src": "./assets/screenshots/mobile-radar.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "رادار المتشابهات — مقارنة فورية للفوارق اللفظية"
+    },
+    {
+      "src": "./assets/screenshots/mobile-wird.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "ورد اليوم بالتكرار المتباعد ومخطط الختمة"
+    },
+    {
+      "src": "./assets/screenshots/desktop-mushaf.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "قارئ المصحف وفهرس السور والأجزاء على سطح المكتب"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "ورد اليوم",
+      "short_name": "ورد اليوم",
+      "description": "ابدأ مراجعة صفحاتك المستحقة اليوم",
+      "url": "./?tab=review",
+      "icons": [
+        {
+          "src": "./assets/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "اختبرني",
+      "short_name": "اختبرني",
+      "description": "اختبار حفظ المقاطع والمتشابهات وخواتيم الآيات",
+      "url": "./?tab=quiz",
+      "icons": [
+        {
+          "src": "./assets/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "المتشابهات",
+      "short_name": "المتشابهات",
+      "description": "دليل المتشابهات ورادار الفوارق",
+      "url": "./?tab=mutashabihat",
+      "icons": [
+        {
+          "src": "./assets/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

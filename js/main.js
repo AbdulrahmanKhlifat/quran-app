@@ -427,6 +427,14 @@ if (typeof fetch === 'function') {
       try { console.warn('[Atqin boot] openPageReader', err); } catch {}
     });
   });
+  // Support PWA app-icon shortcut deep links (e.g. ./?tab=review | quiz | mutashabihat | backup)
+  safeBootStep('applyShortcutTab', () => {
+    if (typeof window === 'undefined' || !window.location?.search) return;
+    const reqTab = new URLSearchParams(window.location.search).get('tab');
+    if (reqTab && ['review', 'quiz', 'mutashabihat', 'backup'].includes(reqTab)) {
+      switchTab(reqTab, true);
+    }
+  });
   setTimeout(() => safeBootStep('dailyQuote', maybeShowDailyQuoteOnBoot), 450);
 }
 
