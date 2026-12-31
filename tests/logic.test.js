@@ -1708,3 +1708,31 @@ test('KFGQPC QCF V2 (1441H): SW cross-origin persistent font cache, QCF V2 rende
   assert.match(qcfRuleMatch[1], /font-kerning:\s*none\s*;/, 'QCF V2 ayah lines must disable font-kerning');
   assert.match(qcfRuleMatch[1], /font-feature-settings:\s*"kern"\s*0\s*;/, 'QCF V2 ayah lines must disable OpenType kern feature');
 });
+
+test('Tajweed Mode glyph repair & Auto-Fit cache separation: U+0672 -> U+0670, combining boundaries & tj-load vs tj-on', () => {
+  const { run } = loadApp();
+
+  // 1. Repair U+0672 (ٲ) + orphan combining marks starting a <tajweed> tag (e.g. ذَٰلِكَ on p.514)
+  const sample = 'فَجَعَلَ مِن دُونِ ذ<tajweed class="madda_normal" data-tj="madda_normal" role="button" tabindex="0" aria-label="مدّ طبيعي">\u064E\u0672</tajweed>لِكَ';
+  const repaired = run(`repairTajweedCombiningMarksHtml(${JSON.stringify(sample)})`);
+  assert.ok(!repaired.includes('\u0672'), 'U+0672 must be replaced with U+0670 dagger alif');
+  assert.ok(repaired.includes('<tajweed class="madda_normal" data-tj="madda_normal" role="button" tabindex="0" aria-label="مدّ طبيعي">ذ\u064E\u0670</tajweed>لِكَ'),
+    `preceding base letter ذ must be pulled inside <tajweed> so combining marks stay attached; got: ${repaired}`);
+
+  // 2. Small-waw/small-yah spacing marks (U+06E5/U+06E6) do NOT pull base letter, while combining U+06E2 does
+  const iqlabSample = 'مَّعَرَّةُ<tajweed class="iqlab">\u06E2</tajweed>';
+  const iqlabFixed = run(`repairTajweedCombiningMarksHtml(${JSON.stringify(iqlabSample)})`);
+  assert.equal(iqlabFixed, 'مَّعَرَّ<tajweed class="iqlab">ةُ\u06E2</tajweed>');
+
+  const smallWawSample = 'رَسُولَهُ<tajweed class="madda_normal">\u06E5</tajweed>';
+  const smallWawFixed = run(`repairTajweedCombiningMarksHtml(${JSON.stringify(smallWawSample)})`);
+  assert.equal(smallWawFixed, smallWawSample);
+
+  // 3. adaptUthmanicHafsGlyphsHtml also normalizes stray U+0672 -> U+0670
+  assert.equal(run(`adaptUthmanicHafsGlyphsHtml('ذَ\\u0672لِكَ')`), 'ذَ\u0670لِكَ');
+
+  // 4. fitMushafToViewport distinguishes tj-load vs tj-on cache keys so async Tajweed arrival forces fresh fit
+  const mushafSrc = fs.readFileSync(path.join(__dirname, '..', 'js/mushaf.js'), 'utf8');
+  assert.ok(mushafSrc.includes("tajweedHtmlOn ? 'tj-on' : (tajweedBarOn ? 'tj-load' : '')"),
+    'fitMushafToViewport must separate tj-load (pre-fetch plain fallback) from tj-on (rendered Tajweed HTML)');
+});

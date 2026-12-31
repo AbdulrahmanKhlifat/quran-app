@@ -100,12 +100,27 @@ export function sanitizeTajweedNode(node) {
   return inner;
 }
 
+/**
+ * Repairs two Quranic Tajweed HTML glyph quirks for KFGQPC Uthmanic Script HAFS:
+ * 1. Replaces U+0672 (Alef with Wavy Hamza Above, emitted by both Quran.com and AlQuran Cloud
+ *    in words like ذَٲلِكَ) with U+0670 (Dagger Alif) so HarfBuzz never renders a dotted circle.
+ * 2. Pulls a preceding Arabic base character (+ its pre-tag combining marks) inside any
+ *    `<tajweed>` element that starts with a non-spacing combining mark (e.g. `ذ<tajweed>َٰ</tajweed>لِكَ`
+ *    -> `<tajweed>ذَٰ</tajweed>لِكَ`), keeping base + combining marks in one HarfBuzz shaping run.
+ */
+export function repairTajweedCombiningMarksHtml(htmlStr) {
+  let out = String(htmlStr || '').replace(/\u0672/g, '\u0670');
+  const combiningBoundaryRe = /([\u0621-\u064A\u0671\u0640][\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7-\u06ED]*)(<tajweed\b[^>]*>)(?=[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7-\u06ED])/gi;
+  out = out.replace(combiningBoundaryRe, '$2$1');
+  return out;
+}
+
 export function sanitizeTajweedHtml(rawHtml) {
   try {
     const doc = new DOMParser().parseFromString(`<div>${String(rawHtml || '')}</div>`, 'text/html');
     const root = doc.body.firstElementChild;
     if (!root) return '';
-    return sanitizeTajweedNode(root).trim();
+    return repairTajweedCombiningMarksHtml(sanitizeTajweedNode(root).trim());
   } catch {
     return '';
   }

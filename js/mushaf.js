@@ -115,6 +115,7 @@ import {
   setReaderActiveTjRule,
   normalizeTajweedClass,
   doesRuleMatchFilter,
+  repairTajweedCombiningMarksHtml,
   fetchTajweedPage,
   syncTajweedUI,
   loadTajweedForCurrentPage,
@@ -1284,13 +1285,14 @@ export function fitMushafToViewport(forceRecalc = false) {
 
   const is15Line = sheet.classList.contains('is-15line');
   const isQcf = sheet.classList.contains('is-qcf');
-  const tajweedOn = Boolean(readerTajweedMode && !readerMaskMode);
+  const tajweedBarOn = Boolean(readerTajweedMode && !readerMaskMode);
+  const tajweedHtmlOn = Boolean(tajweedBarOn && readerTajweedMap);
   const radarOn = Boolean(state.settings.radarLayerEnabled && radarGraphData && !readerMaskMode && !listenerSession.active);
   const mutBarEl = document.getElementById('readerMutBar');
   const mutVisible = Boolean(mutBarEl && mutBarEl.childElementCount && mutBarEl.offsetHeight > 0);
   const flags = [
-    isQcf ? 'qcf-v2-wf3' : (is15Line ? '15l-v4' : 'flow'),
-    tajweedOn ? 'tj' : '',
+    isQcf ? 'qcf-v2-wf3' : (is15Line ? '15l-v5' : 'flow'),
+    tajweedHtmlOn ? 'tj-on' : (tajweedBarOn ? 'tj-load' : ''),
     radarOn ? 'rd' : '',
     listenerSession.active ? 'lst' : '',
     mutVisible ? (readerMutExpanded ? 'mutX' : 'mut') : '',
@@ -1550,13 +1552,11 @@ export function fitMushafToViewport(forceRecalc = false) {
       }
     }
 
-    // 2. Check vertical fit inside safe viewport zone (0px vertical scroll)
+    // 2. Check vertical fit inside safe viewport zone (0px vertical scroll, zero page-number collision)
     const sheetH = sheet.scrollHeight;
     if (sheetH > availableH || body.scrollHeight > body.clientHeight) return false;
-    if (sheetH >= availableH - 18) {
-      const lastEl = sheet.lastElementChild;
-      if (lastEl && lastEl.getBoundingClientRect().bottom > safeBottomLimit) return false;
-    }
+    const lastEl = is15Line ? (sheet.querySelector('.mushaf-page-15 > .mushaf-line:last-child') || sheet.lastElementChild) : sheet.lastElementChild;
+    if (lastEl && lastEl.getBoundingClientRect().bottom > safeBottomLimit) return false;
 
     lastAcceptedAdjustments = adjustments;
     return true;
@@ -1573,14 +1573,19 @@ export function fitMushafToViewport(forceRecalc = false) {
   let bestLh = computeAutoFitLineHeight(bestRem);
   // Finalize styles + exact adjustments for bestRem
   lastAcceptedAdjustments = [];
-  fitsAt(bestRem, bestLh);
+  const fittedAtBest = fitsAt(bestRem, bestLh);
   let finalAdjustments = lastAcceptedAdjustments;
 
-  if (bestRem <= fitMinRem && Math.max(sheet.scrollHeight, sheet.offsetHeight) > availableH) {
-    bestLh = 1.60;
-    lastAcceptedAdjustments = [];
-    fitsAt(bestRem, bestLh);
-    finalAdjustments = lastAcceptedAdjustments;
+  if (!fittedAtBest && bestRem <= fitMinRem) {
+    for (const tightLh of [1.66, 1.56, 1.46]) {
+      bestLh = tightLh;
+      lastAcceptedAdjustments = [];
+      if (fitsAt(bestRem, bestLh)) {
+        finalAdjustments = lastAcceptedAdjustments;
+        break;
+      }
+      finalAdjustments = lastAcceptedAdjustments;
+    }
   }
 
   if (is15Line) {
@@ -2769,6 +2774,7 @@ export function formatWaqfMarksHtml(htmlStr) {
  */
 export function adaptUthmanicHafsGlyphsHtml(htmlStr) {
   return String(htmlStr || '')
+    .replace(/\u0672/g, '\u0670')
     .replace(/\u0652/g, '\u06E1')
     .replace(/\u06DF/g, '\u0652')
     .replace(/\u06EB/g, '\u06EC')
@@ -3174,7 +3180,9 @@ export function renderReaderSheet() {
     const stage = (readerMaskMode && !listenerSession.active) ? (readerRevealStage[a.key] || 0) : 2;
     const ayahNumAr = toArabicIndic(a.ayah);
     const rawWords = a._rawWords || (a._rawWords = tokenizeMushafAyahWords(a.text, a.surah, a.ayah));
-    const tjHtml = useTajweed ? readerTajweedMap[a.key] : '';
+    const tjHtml = useTajweed && readerTajweedMap[a.key]
+      ? repairTajweedCombiningMarksHtml(readerTajweedMap[a.key])
+      : '';
     const tjWords = tjHtml ? tokenizeTajweedHtmlWords(tjHtml, rawWords.length) : null;
 
     return {
@@ -3279,7 +3287,9 @@ export function renderReaderSheet() {
         : attachAyahEndMarker(headHtml, m.endMarkerBase);
       html += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} hinted-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${m.ribbonMark}${stage1Html}</span> `;
     } else {
-      const rawInnerHtml = (useTajweed && readerTajweedMap[a.key]) ? readerTajweedMap[a.key] : escapeHtml(a.text);
+      const rawInnerHtml = (useTajweed && readerTajweedMap[a.key])
+        ? repairTajweedCombiningMarksHtml(readerTajweedMap[a.key])
+        : escapeHtml(a.text);
       const innerHtml = attachAyahEndMarker(formatMushafDisplayHtml(rawInnerHtml), m.endMarkerFull);
       html += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.radarClass} ${m.listenerClass} ${m.activeClass} ${m.playClass}" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${m.ribbonMark}${innerHtml}</span> `;
     }
