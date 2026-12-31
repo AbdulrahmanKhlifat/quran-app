@@ -1621,7 +1621,8 @@ svg { display: block; flex-shrink: 0; }
 [data-theme="dark"] .mushaf-sheet:not(.paper-cream) .mushaf-page-qcf .basmala-line {
   color: #e8e4d8;
 }
-.mushaf-page-qcf .mushaf-line.is-ayah-line {
+.mushaf-page-qcf .mushaf-line.is-ayah-line,
+[data-theme="dark"] .mushaf-sheet.paper-cream .mushaf-page-qcf .mushaf-line.is-ayah-line {
   font-family: var(--qcf-font, 'KFGQPC Uthmanic Script HAFS', 'Amiri', serif);
   /* Disable legacy QCF V2 GPOS kern pair on (U+FC41, U+FC42) that overlaps Word 1 & Word 2 on Line 1 */
   font-kerning: none;
@@ -5522,7 +5523,7 @@ body.mushaf-focus-mode #wirdGradePrompt,
   /* Hidden-HUD Printed-Mushaf Safe Zone: zero reserved HUD padding, spans cleanly from running header to page number */
   body.tab-mushaf-active.mushaf-focus-mode:not(.listener-fullscreen) #readerBody {
     padding-top: calc(32px + env(safe-area-inset-top, 0px));
-    padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(34px + env(safe-area-inset-bottom, 0px));
   }
   /* Subtle Printed-Mushaf Running Header & Footer (visible ONLY when HUD is hidden) */
   body.tab-mushaf-active:not(.listener-fullscreen) .mushaf-running-head {
@@ -5532,8 +5533,8 @@ body.mushaf-focus-mode #wirdGradePrompt,
     gap: 6px;
     position: fixed;
     top: calc(6px + env(safe-area-inset-top, 0px));
-    left: 16px;
-    right: 16px;
+    left: 10px;
+    right: 10px;
     z-index: 25;
     pointer-events: none;
     font-family: 'Amiri', 'Traditional Arabic', serif;
@@ -5544,6 +5545,7 @@ body.mushaf-focus-mode #wirdGradePrompt,
     transition: opacity 220ms ease;
   }
   body.tab-mushaf-active:not(.listener-fullscreen) #mushafRunSurah {
+    grid-column: 1;
     justify-self: start;
     white-space: nowrap;
     overflow: hidden;
@@ -5551,10 +5553,12 @@ body.mushaf-focus-mode #wirdGradePrompt,
     max-width: 100%;
   }
   body.tab-mushaf-active:not(.listener-fullscreen) #mushafRunJuz {
+    grid-column: 3;
     justify-self: end;
     white-space: nowrap;
   }
   body.tab-mushaf-active:not(.listener-fullscreen) .mushaf-run-mut-pill {
+    grid-column: 2;
     justify-self: center;
     position: relative;
     display: inline-flex;
@@ -5593,17 +5597,34 @@ body.mushaf-focus-mode #wirdGradePrompt,
     align-items: center;
     justify-content: center;
     position: fixed;
-    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
     left: 18px;
     right: 18px;
     z-index: 20;
     pointer-events: none;
     font-family: 'Amiri', 'Traditional Arabic', serif;
-    font-size: 0.92rem;
+    font-size: 0.88rem;
     font-weight: 700;
     color: #61594a;
     opacity: 0;
     transition: opacity 220ms ease;
+  }
+  body.tab-mushaf-active:not(.listener-fullscreen) #mushafRunPage {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(176, 138, 67, 0.36);
+    background: rgba(184, 147, 74, 0.10);
+    color: #5c4b2e;
+    line-height: 1.48;
+  }
+  [data-theme="dark"] body.tab-mushaf-active:not(.mushaf-paper-cream):not(.listener-fullscreen) #mushafRunPage {
+    border-color: rgba(214, 178, 103, 0.32);
+    background: rgba(214, 178, 103, 0.09);
+    color: #d6c294;
   }
   [data-theme="dark"] body.tab-mushaf-active:not(.mushaf-paper-cream):not(.listener-fullscreen) .mushaf-running-head,
   [data-theme="dark"] body.tab-mushaf-active:not(.mushaf-paper-cream):not(.listener-fullscreen) .mushaf-running-foot {
@@ -5714,7 +5735,7 @@ body.mushaf-focus-mode #wirdGradePrompt,
     margin-block: 0;
   }
   body.tab-mushaf-active:not(.listener-fullscreen) #mushafSheet.is-qcf {
-    padding: 0 1px;
+    padding: 0;
   }
   body.tab-mushaf-active:not(.listener-fullscreen) #mushafSheet.is-15line:not(.has-opening-page) {
     flex: 1 1 auto;

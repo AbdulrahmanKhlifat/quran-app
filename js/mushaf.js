@@ -1284,7 +1284,7 @@ export function fitMushafToViewport(forceRecalc = false) {
   const mutBarEl = document.getElementById('readerMutBar');
   const mutVisible = Boolean(mutBarEl && mutBarEl.childElementCount && mutBarEl.offsetHeight > 0);
   const flags = [
-    isQcf ? 'qcf-v2-k0-m2' : (is15Line ? '15l-v4' : 'flow'),
+    isQcf ? 'qcf-v2-k0-m3' : (is15Line ? '15l-v4' : 'flow'),
     tajweedOn ? 'tj' : '',
     radarOn ? 'rd' : '',
     mutVisible ? (readerMutExpanded ? 'mutX' : 'mut') : '',
@@ -1372,15 +1372,16 @@ export function fitMushafToViewport(forceRecalc = false) {
   sheet.style.removeProperty('--qcf-content-w');
   if (is15Line) sheet.classList.add('is-fitting');
 
-  // Dedicated QCF V2 (1441H) Auto-Fit (width-driven with compact min line-height 1.05):
-  // QCF V2 fonts bake generous vertical ascender/descender padding into glyph metrics,
-  // so 1.05 lets font-size scale to ~94-96% of viewport width even when HUD + browser chrome are open.
+  // Dedicated QCF V2 (1441H) Auto-Fit (width-driven with compact min line-height 0.92):
+  // QCF V2 fonts bake generous vertical ascender/descender padding into their em-box,
+  // so 0.92 lets font-size scale to ~95-97% of viewport width even on shorter viewports
+  // while justify-content: space-between distributes all 15 lines cleanly across availableH.
   if (isQcf) {
     const isOpening = readerPage === 1 || readerPage === 2;
-    const qcfMinLh = isOpening ? 1.38 : 1.05;
+    const qcfMinLh = isOpening ? 1.36 : 0.92;
     const sheetCs = typeof getComputedStyle === 'function' ? getComputedStyle(sheet) : null;
-    const sheetPadX = sheetCs ? ((parseFloat(sheetCs.paddingLeft) || 0) + (parseFloat(sheetCs.paddingRight) || 0)) : 4;
-    const maxLineW = Math.max(180, sheet.clientWidth - sheetPadX - 1);
+    const sheetPadX = sheetCs ? ((parseFloat(sheetCs.paddingLeft) || 0) + (parseFloat(sheetCs.paddingRight) || 0)) : 0;
+    const maxLineW = Math.max(180, sheet.clientWidth - sheetPadX);
 
     const fitsAtQcf = (rem) => {
       sheet.style.setProperty('--reader-font', rem.toFixed(2) + 'rem');
@@ -1407,16 +1408,16 @@ export function fitMushafToViewport(forceRecalc = false) {
     };
 
     const seedQcf = isOpening
-      ? Math.min(2.45, maxLineW / (10.2 * rootFontPx))
-      : Math.min(2.25, maxLineW / (14.6 * rootFontPx));
-    const bestRem = seededBinarySearchFitSize(0.90, 2.60, 0.02, seedQcf, fitsAtQcf);
+      ? Math.min(3.00, maxLineW / (10.2 * rootFontPx))
+      : Math.min(3.00, maxLineW / (14.6 * rootFontPx));
+    const bestRem = seededBinarySearchFitSize(0.90, 3.20, 0.02, seedQcf, fitsAtQcf);
     sheet.style.setProperty('--reader-font', bestRem.toFixed(2) + 'rem');
     sheet.style.setProperty('--reader-lh', String(qcfMinLh));
 
     // Measure exact rendered width of QCF text block to align .surah-banner and cap ultra-tall aspect ratio
     const contentW = measureQcfContentWidth(sheet);
     let targetPageH = (!isOpening && contentW > 60)
-      ? Math.min(availableH, Math.round(contentW * 2.02))
+      ? Math.min(availableH, Math.round(contentW * 2.08))
       : 0;
 
     sheet.classList.remove('is-fitting');
