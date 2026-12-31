@@ -1902,9 +1902,11 @@ svg { display: block; flex-shrink: 0; }
   color: var(--primary);
 }
 .ayah-quote {
-  font-family: 'Amiri', serif;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: 1.24rem;
-  line-height: 1.95;
+  line-height: 2.05;
   background: #faf6ec;
   color: #1c1b18;
   border: 1px solid #d5c69f;
@@ -2183,9 +2185,11 @@ svg { display: block; flex-shrink: 0; }
   padding: 15px 14px;
   margin: 8px 0 10px;
   text-align: justify;
-  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: 1.42rem;
-  line-height: 2.2;
+  line-height: 2.25;
 }
 .cleanup-cta-card {
   background: var(--hero-bg);
@@ -2237,7 +2241,9 @@ svg { display: block; flex-shrink: 0; }
   padding: 11px 13px;
   margin-bottom: 10px;
   text-align: justify;
-  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: 1.24rem;
   line-height: 2.05;
   color: var(--muted);
@@ -2258,7 +2264,9 @@ svg { display: block; flex-shrink: 0; }
   padding: 16px 14px;
   margin: 6px 0 12px;
   text-align: center;
-  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: 1.44rem;
   line-height: 2.15;
   cursor: pointer;
@@ -2707,10 +2715,11 @@ body.listener-fullscreen #mushafDrawerBackdrop {
   text-align: center;
 }
 .passage-opening {
-  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
   font-size: 1.58rem;
-  line-height: 2.1;
-  font-weight: 700;
+  line-height: 2.15;
+  font-weight: 400;
+  letter-spacing: 0;
   color: #1c1b18;
 }
 .passage-dots {
@@ -2732,7 +2741,9 @@ body.listener-fullscreen #mushafDrawerBackdrop {
   padding: 14px 15px;
   margin: 12px 0;
   text-align: justify;
-  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: 1.38rem;
   line-height: 2.25;
 }
@@ -3021,7 +3032,9 @@ body.has-open-modal { overflow: hidden; }
   border: 1px solid #d5c69f;
   border-radius: 10px;
   padding: 12px;
-  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: 1.24rem;
   line-height: 2.15;
   text-align: justify;
@@ -3126,7 +3139,9 @@ body.has-open-modal { overflow: hidden; }
   border-radius: 12px;
   padding: 16px 14px;
   margin: 12px 0;
-  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: 1.48rem;
   line-height: 2.3;
   text-align: justify;
@@ -3138,11 +3153,19 @@ body.has-open-modal { overflow: hidden; }
   border-radius: 11px;
   padding: 13px 14px;
   margin: 10px 0;
-  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: 1.38rem;
   line-height: 2.25;
   text-align: justify;
   direction: rtl;
+}
+
+#tab-quiz.quiz-active .section-hero,
+#tab-quiz.quiz-active #hint-quiz,
+#tab-quiz.quiz-active #quizSetupCard {
+  display: none !important;
 }
 
 /* Daily Goal Banner */
@@ -3328,7 +3351,9 @@ tajweed { color: inherit; border-radius: 3px; cursor: pointer; }
 }
 .tj-rule-title { display: inline-flex; align-items: center; gap: 7px; font-weight: 800; font-size: 0.92rem; }
 .tj-sample {
-  font-family: 'Amiri', serif;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', serif;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: 1.32rem;
   padding: 2px 10px;
   border-radius: 6px;
@@ -4679,9 +4704,11 @@ body.mushaf-focus-mode #tab-mushaf.active .reader-audio-mini {
   color: var(--mastered);
 }
 .mut-link-sug-text {
-  font-family: 'Amiri', 'Traditional Arabic', serif;
-  font-size: 1.02rem;
-  line-height: 1.9;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-size: 1.04rem;
+  line-height: 2.0;
   color: var(--text);
   white-space: normal;
   overflow: hidden;
@@ -4721,8 +4748,10 @@ body.mushaf-focus-mode #tab-mushaf.active .reader-audio-mini {
   color: var(--mastered);
 }
 .mut-twin-pill-snippet {
-  font-family: 'Amiri', serif;
-  font-size: 0.95rem;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', serif;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-size: 0.98rem;
   color: var(--text);
   margin-top: 2px;
   white-space: nowrap;
@@ -4780,9 +4809,11 @@ body.mushaf-focus-mode #tab-mushaf.active .reader-audio-mini {
   color: var(--mastered);
 }
 .mutq-verse-text {
-  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: 1.32rem;
-  line-height: 2.05;
+  line-height: 2.15;
   color: var(--text);
 }
 [data-theme="dark"] .mutq-verse-text {
@@ -6450,7 +6481,9 @@ body.mushaf-focus-mode #wirdGradePrompt,
   color: #3cc490;
 }
 .radar-verse-text {
-  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: 1.42rem;
   line-height: 2.25;
   direction: rtl;
@@ -6479,7 +6512,9 @@ body.mushaf-focus-mode #wirdGradePrompt,
   color: #b7c0b7;
 }
 .radar-next-ayah-cue .radar-next-text {
-  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: 1.12rem;
   color: #1c1b18;
 }
@@ -6636,9 +6671,11 @@ body.mushaf-focus-mode #wirdGradePrompt,
   border: 1px solid var(--mushaf-border);
   border-radius: 10px;
   padding: 8px 11px;
-  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: 1.16rem;
-  line-height: 2.0;
+  line-height: 2.05;
   color: var(--text);
 }
 [data-theme="dark"] .radar-list-preview {
@@ -6748,9 +6785,11 @@ body.mushaf-focus-mode #wirdGradePrompt,
   font-variant-numeric: tabular-nums;
 }
 .drawer-ayah-res-text {
-  font-family: 'Amiri', 'Traditional Arabic', serif;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: 1.14rem;
-  line-height: 1.95;
+  line-height: 2.0;
   color: var(--text);
 }
 .qs-match {

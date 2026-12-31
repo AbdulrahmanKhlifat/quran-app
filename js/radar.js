@@ -11,6 +11,8 @@ import {
   isPageNumber,
   escapeHtml,
   escapeAttr,
+  adaptUthmanicHafsGlyphsHtml,
+  formatUthmaniHtml,
   normalizeAr,
   todayStr,
   getSurahName,
@@ -676,8 +678,8 @@ export function renderRadarDiffModal() {
           <span class="radar-card-role">الموضع الحالي</span>
           <span class="radar-card-ref">سورة ${escapeHtml(recA.surahName)} · آية ${recA.ayah} (ص ${recA.page})</span>
         </div>
-        <div class="radar-verse-text">${diffRendered.htmlA} <span class="ayah-end">﴿${toArabicIndic(recA.ayah)}﴾</span></div>
-        ${nextA ? `<div class="radar-next-ayah-cue">الآية التالية: <span class="radar-next-text">${escapeHtml(nextA)}</span></div>` : ''}
+        <div class="radar-verse-text">${adaptUthmanicHafsGlyphsHtml(diffRendered.htmlA)} <span class="ayah-end">﴿${toArabicIndic(recA.ayah)}﴾</span></div>
+        ${nextA ? `<div class="radar-next-ayah-cue">الآية التالية: <span class="radar-next-text">${formatUthmaniHtml(nextA)}</span></div>` : ''}
       </div>
 
       <div class="radar-verse-card">
@@ -685,8 +687,8 @@ export function renderRadarDiffModal() {
           <span class="radar-card-role">الموضع المتشابه${activeLink.isMemorized ? ' · من محفوظك' : ''}</span>
           <span class="radar-card-ref">سورة ${escapeHtml(recB.surahName)} · آية ${recB.ayah} (ص ${recB.page})</span>
         </div>
-        <div class="radar-verse-text">${diffRendered.htmlB} <span class="ayah-end">﴿${toArabicIndic(recB.ayah)}﴾</span></div>
-        ${nextB ? `<div class="radar-next-ayah-cue">الآية التالية: <span class="radar-next-text">${escapeHtml(nextB)}</span></div>` : ''}
+        <div class="radar-verse-text">${adaptUthmanicHafsGlyphsHtml(diffRendered.htmlB)} <span class="ayah-end">﴿${toArabicIndic(recB.ayah)}﴾</span></div>
+        ${nextB ? `<div class="radar-next-ayah-cue">الآية التالية: <span class="radar-next-text">${formatUthmaniHtml(nextB)}</span></div>` : ''}
         <div class="radar-card-actions">
           <button type="button" class="btn btn-primary btn-sm" onclick="jumpFromRadarDiff(${recB.page}, '${escapeAttr(recB.key)}', ${recA.page}, '${escapeAttr(recA.key)}')">فتح في المصحف (ص ${recB.page})</button>
           <button type="button" class="btn ${saved ? 'btn-soft' : 'btn-outline'} btn-sm" id="radarSavePairBtn" onclick="saveRadarPairToMyMut('${escapeAttr(recA.key)}', '${escapeAttr(recB.key)}', '${escapeAttr(typeName)}')">${saved ? '✓ محفوظ في متشابهاتي' : 'حفظ في متشابهاتي'}</button>
@@ -834,7 +836,7 @@ export async function renderRadarTab(resetLimit = false) {
           <div class="radar-list-refs">${escapeHtml(recA.surahName)} (${recA.ayah}) ⇄ ${escapeHtml(recB.surahName)} (${recB.ayah})</div>
           <span class="radar-type-badge is-${ln.type}">${tLabel}</span>
         </div>
-        <div class="radar-list-preview">${previewHtml}</div>
+        <div class="radar-list-preview">${adaptUthmanicHafsGlyphsHtml(previewHtml)}</div>
         <div class="radar-list-foot">
           <span class="help-text" style="margin:0;">ص ${recA.page} ⇄ ص ${recB.page}</span>
           <button type="button" class="btn btn-soft btn-sm" onclick="openRadarDiffModal('${escapeAttr(recA.key)}', '${escapeAttr(recB.key)}')">مقارنة الفوارق</button>

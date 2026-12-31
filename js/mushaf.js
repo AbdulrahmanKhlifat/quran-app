@@ -14,6 +14,9 @@ import {
   isPageNumber,
   escapeHtml,
   escapeAttr,
+  adaptUthmanicHafsGlyphsHtml,
+  formatRubElHizbHtml,
+  formatUthmaniHtml,
   normalizeAr,
   todayStr,
   stripLeadingBasmala,
@@ -808,7 +811,7 @@ export function renderBookmarksList() {
           </div>
           <button type="button" class="btn btn-danger btn-sm" onclick="removeBookmark('${escapeAttr(b.key)}')">إزالة</button>
         </div>
-        ${b.text ? `<div class="ayah-quote">${escapeHtml(b.text)} <span class="ayah-end">﴿${b.ayah}﴾</span></div>` : ''}
+        ${b.text ? `<div class="ayah-quote">${formatUthmaniHtml(b.text)} <span class="ayah-end">﴿${toArabicIndic(b.ayah)}﴾</span></div>` : ''}
         ${b.note ? `<div style="font-size:0.84rem;color:var(--muted);">ملاحظة: ${escapeHtml(b.note)}</div>` : ''}
         <div class="actions-row">
           <button type="button" class="btn btn-primary btn-sm" onclick="openPageReader(${b.page}, '${escapeAttr(b.key)}')">فتح الصفحة</button>
@@ -1994,7 +1997,7 @@ export async function loadMutComparePage(pageNum, targetId, highlightKey = '') {
     const ayahs = await fetchQuranPage(pageNum);
     const list = highlightKey ? ayahs.filter(a => a.key === highlightKey) : ayahs;
     const finalAyahs = list.length ? list : ayahs;
-    const textHtml = finalAyahs.map(a => `${formatRubElHizbHtml(escapeHtml(a.text))} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ');
+    const textHtml = finalAyahs.map(a => `${adaptUthmanicHafsGlyphsHtml(formatRubElHizbHtml(escapeHtml(a.text)))} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ');
     host.innerHTML = `<div class="compare-sheet">${textHtml}</div>`;
     host.dataset.loaded = '1';
   } catch {
@@ -2757,28 +2760,8 @@ export function finishMultiPageListenerSession() {
   toastWithUndo(msg, before);
 }
 
-const RUB_EL_HIZB_SVG = '<span class="rub-el-hizb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="1"/><rect x="5" y="5" width="14" height="14" rx="1" transform="rotate(45 12 12)"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg></span>';
-
-export function formatRubElHizbHtml(htmlStr) {
-  return String(htmlStr || '').replace(/\u06DE/g, RUB_EL_HIZB_SVG);
-}
-
 export function formatWaqfMarksHtml(htmlStr) {
   return String(htmlStr || '').replace(/[ \t]+([\u06D6-\u06DC])/g, '\u2060<span class="waqf-mark">\u00A0$1</span>');
-}
-
-/**
- * Display-only glyph adaptation for KFGQPC Uthmanic Script HAFS v18 (UthmanicHafs1Ver18.woff2),
- * which maps Quranic Ras-al-Kha sukun to U+06E1 and small high rounded zero to U+0652 (leaving
- * raw U+06DF as an ornate circle). Applied strictly at render time; never modifies stored text.
- */
-export function adaptUthmanicHafsGlyphsHtml(htmlStr) {
-  return String(htmlStr || '')
-    .replace(/\u0672/g, '\u0670')
-    .replace(/\u0652/g, '\u06E1')
-    .replace(/\u06DF/g, '\u0652')
-    .replace(/\u06EB/g, '\u06EC')
-    .replace(/\u06E3/g, '\u06DC');
 }
 
 function formatMushafDisplayHtml(htmlStr) {
@@ -3442,7 +3425,7 @@ export function renderMutLinkResults() {
   box.innerHTML = matches.map(m => `
     <button type="button" class="mut-link-suggestion" onclick="pickMutLinkTwin('${escapeAttr(m.key)}')">
       <span class="mut-link-sug-meta">سورة ${escapeHtml(m.surahName)} · آية ${m.ayah} (ص ${m.page})</span>
-      <span class="mut-link-sug-text">${escapeHtml(m.text)}</span>
+      <span class="mut-link-sug-text">${formatUthmaniHtml(m.text)}</span>
     </button>
   `).join('');
 }
@@ -3650,7 +3633,7 @@ function renderAyahEditorMutPanel(dom, ayahObj) {
         <div class="mut-twin-pill">
           <div class="mut-twin-pill-info">
             <div class="mut-twin-pill-title">سورة ${escapeHtml(readerMutLinkTwin.surahName)} · آية ${readerMutLinkTwin.ayah} (ص ${readerMutLinkTwin.page})</div>
-            <div class="mut-twin-pill-snippet">${escapeHtml(readerMutLinkTwin.text)}</div>
+            <div class="mut-twin-pill-snippet">${formatUthmaniHtml(readerMutLinkTwin.text)}</div>
           </div>
           <button type="button" class="close-btn" style="width:32px;height:32px;" onclick="clearMutLinkTwin()" aria-label="إلغاء الآية المختارة">×</button>
         </div>
@@ -3737,7 +3720,7 @@ export function renderAyahEditor(ayahObj, existing, options = {}) {
 
   if (_aeRenderedQuoteKey !== ayahObj.key) {
     _aeRenderedQuoteKey = ayahObj.key;
-    if (dom.quoteText) dom.quoteText.textContent = ayahObj.text;
+    if (dom.quoteText) dom.quoteText.textContent = adaptUthmanicHafsGlyphsHtml(ayahObj.text);
     if (dom.quoteNum) dom.quoteNum.textContent = `﴿${toArabicIndic(ayahObj.ayah)}﴾`;
   }
 
@@ -3924,7 +3907,7 @@ export async function showTafsir(key, surah, ayah) {
   if (subEl) subEl.textContent = `سورة ${sName} — آية ${ayah}`;
   if (quoteEl) {
     quoteEl.style.display = ayahObj?.text ? 'block' : 'none';
-    if (ayahObj?.text) quoteEl.innerHTML = `${escapeHtml(ayahObj.text)} <span class="ayah-end">﴿${ayah}﴾</span>`;
+    if (ayahObj?.text) quoteEl.innerHTML = `${formatUthmaniHtml(ayahObj.text)} <span class="ayah-end">﴿${toArabicIndic(ayah)}﴾</span>`;
   }
   contentEl.textContent = 'جاري تحميل التفسير...';
   modal.classList.add('open');

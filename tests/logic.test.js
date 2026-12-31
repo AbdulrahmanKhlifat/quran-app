@@ -1779,3 +1779,31 @@ test('PWA auto-update architecture: separated caches, network-first app shell, S
   assert.equal(run('shouldAutoReloadOnSwControllerChange(true, false)'), true);
   assert.equal(run('shouldAutoReloadOnSwControllerChange(true, true)'), false);
 });
+
+test('Uthmanic HAFS display adapter for Quiz/Radar/Search/Tafsir snippets: open tanween & connected mid-word small yeh', () => {
+  const { run } = loadApp();
+
+  // 1. Maryam 19:56-58: me_quran open-tanween hacks -> Unicode Open Tanween (U+08F0/08F1/08F2), zero stray small-meem
+  assert.equal(run(`adaptUthmanicHafsGlyphsHtml('صِدِّيقًۭا')`), 'صِدِّيق\u08F0ا');
+  assert.equal(run(`adaptUthmanicHafsGlyphsHtml('قَدِيرٌۭ')`), 'قَدِير\u08F1');
+  assert.equal(run(`adaptUthmanicHafsGlyphsHtml('نُوحٍۢ')`), 'نُوح\u08F2');
+  assert.equal(run(`adaptUthmanicHafsGlyphsHtml('سُجَّدًۭا')`), 'سُجَّد\u08F0ا');
+
+  // 2. Real Iqlab marks (نۢ, ًۢ, ٌۢ, ٍۭ) remain completely preserved
+  assert.equal(run(`adaptUthmanicHafsGlyphsHtml('مِنۢ بَعْدِ')`), 'مِن\u06E2 بَع\u06E1دِ');
+  assert.equal(run(`adaptUthmanicHafsGlyphsHtml('أَلِيمٌۢ بِمَا')`), 'أَلِيمٌ\u06E2 بِمَا');
+  assert.equal(run(`adaptUthmanicHafsGlyphsHtml('كَافِرٍۭ بِهِۦ')`), 'كَافِرٍ\u06ED بِهِۦ');
+
+  // 3. Mid-word U+06E6 after dual-joining letters connects via ـۧ (U+0640 U+06E7); non-joining إِۦلَٰفِهِمْ & word-final يَسْتَحْيِۦ stay untouched
+  assert.equal(run(`adaptUthmanicHafsGlyphsHtml('ٱلنَّبِيِّۦنَ')`), 'ٱلنَّبِيِّ\u0640\u06E7نَ');
+  assert.equal(run(`adaptUthmanicHafsGlyphsHtml('إِبْرَٰهِۦمَ')`), 'إِب\u06E1رَٰهِ\u0640\u06E7مَ');
+  assert.equal(run(`adaptUthmanicHafsGlyphsHtml('رَبَّٰنِيِّۦنَ')`), 'رَبَّٰنِيِّ\u0640\u06E7نَ');
+  assert.equal(run(`adaptUthmanicHafsGlyphsHtml('إِۦلَٰفِهِمْ')`), 'إِ\u06E6لَٰفِهِم\u06E1');
+  assert.equal(run(`adaptUthmanicHafsGlyphsHtml('يَسْتَحْيِۦ')`), 'يَس\u06E1تَح\u06E1يِ\u06E6');
+
+  // 4. Quiz & snippet CSS uses KFGQPC Uthmanic Script HAFS and hides setup/hint when #tab-quiz.quiz-active
+  const cssSrc = fs.readFileSync(path.join(__dirname, '..', 'css/styles.css'), 'utf8');
+  assert.ok(cssSrc.includes('#tab-quiz.quiz-active #hint-quiz'), 'CSS must hide #hint-quiz during active quiz');
+  assert.ok(/\.passage-reveal-box\s*\{[^}]*KFGQPC Uthmanic Script HAFS/.test(cssSrc), '.passage-reveal-box must use KFGQPC Uthmanic Script HAFS');
+  assert.ok(/\.quiz-ayah-box\s*\{[^}]*KFGQPC Uthmanic Script HAFS/.test(cssSrc), '.quiz-ayah-box must use KFGQPC Uthmanic Script HAFS');
+});

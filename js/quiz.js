@@ -9,6 +9,8 @@ import {
   isPageNumber,
   escapeHtml,
   escapeAttr,
+  adaptUthmanicHafsGlyphsHtml,
+  formatUthmaniHtml,
   todayStr,
   daysSince,
   getSurahName,
@@ -451,6 +453,20 @@ export function getQuizScopeAllowedPages(scope) {
   return allowed;
 }
 
+function enterActiveQuizView() {
+  const tabEl = document.getElementById('tab-quiz');
+  if (tabEl) tabEl.classList.add('quiz-active');
+  const setupEl = document.getElementById('quizSetupCard');
+  if (setupEl) setupEl.style.display = 'none';
+  const stageEl = document.getElementById('quizStage');
+  if (stageEl) stageEl.style.display = 'block';
+  const qHint = document.getElementById('hint-quiz');
+  if (qHint) qHint.style.display = 'none';
+  if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+    window.scrollTo(0, 0);
+  }
+}
+
 export function startErrorCleaningSession() {
   const bms = getBookmarksArray().sort((a, b) =>
     ((Number(a.cleanStreak) || 0) - (Number(b.cleanStreak) || 0)) ||
@@ -477,10 +493,7 @@ export function startErrorCleaningSession() {
     cleanupKeptCount: 0,
     cleanupRetryCount: 0
   };
-  document.getElementById('quizSetupCard').style.display = 'none';
-  document.getElementById('quizStage').style.display = 'block';
-  const qHint = document.getElementById('hint-quiz');
-  if (qHint) qHint.style.display = 'none';
+  enterActiveQuizView();
   quizDeps.syncWakeLock();
   loadCleanupQuestion();
 }
@@ -746,10 +759,7 @@ export function startQuiz() {
       ayahLoading: false,
       ayahError: ''
     };
-    document.getElementById('quizSetupCard').style.display = 'none';
-    document.getElementById('quizStage').style.display = 'block';
-    const qHint = document.getElementById('hint-quiz');
-    if (qHint) qHint.style.display = 'none';
+    enterActiveQuizView();
     quizDeps.syncWakeLock();
     loadBridgeQuestion();
     return;
@@ -827,10 +837,7 @@ export function startQuiz() {
     ayahError: '',
     answerStage: 0
   };
-  document.getElementById('quizSetupCard').style.display = 'none';
-  document.getElementById('quizStage').style.display = 'block';
-  const qHint = document.getElementById('hint-quiz');
-  if (qHint) qHint.style.display = 'none';
+  enterActiveQuizView();
   quizDeps.syncWakeLock();
   if (quizMode === 'passage') loadPassageQuizQuestion();
   else renderQuizCard();
@@ -1030,10 +1037,7 @@ export async function startMutashabihatQuiz(count = 5, scope = 'weighted') {
     ayahLoading: false,
     ayahError: ''
   };
-  document.getElementById('quizSetupCard').style.display = 'none';
-  document.getElementById('quizStage').style.display = 'block';
-  const qHint = document.getElementById('hint-quiz');
-  if (qHint) qHint.style.display = 'none';
+  enterActiveQuizView();
   quizDeps.syncWakeLock();
   loadMutQuizQuestion();
 }
@@ -1222,10 +1226,7 @@ export async function startEndingsQuiz(count = 5, scope = 'weighted') {
     results: [],
     endingRevealed: false
   };
-  document.getElementById('quizSetupCard').style.display = 'none';
-  document.getElementById('quizStage').style.display = 'block';
-  const qHint = document.getElementById('hint-quiz');
-  if (qHint) qHint.style.display = 'none';
+  enterActiveQuizView();
   quizDeps.syncWakeLock();
   renderQuizCard();
 }
@@ -1431,7 +1432,7 @@ export function renderQuizCard() {
         <button type="button" class="pq-text-link" onclick="setQuizShowSurah(!quizShowSurah)">${quizShowSurah ? 'إخفاء السورة' : 'إظهار السورة'}</button>
       </div>
       <div class="passage-reveal-box" style="margin-top:0;">
-        ${escapeHtml(item.split.prefix)} <span class="ending-blank">... ــــــــــ</span>
+        ${formatUthmaniHtml(item.split.prefix)} <span class="ending-blank">... ــــــــــ</span>
       </div>
       <button type="button" class="btn btn-primary pq-reveal-cta" id="endingsRevealBtn" onclick="revealEndingsAnswer()">كشف خاتمة الآية</button>
       <div class="pq-secondary-links">
@@ -1445,7 +1446,7 @@ export function renderQuizCard() {
         <button type="button" class="btn btn-soft btn-sm" onclick="playSingleAyah(${item.surah}, ${item.ayah}, '${escapeAttr(item.key)}', false)">▶ سماع</button>
       </div>
       <div class="passage-reveal-box" style="margin-top:0;">
-        ${escapeHtml(item.split.prefix)} <span class="ending-highlight">${escapeHtml(item.split.ending)}</span> <span class="ayah-end">﴿${toArabicIndic(item.ayah)}﴾</span>
+        ${formatUthmaniHtml(item.split.prefix)} <span class="ending-highlight">${formatUthmaniHtml(item.split.ending)}</span> <span class="ayah-end">﴿${toArabicIndic(item.ayah)}﴾</span>
       </div>
       <div class="pq-grade-wrap">
         <div class="pq-grade-title">كيف كان تسميعك؟</div>
@@ -1523,7 +1524,7 @@ export function renderQuizCard() {
           </div>
           <div class="mutq-cue">ميّز موضع <b>سورة ${escapeHtml(mq.s1Name)}</b> عن <b>سورة ${escapeHtml(mq.s2Name)}</b></div>
           <div class="passage-prompt-box">
-            <div class="passage-opening">${escapeHtml(mq.opening)}<span class="passage-dots">...</span></div>
+            <div class="passage-opening">${formatUthmaniHtml(mq.opening)}<span class="passage-dots">...</span></div>
           </div>
           <button type="button" class="btn btn-primary pq-reveal-cta" id="mutqRevealBtn" onclick="revealMutQuizAnswer()">كشف الموضعين والمقارنة</button>
           <div class="pq-secondary-links">
@@ -1541,8 +1542,8 @@ export function renderQuizCard() {
         let isExactPair = item.radarType === 'exact';
         if (mq.a1 && mq.a2 && getRadarCore()) {
           const diffRendered = renderRadarDiffPairHtml(mq.a1.text, mq.a2.text, item.spanA, item.spanB, mq.a1.surah, mq.a1.ayah, mq.a2.surah, mq.a2.ayah);
-          v1Html = `${diffRendered.htmlA} <span class="ayah-end">﴿${toArabicIndic(mq.a1.ayah)}﴾</span>`;
-          v2Html = `${diffRendered.htmlB} <span class="ayah-end">﴿${toArabicIndic(mq.a2.ayah)}﴾</span>`;
+          v1Html = `${adaptUthmanicHafsGlyphsHtml(diffRendered.htmlA)} <span class="ayah-end">﴿${toArabicIndic(mq.a1.ayah)}﴾</span>`;
+          v2Html = `${adaptUthmanicHafsGlyphsHtml(diffRendered.htmlB)} <span class="ayah-end">﴿${toArabicIndic(mq.a2.ayah)}﴾</span>`;
           if (diffRendered.isExact) isExactPair = true;
           if (isExactPair) {
             nextCue1 = getNextAyahContinuation(mq.a1.key, null, 5);
@@ -1550,11 +1551,11 @@ export function renderQuizCard() {
           }
         } else {
           v1Html = mq.a1
-            ? `${escapeHtml(mq.a1.text)} <span class="ayah-end">﴿${toArabicIndic(mq.a1.ayah)}﴾</span>`
-            : mq.p1Snippet.map(a => `${escapeHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ');
+            ? `${formatUthmaniHtml(mq.a1.text)} <span class="ayah-end">﴿${toArabicIndic(mq.a1.ayah)}﴾</span>`
+            : mq.p1Snippet.map(a => `${formatUthmaniHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ');
           v2Html = mq.a2
-            ? `${escapeHtml(mq.a2.text)} <span class="ayah-end">﴿${toArabicIndic(mq.a2.ayah)}﴾</span>`
-            : mq.p2Snippet.map(a => `${escapeHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ');
+            ? `${formatUthmaniHtml(mq.a2.text)} <span class="ayah-end">﴿${toArabicIndic(mq.a2.ayah)}﴾</span>`
+            : mq.p2Snippet.map(a => `${formatUthmaniHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ');
         }
 
         bodyHtml = `
@@ -1563,12 +1564,12 @@ export function renderQuizCard() {
             <div class="mutq-verse-card">
               <div class="mutq-verse-badge">${escapeHtml(formatMutAyahLabel(item.p1, item.ayah1Key))}</div>
               <div class="mutq-verse-text">${v1Html}</div>
-              ${nextCue1 ? `<div class="radar-next-ayah-cue">ما بعدها: <span class="radar-next-text">${escapeHtml(nextCue1)}</span></div>` : ''}
+              ${nextCue1 ? `<div class="radar-next-ayah-cue">ما بعدها: <span class="radar-next-text">${formatUthmaniHtml(nextCue1)}</span></div>` : ''}
             </div>
             <div class="mutq-verse-card">
               <div class="mutq-verse-badge">${escapeHtml(formatMutAyahLabel(item.p2, item.ayah2Key))}</div>
               <div class="mutq-verse-text">${v2Html}</div>
-              ${nextCue2 ? `<div class="radar-next-ayah-cue">ما بعدها: <span class="radar-next-text">${escapeHtml(nextCue2)}</span></div>` : ''}
+              ${nextCue2 ? `<div class="radar-next-ayah-cue">ما بعدها: <span class="radar-next-text">${formatUthmaniHtml(nextCue2)}</span></div>` : ''}
             </div>
           </div>
           ${item.note ? `<div class="mutq-note-box"><strong>الفرق / الضابط:</strong> ${escapeHtml(item.note)}</div>` : ''}
@@ -1652,10 +1653,10 @@ export function renderQuizCard() {
         cueHtml = `
           <div class="cleanup-context-box">
             <div class="cleanup-context-lbl">الآية السابقة (سياق التسميع):</div>
-            <div>${escapeHtml(q.prevAyah.text)} <span class="ayah-end">﴿${q.prevAyah.ayah}﴾</span></div>
+            <div>${formatUthmaniHtml(q.prevAyah.text)} <span class="ayah-end">﴿${toArabicIndic(q.prevAyah.ayah)}﴾</span></div>
           </div>
           <div class="cleanup-blurred-box" role="button" tabindex="0" aria-label="اضغط لإظهار الآية" onclick="revealCleanupAyah()" onkeydown="if(event.key==='Enter'||event.code==='Space'){event.preventDefault();revealCleanupAyah();}">
-            <span class="ayah-span masked-ayah">${escapeHtml(bm.text || 'الآية المطلوبة')}<span class="ayah-end">﴿${bm.ayah}﴾</span></span>
+            <span class="ayah-span masked-ayah">${formatUthmaniHtml(bm.text || 'الآية المطلوبة')}<span class="ayah-end">﴿${toArabicIndic(bm.ayah)}﴾</span></span>
           </div>
         `;
       } else {
@@ -1663,8 +1664,8 @@ export function renderQuizCard() {
         const rest = q.openingCue?.rest || '';
         cueHtml = `
           <div class="cleanup-blurred-box" role="button" tabindex="0" aria-label="اضغط لإظهار الآية" onclick="revealCleanupAyah()" onkeydown="if(event.key==='Enter'||event.code==='Space'){event.preventDefault();revealCleanupAyah();}">
-            <span>${escapeHtml(opening)}${rest ? ' ' : ''}<span class="passage-dots">...</span></span>
-            ${rest ? `<span class="ayah-hint-rest"> ${escapeHtml(rest)}</span>` : ''}
+            <span>${formatUthmaniHtml(opening)}${rest ? ' ' : ''}<span class="passage-dots">...</span></span>
+            ${rest ? `<span class="ayah-hint-rest"> ${formatUthmaniHtml(rest)}</span>` : ''}
             <span class="ayah-end">﴿${bm.ayah}﴾</span>
           </div>
         `;
@@ -1672,7 +1673,7 @@ export function renderQuizCard() {
     } else {
       cueHtml = `
         <div class="passage-reveal-box">
-          ${escapeHtml(bm.text || '')} <span class="ayah-end">﴿${bm.ayah}﴾</span>
+          ${formatUthmaniHtml(bm.text || '')} <span class="ayah-end">﴿${toArabicIndic(bm.ayah)}﴾</span>
         </div>
       `;
     }
@@ -1781,7 +1782,7 @@ export function renderQuizCard() {
         revealHtml = `
           <div class="passage-reveal-box">
             <div class="passage-page-divider" style="margin-top:0;"><span class="passage-page-badge">بداية ص ${nextP}</span></div>
-            ${escapeHtml(opening.text)} <span class="ayah-end">﴿${opening.ayah}﴾</span>
+            ${formatUthmaniHtml(opening.text)} <span class="ayah-end">﴿${toArabicIndic(opening.ayah)}﴾</span>
           </div>
         `;
       } else if (bStage >= 2) {
@@ -1792,7 +1793,7 @@ export function renderQuizCard() {
             chip = `<span class="passage-surah-chip">سورة ${escapeHtml(a.surahName)}</span>`;
             prevS = a.surah;
           }
-          return `${chip}${escapeHtml(a.text)} <span class="ayah-end">﴿${a.ayah}﴾</span>`;
+          return `${chip}${formatUthmaniHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`;
         }).join(' ');
         revealHtml = `
           <div class="passage-reveal-box">
@@ -1810,7 +1811,7 @@ export function renderQuizCard() {
         ${quizShowSurah && promptSurah ? `<div style="margin-bottom:6px;"><span class="passage-surah-pill">سورة ${escapeHtml(promptSurah)}</span></div>` : ''}
 
         <div class="bridge-prompt-box">
-          ${bq.promptAyahs.map(a => `${escapeHtml(a.text)} <span class="ayah-end">﴿${a.ayah}﴾</span>`).join(' ')}
+          ${bq.promptAyahs.map(a => `${formatUthmaniHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ')}
         </div>
 
         <div class="passage-cue">أكمل بداية <b>صفحة ${nextP}</b></div>
@@ -1891,7 +1892,7 @@ export function renderQuizCard() {
             prefix += `<span class="passage-surah-chip">سورة ${escapeHtml(a.surahName)}</span>`;
             prevSurah = a.surah;
           }
-          return `${prefix}${escapeHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`;
+          return `${prefix}${formatUthmaniHtml(a.text)} <span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`;
         }).join(' ');
         revealedHtml = `<div class="passage-reveal-box">${partsHtml}</div>`;
       }
@@ -1916,7 +1917,7 @@ export function renderQuizCard() {
 
         ${revealed === 0 ? `
           <div class="passage-prompt-box">
-            <div class="passage-opening">${escapeHtml(pq.opening.opening)}<span class="passage-dots">...</span></div>
+            <div class="passage-opening">${formatUthmaniHtml(pq.opening.opening)}<span class="passage-dots">...</span></div>
           </div>
         ` : revealedHtml}
 
@@ -1985,7 +1986,7 @@ export function renderQuizCard() {
       } else if (ansStage === 0) {
         ansHtml = `
           <div class="quiz-answer-box" role="button" tabindex="0" aria-label="اضغط لكشف الإجابة" onclick="advanceAyahQuizReveal()" onkeydown="if(event.key==='Enter'||event.code==='Space'){event.preventDefault();advanceAyahQuizReveal();}" style="cursor:pointer;">
-            <span class="ayah-span masked-ayah">${followAyahs.map(a => `${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span>`).join(' ')}</span>
+            <span class="ayah-span masked-ayah">${followAyahs.map(a => `${formatUthmaniHtml(a.text)}<span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ')}</span>
           </div>
         `;
       } else if (ansStage === 1) {
@@ -1994,9 +1995,9 @@ export function renderQuizCard() {
             ${followAyahs.map((a, idx) => {
               if (idx === 0) {
                 const parts = quizDeps.splitFirstTwoWords(a.text);
-                return `<span class="ayah-span hinted-ayah">${escapeHtml(parts.head)}${parts.rest ? ` <span class="ayah-hint-rest">${escapeHtml(parts.rest)}</span>` : ''}<span class="ayah-end">﴿${a.ayah}﴾</span></span>`;
+                return `<span class="ayah-span hinted-ayah">${formatUthmaniHtml(parts.head)}${parts.rest ? ` <span class="ayah-hint-rest">${formatUthmaniHtml(parts.rest)}</span>` : ''}<span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span></span>`;
               }
-              return ` <span class="ayah-span masked-ayah">${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span></span>`;
+              return ` <span class="ayah-span masked-ayah">${formatUthmaniHtml(a.text)}<span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span></span>`;
             }).join('')}
           </div>
         `;
@@ -2004,7 +2005,7 @@ export function renderQuizCard() {
         ansHtml = `
           <div class="quiz-answer-box">
             ${isTurn ? `<div style="font-family:'Cairo',sans-serif;font-size:0.76rem;color:var(--primary);font-weight:800;margin-bottom:4px;">بداية صفحة ${nextP} (${escapeHtml(followAyahs[0].surahName)}):</div>` : ''}
-            ${followAyahs.map(a => `${escapeHtml(a.text)}<span class="ayah-end">﴿${a.ayah}﴾</span>`).join(' ')}
+            ${followAyahs.map(a => `${formatUthmaniHtml(a.text)}<span class="ayah-end">﴿${toArabicIndic(a.ayah)}﴾</span>`).join(' ')}
           </div>
         `;
       }
@@ -2016,7 +2017,7 @@ export function renderQuizCard() {
 
       bodyHtml = `
         <div style="font-size:0.82rem;color:var(--muted);font-weight:700;">${promptHeading}</div>
-        <div class="quiz-ayah-box">${escapeHtml(promptAyah.text)}<span class="ayah-end">﴿${promptAyah.ayah}﴾</span></div>
+        <div class="quiz-ayah-box">${formatUthmaniHtml(promptAyah.text)}<span class="ayah-end">﴿${toArabicIndic(promptAyah.ayah)}﴾</span></div>
         ${ansHtml}
         <div class="actions-row" style="justify-content:center;margin-top:10px;">
           ${revealBtnLabel && followAyahs.length ? `<button type="button" class="btn btn-gold btn-sm" onclick="advanceAyahQuizReveal()">${revealBtnLabel}</button>` : ''}
@@ -2137,6 +2138,7 @@ export function resetQuiz() {
   stopAudioPlayback();
   quizState = null;
   quizDeps.syncWakeLock();
+  document.getElementById('tab-quiz')?.classList.remove('quiz-active');
   document.getElementById('quizSetupCard').style.display = 'block';
   document.getElementById('quizStage').style.display = 'none';
   quizDeps.syncHintVisibility('quiz');

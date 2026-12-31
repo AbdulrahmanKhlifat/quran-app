@@ -10,6 +10,7 @@ import {
   getSurahsForPage,
   escapeHtml,
   escapeAttr,
+  adaptUthmanicHafsGlyphsHtml,
   isPageMemorizedIn
 } from './state.js';
 
@@ -327,7 +328,7 @@ export async function renderDrawerAyahSearch(rawQ) {
             <span class="drawer-ayah-res-ref">سورة ${escapeHtml(rec.surahName)} · آية ${rec.ayah}</span>
             <span class="drawer-ayah-res-page">ص ${rec.page}</span>
           </div>
-          <div class="drawer-ayah-res-text">${highlightMatchedAyahWords(rec.text, tokens, rec.surah, rec.ayah)}</div>
+          <div class="drawer-ayah-res-text">${adaptUthmanicHafsGlyphsHtml(highlightMatchedAyahWords(rec.text, tokens, rec.surah, rec.ayah))}</div>
         </button>
       `).join('')
     : `<div class="empty-state" style="padding:14px 8px;">${scope === 'memorized' ? 'لا توجد آيات مطابقة ضمن محفوظك — جرّب «المصحف كاملاً».' : 'لا توجد آيات مطابقة لهذا البحث.'}</div>`;

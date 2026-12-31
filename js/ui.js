@@ -162,6 +162,10 @@ export function dismissHint(name) {
 export function syncHintVisibility(name) {
   const el = document.getElementById('hint-' + name);
   if (!el) return;
+  if (name === 'quiz' && uiDeps.getQuizState?.()) {
+    el.style.display = 'none';
+    return;
+  }
   const dismissed = Boolean(getDismissedHints()[name]);
   el.style.display = dismissed ? 'none' : 'flex';
 }
