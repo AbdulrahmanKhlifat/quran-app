@@ -557,6 +557,7 @@
           <div class="reader-bottom-sheet reader-tools-sheet" id="readerToolsSheet" role="dialog" aria-modal="true"
             aria-labelledby="readerToolsTitle" aria-hidden="true">
             <div class="reader-tools-head">
+              <div class="sheet-grab-zone sheet-grab-inline" aria-hidden="true"><span class="sheet-grab-pill"></span></div>
               <h2 id="readerToolsTitle">أدوات القراءة</h2>
               <button type="button" class="close-btn" id="readerToolsCloseBtn" onclick="closeReaderToolsSheet()"
                 aria-label="إغلاق أدوات القراءة">
@@ -621,6 +622,7 @@
           <div class="reader-bottom-sheet reader-mut-sheet" id="readerMutSheet" role="dialog" aria-modal="true"
             aria-labelledby="readerMutSheetTitle" aria-hidden="true">
             <div class="reader-tools-head">
+              <div class="sheet-grab-zone sheet-grab-inline" aria-hidden="true"><span class="sheet-grab-pill"></span></div>
               <h2 id="readerMutSheetTitle">متشابهات هذه الصفحة</h2>
               <button type="button" class="close-btn" id="readerMutSheetCloseBtn" onclick="closeReaderMutSheet()"
                 aria-label="إغلاق مقارنة المتشابهات">
@@ -969,7 +971,7 @@
         </div>
       </div>
 
-      <div class="subtabs">
+      <div class="subtabs mut-subtabs" role="tablist" aria-label="أقسام المتشابهات">
         <button type="button" class="subtab active" id="mSubRadar" onclick="setMutSub('radar')">الرادار</button>
         <button type="button" class="subtab" id="mSubLib" onclick="setMutSub('lib')">المكتبة (30)</button>
         <button type="button" class="subtab" id="mSubMy" onclick="setMutSub('my')">متشابهاتي</button>
@@ -978,28 +980,82 @@
       <!-- Offline Mutashabihat Radar Sub-View -->
       <div id="mut-radar">
         <div class="card radar-tab-controls">
-          <div class="radar-tab-top">
-            <div>
-              <div class="card-title" style="margin:0;">رادار المتشابهات الذكي</div>
-              <p class="help-text" id="radarTabCount" style="margin:2px 0 0;">جاري تجهيز الرادار أوفلاين...</p>
+          <!-- Top Inset Sage Banner -->
+          <div class="radar-hero-banner">
+            <div class="radar-banner-mosque" aria-hidden="true">
+              <svg viewBox="0 0 180 120" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMinYMax meet">
+                <g fill="currentColor" opacity="0.16">
+                  <!-- Left minaret -->
+                  <rect x="18" y="48" width="9" height="68" rx="1.5" />
+                  <path d="M22.5 28l-5 20h10l-5-20z" />
+                  <circle cx="22.5" cy="26" r="1.8" />
+                  <!-- Right minaret -->
+                  <rect x="108" y="54" width="8.5" height="62" rx="1.5" />
+                  <path d="M112.25 36l-4.5 18h9l-4.5-18z" />
+                  <circle cx="112.25" cy="34" r="1.6" />
+                  <!-- Central dome -->
+                  <path d="M34 74c0-21 17-37 34-45 17 8 34 24 34 45v42H34V74z" />
+                  <path d="M68 20v9" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                  <circle cx="68" cy="19" r="2.1" />
+                  <!-- Side small domes -->
+                  <path d="M122 86c0-11 9-19 18-23 9 4 18 12 18 23v30h-36V86z" />
+                  <path d="M2 88c0-9 7-16 14-20 7 4 14 11 14 20v28H2V88z" />
+                </g>
+                <g fill="var(--surface)" opacity="0.35">
+                  <path d="M62 96a6 6 0 0 1 12 0v20H62V96z" />
+                  <path d="M46 100a4.5 4.5 0 0 1 9 0v16h-9v-16z" />
+                  <path d="M81 100a4.5 4.5 0 0 1 9 0v16h-9v-16z" />
+                </g>
+              </svg>
             </div>
-            <div class="radar-scope-pills" role="group" aria-label="نطاق رادار المتشابهات">
-              <button type="button" class="pill active" id="radarTabScopeMem" onclick="setRadarScope('memorized')">ضمن
-                محفوظي</button>
-              <button type="button" class="pill" id="radarTabScopeAll" onclick="setRadarScope('all')">المصحف
-                كاملاً</button>
+
+            <div class="radar-banner-content">
+              <div class="radar-banner-title">رادار المتشابهات الذكي</div>
+              <p class="radar-banner-sub" id="radarTabCount">جاري تجهيز الرادار أوفلاين...</p>
+              <div class="radar-scope-pills radar-banner-scopes" role="group" aria-label="نطاق رادار المتشابهات">
+                <button type="button" class="pill radar-scope-btn active" id="radarTabScopeMem"
+                  onclick="setRadarScope('memorized')">
+                  <span class="radar-scope-check" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"
+                      stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
+                  <span>ضمن محفوظي</span>
+                </button>
+                <button type="button" class="pill radar-scope-btn" id="radarTabScopeAll" onclick="setRadarScope('all')">
+                  <span class="radar-scope-check" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"
+                      stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
+                  <span>المصحف كاملاً</span>
+                </button>
+              </div>
             </div>
           </div>
-          <div class="radar-tab-filter-row">
-            <input type="search" id="radarTabSearch" class="input" style="flex:1;min-width:160px;"
-              aria-label="ابحث في رادار المتشابهات بسورة أو كلمة" placeholder="ابحث بسورة أو كلمة من الآية..."
-              oninput="onRadarTabSearchInput()" />
-          </div>
-          <div class="pills" id="radarTabTypePills" role="group" aria-label="تصفية نوع التشابه">
-            <button type="button" class="pill active" data-rt="all" onclick="setRadarTabType('all')">الكل</button>
-            <button type="button" class="pill" data-rt="diff" onclick="setRadarTabType('diff')">اختلاف لفظي</button>
-            <button type="button" class="pill" data-rt="opening" onclick="setRadarTabType('opening')">بدايات</button>
-            <button type="button" class="pill" data-rt="exact" onclick="setRadarTabType('exact')">تطابق تام</button>
+
+          <!-- Bottom Search & Type Filter Chips -->
+          <div class="radar-tab-filter-body">
+            <div class="radar-search-wrap">
+              <input type="search" id="radarTabSearch" class="input radar-search-input"
+                aria-label="ابحث في رادار المتشابهات بسورة أو كلمة" placeholder="ابحث بسورة أو كلمة من الآية..."
+                oninput="onRadarTabSearchInput()" />
+              <span class="radar-search-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="7.5" />
+                  <line x1="20" y1="20" x2="16.4" y2="16.4" />
+                </svg>
+              </span>
+            </div>
+            <div class="pills radar-type-chips" id="radarTabTypePills" role="group" aria-label="تصفية نوع التشابه">
+              <button type="button" class="pill active" data-rt="all" onclick="setRadarTabType('all')">الكل</button>
+              <button type="button" class="pill" data-rt="diff" onclick="setRadarTabType('diff')">اختلاف لفظي</button>
+              <button type="button" class="pill" data-rt="opening" onclick="setRadarTabType('opening')">بدايات</button>
+              <button type="button" class="pill" data-rt="exact" onclick="setRadarTabType('exact')">تطابق تام</button>
+            </div>
           </div>
         </div>
         <div id="radarTabList"></div>
@@ -1008,9 +1064,9 @@
 
       <!-- Library -->
       <div id="mut-lib" style="display:none;">
-        <div class="card">
-          <div class="card-title">أشهر 30 متشابهاً قرآنياً</div>
-          <p class="help-text">اضغط «+ إضافة» لحفظ أي متشابه في قائمتك الشخصية ومراجعته أثناء القراءة.</p>
+        <div class="card mut-sub-intro-card">
+          <div class="card-title" style="margin-bottom:4px;">أشهر 30 متشابهاً قرآنياً</div>
+          <p class="help-text" style="margin:0;">اضغط «+ إضافة» لحفظ أي متشابه في قائمتك الشخصية ومراجعته أثناء القراءة.</p>
         </div>
         <div id="mutLibList"></div>
       </div>
@@ -1453,7 +1509,7 @@
               <div class="more-about-name">أتقن</div>
               <div class="more-about-tagline">رفيقك في رحلة إتقان القرآن</div>
               <button type="button" class="more-version-pill" id="aboutVersionPill" onclick="checkForAppUpdates()"
-                title="اضغط للتحقق من وجود تحديثات">الإصدار v78</button>
+                title="اضغط للتحقق من وجود تحديثات">الإصدار v80</button>
             </div>
           </div>
 
@@ -1641,6 +1697,7 @@
   <div class="modal-backdrop tafsir-backdrop" role="dialog" aria-modal="true" aria-labelledby="tafsirModalTitle"
     id="tafsirModal" onclick="if(event.target===this) closeTafsirModal()">
     <div class="modal tafsir-modal">
+      <div class="sheet-grab-zone" aria-hidden="true"><span class="sheet-grab-pill"></span></div>
       <div class="modal-head tafsir-modal-head">
         <div style="min-width:0;">
           <h2 id="tafsirModalTitle">تفسير السعدي</h2>
@@ -1668,6 +1725,7 @@
     aria-labelledby="listenerSummaryTitle" id="listenerSummaryModal"
     onclick="if(event.target===this) closeListenerSummary()">
     <div class="modal tafsir-modal">
+      <div class="sheet-grab-zone" aria-hidden="true"><span class="sheet-grab-pill"></span></div>
       <div class="modal-head tafsir-modal-head">
         <div style="min-width:0;">
           <h2 id="listenerSummaryTitle">ملخص جلسة التسميع</h2>
@@ -1948,6 +2006,7 @@
   <div class="modal-backdrop radar-diff-backdrop" role="dialog" aria-modal="true" aria-labelledby="radarDiffTitle"
     id="radarDiffModal" onclick="if(event.target===this) closeRadarDiffModal()">
     <div class="modal radar-diff-modal">
+      <div class="sheet-grab-zone" aria-hidden="true"><span class="sheet-grab-pill"></span></div>
       <div class="modal-head radar-diff-head">
         <div style="min-width:0;flex:1;">
           <div class="radar-diff-title-row">
@@ -1981,6 +2040,7 @@
     aria-labelledby="reviewSettingsTitle" id="reviewSettingsModal"
     onclick="if(event.target===this) closeReviewSettingsSheet()">
     <div class="modal bottom-sheet-modal">
+      <div class="sheet-grab-zone" aria-hidden="true"><span class="sheet-grab-pill"></span></div>
       <div class="modal-head">
         <h2 id="reviewSettingsTitle">إعدادات ورد المراجعة والتوزيع</h2>
         <button type="button" class="close-btn" onclick="closeReviewSettingsSheet()"
@@ -2054,6 +2114,7 @@
     aria-labelledby="readingWirdModalTitle" id="readingWirdModal"
     onclick="if(event.target===this) closeReadingWirdSettings()">
     <div class="modal bottom-sheet-modal">
+      <div class="sheet-grab-zone" aria-hidden="true"><span class="sheet-grab-pill"></span></div>
       <div class="modal-head">
         <h2 id="readingWirdModalTitle">إعدادات ورد القراءة</h2>
         <button type="button" class="close-btn" onclick="closeReadingWirdSettings()"
@@ -2068,6 +2129,7 @@
     aria-labelledby="moreSheetTitle" id="moreSheetModal"
     onclick="if(event.target===this) closeMoreSheet()">
     <div class="modal bottom-sheet-modal">
+      <div class="sheet-grab-zone" aria-hidden="true"><span class="sheet-grab-pill"></span></div>
       <div class="modal-head">
         <h2 id="moreSheetTitle">المزيد</h2>
         <button type="button" class="close-btn" id="moreSheetCloseBtn" onclick="closeMoreSheet()"
@@ -2122,7 +2184,7 @@
             <div class="more-sheet-row" id="appUpdateRow">
               <div class="more-sheet-row-info">
                 <div class="more-sheet-row-title">إصدار التطبيق</div>
-                <span class="tag" id="appVersionBadge" dir="ltr">v78</span>
+                <span class="tag" id="appVersionBadge" dir="ltr">v80</span>
               </div>
               <button type="button" class="btn btn-outline btn-sm" id="checkUpdatesBtn"
                 onclick="checkForAppUpdates()">التحقق من وجود تحديثات</button>

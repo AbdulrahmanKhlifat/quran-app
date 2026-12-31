@@ -1979,3 +1979,30 @@ test('Tab 5 «المزيد» elevated hub: bottom sheet panes, shareApp, dynamic
   assert.ok(uiSrc.includes('export async function shareApp()'), 'shareApp must be exported from js/ui.js');
   assert.ok(uiSrc.includes('export function openMoreSheet('), 'openMoreSheet must be exported from js/ui.js');
 });
+
+test('Mobile Bottom Sheets Swipe-to-Dismiss engine: idempotent helper, grab handles & all 10 sheets wired', () => {
+  const uiSrc = fs.readFileSync(path.join(__dirname, '..', 'js/ui.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(__dirname, '..', 'css/styles.css'), 'utf8');
+  const htmlSrc = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+
+  assert.ok(uiSrc.includes('export function enableSheetSwipeToDismiss('), 'enableSheetSwipeToDismiss must be exported');
+  assert.ok(uiSrc.includes('export function initBottomSheetSwipeGestures()'), 'initBottomSheetSwipeGestures must be exported');
+  assert.ok(uiSrc.includes('new WeakSet()'), 'Must guard against duplicate listener binding');
+  assert.ok(uiSrc.includes("passive: false"), 'touchmove must use { passive: false } for Safari/Chrome drag lock');
+  for (const id of ['ayahEditorContainer', 'tajweedExplainContainer', 'readerToolsSheet', 'readerMutSheet', 'tafsirModal', 'listenerSummaryModal', 'radarDiffModal', 'reviewSettingsModal', 'readingWirdModal', 'moreSheetModal']) {
+    assert.ok(uiSrc.includes(id), `Expected bottom sheet ${id} to be wired in initBottomSheetSwipeGestures`);
+  }
+  assert.ok(cssSrc.includes('.sheet-grab-zone') && cssSrc.includes('.sheet-grab-pill'), 'Grab handle CSS classes must exist');
+  assert.ok(htmlSrc.includes('sheet-grab-pill'), 'Bottom sheets must render grab handle pill');
+});
+
+test('Tab 4 «المتشابهات» upgraded UI: 3-segment switcher, inset Radar hero banner, search & elevated cards', () => {
+  const htmlSrc = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const radarSrc = fs.readFileSync(path.join(__dirname, '..', 'js/radar.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(__dirname, '..', 'css/styles.css'), 'utf8');
+
+  assert.ok(htmlSrc.includes('mut-subtabs') && htmlSrc.includes('radar-hero-banner'), 'Tab 4 must render 3-segment pill bar & inset Radar hero banner');
+  assert.ok(htmlSrc.includes('radar-banner-mosque') && htmlSrc.includes('radar-search-input'), 'Radar banner must include mosque SVG & search wrapper');
+  assert.ok(radarSrc.includes('radar-compare-btn'), 'Radar cards must use elevated soft-sage compare pill button');
+  assert.ok(/\.radar-list-preview\s*\{[^}]*KFGQPC Uthmanic Script HAFS/.test(cssSrc), 'Radar ayah preview must use KFGQPC Uthmanic Script HAFS');
+});

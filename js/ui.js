@@ -137,6 +137,7 @@ export function initUiModule(deps = {}) {
   uiDeps = { ...uiDeps, ...deps };
   bindWakeLockVisibility();
   initLayers();
+  initBottomSheetSwipeGestures();
   bindGlobalKeyboardShortcuts();
   bindPwaAndSwListeners();
 }
@@ -1092,6 +1093,288 @@ export function syncLayerInertState() {
 }
 
 
+
+// ========================
+// SHARED 60FPS SWIPE-TO-DISMISS ENGINE FOR ALL MOBILE BOTTOM SHEETS
+// ========================
+const _swipeBoundSheets = new WeakSet();
+
+function isInteractiveSwipeTarget(target, sheetEl) {
+  if (!target || typeof target.closest !== 'function') return false;
+  if (target.closest('input, textarea, select, option, [contenteditable], [data-swipe-ignore]')) {
+    return true;
+  }
+  let node = target;
+  while (node && node !== sheetEl && node !== document.body) {
+    if (node.scrollWidth > node.clientWidth + 2) {
+      const ovX = getComputedStyle(node).overflowX;
+      if (ovX === 'auto' || ovX === 'scroll' || ovX === 'overlay') return true;
+    }
+    node = node.parentElement;
+  }
+  return false;
+}
+
+function getNearestVertScrollable(target, rootEl) {
+  let node = target;
+  while (node && node !== document.body) {
+    if (node.scrollHeight > node.clientHeight + 2) {
+      const ovY = getComputedStyle(node).overflowY;
+      if (ovY === 'auto' || ovY === 'scroll' || ovY === 'overlay') return node;
+    }
+    if (node === rootEl) break;
+    node = node.parentElement;
+  }
+  return rootEl;
+}
+
+export function enableSheetSwipeToDismiss(sheetEl, closeFn, options = {}) {
+  if (!sheetEl || typeof closeFn !== 'function') return false;
+  if (_swipeBoundSheets.has(sheetEl)) return false;
+  _swipeBoundSheets.add(sheetEl);
+
+  const mobileOnly = Boolean(options.mobileOnly);
+  const mobileMaxWidth = Number(options.mobileMaxWidth) || 720;
+  const resolveBackdrop = () => {
+    if (typeof options.getBackdrop === 'function') return options.getBackdrop();
+    if (options.backdropEl) return options.backdropEl;
+    return sheetEl.closest('.modal-backdrop');
+  };
+  const isSheetOpen = () => {
+    if (sheetEl.classList.contains('sheet-open')) return true;
+    const bd = resolveBackdrop();
+    return Boolean(bd && bd.classList.contains('open'));
+  };
+
+  let active = false;
+  let mode = 'pending'; // 'pending' | 'dragging' | 'scrolling'
+  let startedOnHeader = false;
+  let scrollEl = null;
+  let backdropEl = null;
+  let startX = 0;
+  let startY = 0;
+  let dragOriginY = 0;
+  let lastY = 0;
+  let lastTime = 0;
+  let offsetY = 0;
+  let velocityY = 0;
+  let sheetHeight = 360;
+  let isDismissing = false;
+  let settleTimer = null;
+
+  const clearSettleTimer = () => {
+    if (settleTimer) {
+      clearTimeout(settleTimer);
+      settleTimer = null;
+    }
+  };
+
+  const clearSwipeInlineStyles = (bd = backdropEl) => {
+    clearSettleTimer();
+    sheetEl.classList.remove('is-sheet-dragging');
+    sheetEl.style.transform = '';
+    sheetEl.style.transition = '';
+    sheetEl.style.willChange = '';
+    if (bd) {
+      bd.style.opacity = '';
+      bd.style.transition = '';
+    }
+  };
+
+  const onTouchStart = (e) => {
+    if (isDismissing) return;
+    if (!e.touches || e.touches.length !== 1) return;
+    if (mobileOnly && typeof window !== 'undefined' && window.innerWidth >= mobileMaxWidth) return;
+    if (!isSheetOpen()) return;
+    if (isInteractiveSwipeTarget(e.target, sheetEl)) return;
+
+    clearSettleTimer();
+    const t = e.touches[0];
+    active = true;
+    mode = 'pending';
+    backdropEl = resolveBackdrop();
+    startedOnHeader = Boolean(
+      e.target && typeof e.target.closest === 'function' &&
+      e.target.closest('.sheet-grab-zone, .modal-head, .reader-tools-head, .ayah-editor-head, .tj-explain-head')
+    );
+    scrollEl = getNearestVertScrollable(e.target, sheetEl);
+    startX = t.clientX;
+    startY = t.clientY;
+    dragOriginY = t.clientY;
+    lastY = t.clientY;
+    lastTime = Date.now();
+    offsetY = 0;
+    velocityY = 0;
+    sheetHeight = Math.max(160, sheetEl.getBoundingClientRect().height || 360);
+  };
+
+  const engageDrag = (clientY) => {
+    mode = 'dragging';
+    dragOriginY = clientY;
+    offsetY = 0;
+    sheetEl.classList.add('is-sheet-dragging');
+    sheetEl.style.transition = 'none';
+    sheetEl.style.willChange = 'transform';
+    if (backdropEl) backdropEl.style.transition = 'none';
+  };
+
+  const onTouchMove = (e) => {
+    if (!active || isDismissing) return;
+    if (!e.touches || e.touches.length !== 1) {
+      if (mode === 'dragging') finishGesture(true);
+      active = false;
+      return;
+    }
+    const t = e.touches[0];
+    const dx = t.clientX - startX;
+    const dy = t.clientY - startY;
+
+    if (mode === 'scrolling') return;
+
+    if (mode === 'pending') {
+      if (startedOnHeader) {
+        if (dy > 6 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+          engageDrag(t.clientY);
+        } else if (Math.abs(dx) > 10 || dy < -8) {
+          mode = 'scrolling';
+          return;
+        } else {
+          return;
+        }
+      } else {
+        const curScrollTop = scrollEl ? scrollEl.scrollTop : 0;
+        if (dy < -6 || curScrollTop > 0 || (Math.abs(dx) > 10 && Math.abs(dx) >= Math.abs(dy))) {
+          mode = 'scrolling';
+          return;
+        }
+        if (curScrollTop <= 0 && dy > 8 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+          engageDrag(t.clientY);
+        } else {
+          return;
+        }
+      }
+    }
+
+    if (mode === 'dragging') {
+      if (e.cancelable) e.preventDefault();
+      const now = Date.now();
+      const dt = Math.max(1, now - lastTime);
+      const instVel = (t.clientY - lastY) / dt;
+      velocityY = velocityY * 0.35 + instVel * 0.65;
+      lastY = t.clientY;
+      lastTime = now;
+
+      offsetY = Math.max(0, t.clientY - dragOriginY);
+      sheetEl.style.transform = `translate3d(0, ${offsetY}px, 0)`;
+      if (backdropEl) {
+        const progress = Math.min(1, offsetY / Math.max(180, sheetHeight));
+        backdropEl.style.opacity = String(Math.max(0, 1 - progress * 0.85));
+      }
+    }
+  };
+
+  const finishGesture = (isCancel) => {
+    if (!active) return;
+    const wasDragging = mode === 'dragging';
+    const finalOffset = offsetY;
+    const finalVel = velocityY;
+    const bd = backdropEl;
+    active = false;
+    mode = 'pending';
+
+    if (!wasDragging) return;
+
+    const reducedMotion = typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const distThreshold = Math.min(120, sheetHeight * 0.28);
+    const shouldDismiss = !isCancel && (finalOffset > distThreshold || (finalVel > 0.55 && finalOffset > 32));
+
+    if (shouldDismiss) {
+      if (document.activeElement && sheetEl.contains(document.activeElement)) {
+        try { document.activeElement.blur(); } catch {}
+      }
+      isDismissing = true;
+      const dur = reducedMotion ? 80 : 180;
+      sheetEl.style.transition = `transform ${dur}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+      sheetEl.style.transform = 'translate3d(0, 100%, 0)';
+      if (bd) {
+        bd.style.transition = `opacity ${dur}ms ease-out`;
+        bd.style.opacity = '0';
+      }
+
+      let settled = false;
+      const completeDismiss = () => {
+        if (settled) return;
+        settled = true;
+        sheetEl.removeEventListener('transitionend', onEnd);
+        clearSettleTimer();
+        isDismissing = false;
+        try { closeFn(); } finally {
+          clearSwipeInlineStyles(bd);
+        }
+      };
+      const onEnd = (ev) => {
+        if (ev.target === sheetEl && ev.propertyName === 'transform') completeDismiss();
+      };
+      sheetEl.addEventListener('transitionend', onEnd);
+      settleTimer = setTimeout(completeDismiss, dur + 40);
+    } else {
+      const dur = reducedMotion ? 90 : 220;
+      sheetEl.style.transition = `transform ${dur}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+      sheetEl.style.transform = 'translate3d(0, 0, 0)';
+      if (bd) {
+        bd.style.transition = `opacity ${dur}ms ease-out`;
+        bd.style.opacity = '1';
+      }
+
+      let settled = false;
+      const completeSnap = () => {
+        if (settled) return;
+        settled = true;
+        sheetEl.removeEventListener('transitionend', onEnd);
+        clearSwipeInlineStyles(bd);
+      };
+      const onEnd = (ev) => {
+        if (ev.target === sheetEl && ev.propertyName === 'transform') completeSnap();
+      };
+      sheetEl.addEventListener('transitionend', onEnd);
+      settleTimer = setTimeout(completeSnap, dur + 40);
+    }
+  };
+
+  sheetEl.addEventListener('touchstart', onTouchStart, { passive: true });
+  sheetEl.addEventListener('touchmove', onTouchMove, { passive: false });
+  sheetEl.addEventListener('touchend', () => finishGesture(false), { passive: true });
+  sheetEl.addEventListener('touchcancel', () => finishGesture(true), { passive: true });
+  return true;
+}
+
+export function initBottomSheetSwipeGestures() {
+  if (typeof document === 'undefined') return;
+  const readerBackdrop = () => document.getElementById('readerSheetBackdrop');
+
+  // Reader Bottom Sheets (.reader-bottom-sheet)
+  enableSheetSwipeToDismiss(document.getElementById('ayahEditorContainer'), () => uiDeps.closeAyahEditor(), { getBackdrop: readerBackdrop });
+  enableSheetSwipeToDismiss(document.getElementById('tajweedExplainContainer'), () => uiDeps.closeTajweedExplain(), { getBackdrop: readerBackdrop });
+  enableSheetSwipeToDismiss(document.getElementById('readerToolsSheet'), () => uiDeps.closeReaderToolsSheet(), { getBackdrop: readerBackdrop });
+  enableSheetSwipeToDismiss(document.getElementById('readerMutSheet'), () => uiDeps.closeReaderMutSheet(), { getBackdrop: readerBackdrop });
+
+  // Modal Bottom Sheets (mobile < 720px only; desktop centered modals remain untouched)
+  const modalSheets = [
+    ['tafsirModal', () => uiDeps.closeTafsirModal()],
+    ['listenerSummaryModal', () => uiDeps.closeListenerSummary()],
+    ['radarDiffModal', () => uiDeps.closeRadarDiffModal()],
+    ['reviewSettingsModal', () => uiDeps.closeReviewSettingsSheet()],
+    ['readingWirdModal', () => uiDeps.closeReadingWirdSettings()],
+    ['moreSheetModal', () => closeMoreSheet()]
+  ];
+  modalSheets.forEach(([backdropId, closeFn]) => {
+    const bd = document.getElementById(backdropId);
+    const modal = bd?.querySelector('.modal');
+    if (modal) enableSheetSwipeToDismiss(modal, closeFn, { backdropEl: bd, mobileOnly: true, mobileMaxWidth: 720 });
+  });
+}
 
 // Phone Back button closes the top-most open modal one layer at a time without leaving the app
 export function initLayers() {

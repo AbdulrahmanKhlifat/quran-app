@@ -827,19 +827,20 @@ export async function renderRadarTab(resetLimit = false) {
   }
 
   const visible = items.slice(0, radarTabState.limit);
+  const scaleIconSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>`;
   listEl.innerHTML = visible.map(({ recA, recB, ln }) => {
     const tLabel = RADAR_TYPE_LABELS[ln.type] || 'اختلاف لفظي';
     const previewHtml = getCachedRadarPreviewHtml(recA, recB, ln);
     return `
       <div class="radar-list-card">
         <div class="radar-list-head">
-          <div class="radar-list-refs">${escapeHtml(recA.surahName)} (${recA.ayah}) ⇄ ${escapeHtml(recB.surahName)} (${recB.ayah})</div>
+          <div class="radar-list-refs">${escapeHtml(recA.surahName)} (${recA.ayah}) <span class="mut-pair-arrow" aria-hidden="true">⇌</span> ${escapeHtml(recB.surahName)} (${recB.ayah})</div>
           <span class="radar-type-badge is-${ln.type}">${tLabel}</span>
         </div>
         <div class="radar-list-preview">${adaptUthmanicHafsGlyphsHtml(previewHtml)}</div>
         <div class="radar-list-foot">
-          <span class="help-text" style="margin:0;">ص ${recA.page} ⇄ ص ${recB.page}</span>
-          <button type="button" class="btn btn-soft btn-sm" onclick="openRadarDiffModal('${escapeAttr(recA.key)}', '${escapeAttr(recB.key)}')">مقارنة الفوارق</button>
+          <span class="radar-list-pages">ص ${recA.page} ⇌ ص ${recB.page}</span>
+          <button type="button" class="radar-compare-btn" onclick="openRadarDiffModal('${escapeAttr(recA.key)}', '${escapeAttr(recB.key)}')">${scaleIconSvg}<span>مقارنة الفوارق</span></button>
         </div>
       </div>
     `;
@@ -926,18 +927,18 @@ export function renderMyMutashabihat() {
   }
 
   container.innerHTML = items.map(m => `
-    <div class="list-item">
+    <div class="list-item mut-elevated-card">
       <div class="list-item-head">
-        <div style="font-weight:800;font-size:0.9rem;">
+        <div class="mut-my-refs">
           <button type="button" class="mut-page-link" onclick="openPageReader(${m.p1}${m.ayah1Key ? `, '${escapeAttr(m.ayah1Key)}'` : ''})">${escapeHtml(formatMutAyahLabel(m.p1, m.ayah1Key))}</button>
-          <span style="margin:0 6px;color:var(--gold);" aria-hidden="true">⇄</span>
+          <span class="mut-pair-arrow" aria-hidden="true">⇌</span>
           <button type="button" class="mut-page-link" onclick="openPageReader(${m.p2}${m.ayah2Key ? `, '${escapeAttr(m.ayah2Key)}'` : ''})">${escapeHtml(formatMutAyahLabel(m.p2, m.ayah2Key))}</button>
         </div>
         <button type="button" class="btn btn-danger btn-sm" onclick="deleteMut('${m.id}')">حذف</button>
       </div>
-      <div style="font-size:0.84rem;color:var(--text);">${escapeHtml(m.note || 'بدون وصف')}</div>
+      <div class="mut-my-note">${escapeHtml(m.note || 'بدون وصف')}</div>
       <div class="actions-row">
-        <button type="button" class="btn btn-soft btn-sm" onclick="reviewMutPair(${m.p1}, ${m.p2})">تمت مراجعتهما معاً اليوم</button>
+        <button type="button" class="radar-compare-btn" onclick="reviewMutPair(${m.p1}, ${m.p2})">تمت مراجعتهما معاً اليوم</button>
         <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${m.p1}${m.ayah1Key ? `, '${escapeAttr(m.ayah1Key)}'` : ''})">قراءة ${m.ayah1Key ? 'الآية الأولى' : `ص ${m.p1}`}</button>
         <button type="button" class="btn btn-outline btn-sm" onclick="openPageReader(${m.p2}${m.ayah2Key ? `, '${escapeAttr(m.ayah2Key)}'` : ''})">قراءة ${m.ayah2Key ? 'الآية الثانية' : `ص ${m.p2}`}</button>
       </div>
@@ -969,20 +970,20 @@ export function renderMutLibrary() {
   container.innerHTML = cats.map(cat => {
     const list = getMutLibrary().filter(x => x.cat === cat);
     return `
-      <div class="card">
-        <div class="card-title">
-          <span>${cat} (${list.length})</span>
-          <button type="button" class="btn btn-soft btn-sm" onclick="addLibraryCategory('${escapeAttr(cat)}')">+ إضافة التصنيف كاملاً</button>
+      <div class="card mut-lib-card">
+        <div class="card-title mut-lib-head">
+          <span>${cat} <span class="mut-lib-count">(${list.length})</span></span>
+          <button type="button" class="radar-compare-btn mut-lib-all-btn" onclick="addLibraryCategory('${escapeAttr(cat)}')">+ إضافة التصنيف</button>
         </div>
         ${list.map(item => {
           const added = state.mutashabihat.some(m => m.p1 === Math.min(item.p1,item.p2) && m.p2 === Math.max(item.p1,item.p2));
           return `
-            <div style="border-top:1px solid var(--border);padding:10px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-              <div style="flex:1;min-width:200px;">
-                <div style="font-size:0.84rem;font-weight:800;color:var(--primary);">${pageLabel(item.p1)} ⇄ ${pageLabel(item.p2)}</div>
-                <div style="font-size:0.8rem;color:var(--muted);">${item.note}</div>
+            <div class="mut-lib-row">
+              <div class="mut-lib-row-info">
+                <div class="mut-lib-row-refs">${pageLabel(item.p1)} <span class="mut-pair-arrow" aria-hidden="true">⇌</span> ${pageLabel(item.p2)}</div>
+                <div class="mut-lib-row-note">${item.note}</div>
               </div>
-              <button type="button" class="btn ${added?'btn-outline':'btn-primary'} btn-sm" onclick="addLibraryItem(${item.p1},${item.p2},'${escapeAttr(item.note)}')">${added?'مضاف ✓':'+ إضافة'}</button>
+              <button type="button" class="btn ${added ? 'btn-outline' : 'btn-primary'} btn-sm mut-lib-add-btn" onclick="addLibraryItem(${item.p1},${item.p2},'${escapeAttr(item.note)}')">${added ? 'مضاف ✓' : '+ إضافة'}</button>
             </div>
           `;
         }).join('')}

@@ -4379,7 +4379,7 @@ body.mushaf-focus-mode .mushaf-shell {
   top: 0;
   z-index: 2;
   background: var(--surface);
-  padding: 12px 0 9px;
+  padding: 2px 0 9px;
   margin-bottom: 8px;
   border-bottom: 1px solid var(--border);
   display: flex;
@@ -4387,6 +4387,61 @@ body.mushaf-focus-mode .mushaf-shell {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+/* Shared Mobile Bottom-Sheet Grab Handle & Swipe-to-Dismiss State */
+.sheet-grab-zone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 9px 0 4px;
+  touch-action: none;
+  cursor: grab;
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sheet-grab-zone.sheet-grab-inline {
+  flex: 0 0 100%;
+  padding: 7px 0 2px;
+}
+.sheet-grab-pill {
+  display: block;
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(112, 108, 98, 0.34);
+  transition: background-color 140ms ease, width 140ms ease;
+}
+[data-theme="dark"] .sheet-grab-pill {
+  background: rgba(214, 228, 220, 0.3);
+}
+.is-sheet-dragging,
+.is-sheet-dragging * {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.is-sheet-dragging .sheet-grab-pill {
+  width: 44px;
+  background: rgba(15, 118, 86, 0.55);
+}
+[data-theme="dark"] .is-sheet-dragging .sheet-grab-pill {
+  background: rgba(75, 208, 154, 0.65);
+}
+.modal > .sheet-grab-zone + .modal-head {
+  padding-top: 6px;
+}
+.reader-tools-head {
+  flex-wrap: wrap;
+}
+@media (min-width: 720px) {
+  .modal > .sheet-grab-zone {
+    display: none;
+  }
+  .modal > .sheet-grab-zone + .modal-head {
+    padding-top: 13px;
+  }
 }
 .ayah-editor-quick-actions {
   display: flex;
@@ -6660,33 +6715,267 @@ body.mushaf-focus-mode #wirdGradePrompt,
   min-height: 44px;
 }
 
-/* Tab 4: Radar Sub-View */
+/* =========================================================
+   TAB 4 UPGRADE: «المتشابهات» (RADAR HERO + ELEVATED CARDS)
+   ========================================================= */
+/* 1. Sleek 3-Segment Pill Switcher */
+.mut-subtabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  gap: 4px;
+  background: var(--surface);
+  border: 1px solid rgba(190, 198, 188, 0.55);
+  border-radius: 16px;
+  padding: 4px;
+  margin-bottom: 14px;
+  box-shadow: 0 3px 12px rgba(24, 42, 34, 0.04);
+}
+[data-theme="dark"] .mut-subtabs {
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+}
+.mut-subtabs .subtab {
+  min-width: 0;
+  padding: 9px 6px;
+  min-height: 40px;
+  border-radius: 12px;
+  border: none;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--muted);
+  background: transparent;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.mut-subtabs .subtab.active {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 3px 10px rgba(15, 118, 86, 0.24);
+}
+[data-theme="dark"] .mut-subtabs .subtab.active {
+  background: #147a57;
+  color: #ffffff;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.34);
+}
+
+/* 2. Unified Radar Hero + Filter Card */
 .radar-tab-controls {
+  padding: 12px;
+  border-radius: 20px;
+  border: 1px solid rgba(190, 198, 188, 0.5);
+  box-shadow: 0 4px 16px rgba(24, 42, 34, 0.05);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+  margin-bottom: 14px;
 }
-.radar-tab-top {
+[data-theme="dark"] .radar-tab-controls {
+  border-color: var(--border);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+}
+
+/* Top Inset Sage Banner with Mosque Silhouette */
+.radar-hero-banner {
+  position: relative;
+  border-radius: 14px;
+  padding: 14px 14px 13px;
+  background: linear-gradient(145deg, #eef6f0 0%, #e4f0e8 58%, #dcebe1 100%);
+  border: 1px solid rgba(140, 182, 156, 0.32);
+  overflow: hidden;
+}
+[data-theme="dark"] .radar-hero-banner {
+  background: linear-gradient(145deg, #13251e 0%, #152b22 60%, #183026 100%);
+  border-color: rgba(75, 208, 154, 0.2);
+}
+.radar-banner-mosque {
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 146px;
+  height: 102px;
+  color: #2f6c53;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.72;
+}
+.radar-banner-mosque svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+[data-theme="dark"] .radar-banner-mosque {
+  color: #5ee2ad;
+  opacity: 0.34;
+}
+.radar-banner-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.radar-banner-title {
+  font-size: 1.02rem;
+  font-weight: 900;
+  color: #133e2d;
+  line-height: 1.3;
+}
+[data-theme="dark"] .radar-banner-title {
+  color: #eaf6ef;
+}
+.radar-banner-sub {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #4d6b5e;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="dark"] .radar-banner-sub {
+  color: #9bb8ab;
+}
+
+.radar-banner-scopes {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.radar-tab-filter-row {
-  display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  margin-top: 9px;
 }
-.radar-list-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px 14px;
-  margin-bottom: 10px;
+.radar-scope-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.92);
+  color: #2c4a3e;
+  border: 1px solid rgba(164, 192, 176, 0.55);
+  box-shadow: 0 2px 6px rgba(20, 48, 36, 0.06);
+  touch-action: manipulation;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+[data-theme="dark"] .radar-scope-btn {
+  background: rgba(255, 255, 255, 0.07);
+  color: #d3e5dc;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.radar-scope-btn.active {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+  box-shadow: 0 3px 10px rgba(15, 118, 86, 0.25);
+}
+[data-theme="dark"] .radar-scope-btn.active {
+  background: #147a57;
+  border-color: #1c986d;
+  color: #ffffff;
+}
+.radar-scope-check {
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.radar-scope-btn.active .radar-scope-check {
+  display: inline-flex;
+}
+
+/* Search Input + 4 Filter Chips inside the same card */
+.radar-tab-filter-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+}
+.radar-search-wrap {
+  position: relative;
+  width: 100%;
+}
+.radar-search-input {
+  width: 100%;
+  min-height: 44px;
+  font-size: 1rem;
+  border-radius: 13px;
+  padding-inline: 14px 40px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.radar-search-input:focus {
+  background: var(--surface);
+  border-color: var(--primary);
+}
+.radar-search-icon {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0.78;
+}
+
+.radar-type-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 1px;
+}
+.radar-type-chips::-webkit-scrollbar {
+  display: none;
+}
+.radar-type-chips .pill {
+  flex: 1 0 auto;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  touch-action: manipulation;
+}
+.radar-type-chips .pill.active {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+  box-shadow: 0 2px 8px rgba(15, 118, 86, 0.22);
+}
+[data-theme="dark"] .radar-type-chips .pill.active {
+  background: #147a57;
+  border-color: #1c986d;
+  color: #ffffff;
+}
+
+/* 3. Elevated Mutashabihat Result Cards */
+.radar-list-card {
+  background: var(--surface);
+  border: 1px solid rgba(190, 198, 188, 0.5);
+  border-radius: 18px;
+  padding: 14px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 3px 14px rgba(24, 42, 34, 0.045);
+}
+[data-theme="dark"] .radar-list-card {
+  border-color: var(--border);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.26);
 }
 .radar-list-head {
   display: flex;
@@ -6696,31 +6985,202 @@ body.mushaf-focus-mode #wirdGradePrompt,
   flex-wrap: wrap;
 }
 .radar-list-refs {
-  font-size: 0.84rem;
-  font-weight: 800;
+  font-size: 0.9rem;
+  font-weight: 900;
   color: var(--text);
+  line-height: 1.35;
 }
+.mut-pair-arrow {
+  color: var(--muted);
+  margin: 0 3px;
+  font-weight: 700;
+}
+
+/* Soft-tinted type badges matching mockup */
+.radar-type-badge.is-exact {
+  background: #e6f2fc;
+  color: #1b65a6;
+  border: 1px solid #bfdcf6;
+}
+.radar-type-badge.is-diff {
+  background: #fdf0ee;
+  color: #b54032;
+  border: 1px solid #f5cfc9;
+}
+.radar-type-badge.is-opening {
+  background: #fcf5e3;
+  color: #996612;
+  border: 1px solid #eedaa8;
+}
+[data-theme="dark"] .radar-type-badge.is-exact {
+  background: rgba(59, 146, 224, 0.16);
+  color: #7cc0ff;
+  border-color: rgba(124, 192, 255, 0.28);
+}
+[data-theme="dark"] .radar-type-badge.is-diff {
+  background: rgba(235, 102, 86, 0.16);
+  color: #ff9c90;
+  border-color: rgba(255, 156, 144, 0.28);
+}
+[data-theme="dark"] .radar-type-badge.is-opening {
+  background: rgba(230, 179, 77, 0.16);
+  color: #f4cc77;
+  border-color: rgba(244, 204, 119, 0.28);
+}
+
+/* Warm Cream-Parchment Ayah Display Box (UthmanicHafs) */
 .radar-list-preview {
-  background: var(--mushaf-paper);
-  border: 1px solid var(--mushaf-border);
-  border-radius: 10px;
-  padding: 8px 11px;
+  background: linear-gradient(180deg, #fcf9f0 0%, #f8f2e2 100%);
+  border: 1px solid #e5d7b7;
+  border-radius: 14px;
+  padding: 12px 14px;
   font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
   font-weight: 400;
   letter-spacing: 0;
-  font-size: 1.16rem;
-  line-height: 2.05;
-  color: var(--text);
+  font-size: 1.2rem;
+  line-height: 2.15;
+  color: #1c1b18;
+  overflow: visible;
 }
 [data-theme="dark"] .radar-list-preview {
-  color: #e8e4d8;
+  background: linear-gradient(180deg, #1b221c 0%, #171e18 100%);
+  border-color: rgba(212, 176, 104, 0.24);
+  color: #ece6d8;
 }
+
 .radar-list-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+}
+.radar-list-pages {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Soft Sage-Green Pill Action Button with Scale Icon */
+.radar-compare-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #e5f3ec;
+  border: 1px solid #c3e2d2;
+  color: #116244;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+.radar-compare-btn:active {
+  transform: scale(0.98);
+}
+[data-theme="dark"] .radar-compare-btn {
+  background: rgba(75, 208, 154, 0.14);
+  border-color: rgba(75, 208, 154, 0.28);
+  color: #79ebc0;
+}
+
+/* Cohesive Polish for «المكتبة» & «متشابهاتي» Cards */
+.mut-sub-intro-card,
+.mut-lib-card,
+.mut-elevated-card {
+  border-radius: 18px;
+  border: 1px solid rgba(190, 198, 188, 0.5);
+  box-shadow: 0 3px 14px rgba(24, 42, 34, 0.045);
+}
+[data-theme="dark"] .mut-sub-intro-card,
+[data-theme="dark"] .mut-lib-card,
+[data-theme="dark"] .mut-elevated-card {
+  border-color: var(--border);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.26);
+}
+.mut-lib-head {
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mut-lib-count {
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+.mut-lib-all-btn {
+  min-height: 34px;
+  padding: 5px 11px;
+  font-size: 0.74rem;
+}
+.mut-lib-row {
+  border-top: 1px solid var(--border);
+  padding: 11px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.mut-lib-row:last-child {
+  padding-bottom: 2px;
+}
+.mut-lib-row-info {
+  flex: 1;
+  min-width: 0;
+}
+.mut-lib-row-refs {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--primary);
+  line-height: 1.4;
+}
+[data-theme="dark"] .mut-lib-row-refs {
+  color: #62dfa9;
+}
+.mut-lib-row-note {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: 2px;
+  line-height: 1.45;
+}
+.mut-lib-add-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.mut-my-refs {
+  font-weight: 800;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mut-my-note {
+  font-size: 0.84rem;
+  color: var(--text);
+  line-height: 1.55;
+}
+
+@media (max-width: 390px) {
+  .radar-type-chips {
+    gap: 5px;
+  }
+  .radar-type-chips .pill {
+    padding: 5px 8px;
+    font-size: 0.72rem;
+  }
+  .radar-list-preview {
+    font-size: 1.12rem;
+    padding: 10px 12px;
+  }
 }
 
 /* =========================================================

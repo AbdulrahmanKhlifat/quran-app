@@ -3522,6 +3522,7 @@ function ensureAyahEditorShell(box) {
   box.innerHTML = `
     <div class="ayah-editor-card">
       <div class="ayah-editor-head">
+        <div class="sheet-grab-zone sheet-grab-inline" aria-hidden="true"><span class="sheet-grab-pill"></span></div>
         <div id="aeTitle" style="font-weight:800;font-size:0.92rem;min-width:0;"></div>
         <div class="ayah-editor-quick-actions">
           <button type="button" class="btn btn-outline btn-sm" id="btnReadingRibbonToggle">فاصل وصلتُ هنا</button>
@@ -3703,6 +3704,9 @@ function hideAyahEditorBox(instant = false) {
     scheduleAyahEditorAnimatingCleanup(box, true);
   } else {
     clearAyahEditorAnimating(box);
+  }
+  if (document.activeElement && box.contains(document.activeElement)) {
+    try { document.activeElement.blur(); } catch {}
   }
   box.classList.remove('sheet-open');
   box.inert = true;

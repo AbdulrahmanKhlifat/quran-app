@@ -396,6 +396,7 @@ export function renderTajweedExplain(ayahObj, ruleKey, sampleText) {
   box.innerHTML = `
     <div class="tj-explain-card">
       <div class="tj-explain-head">
+        <div class="sheet-grab-zone sheet-grab-inline" aria-hidden="true"><span class="sheet-grab-pill"></span></div>
         <div class="tj-rule-title" style="color:var(${info.colorVar});">
           <span class="tj-dot" style="background:var(${info.colorVar});"></span>
           <span>${escapeHtml(info.name)}</span>
