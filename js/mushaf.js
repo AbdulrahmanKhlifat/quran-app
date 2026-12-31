@@ -197,10 +197,10 @@ export function applyAudioTurnedPage(p, ayahs) {
 
 let mushafDeps = {
   getActiveUnit: () => null,
-  renderUnitModal: () => {},
-  closeUnitModal: () => {},
-  closeFullMapModal: () => {},
-  updateStorageUsageUI: () => {}
+  renderUnitModal: () => { },
+  closeUnitModal: () => { },
+  closeFullMapModal: () => { },
+  updateStorageUsageUI: () => { }
 };
 
 export function initMushafModule(deps = {}) {
@@ -460,7 +460,7 @@ export function toggleFocusMode(force, fromCanvasTap = false) {
           localStorage.setItem(HUD_TAP_HINT_KEY, '1');
           showToast('اضغط مطوّلاً على الآية أو على رقمها ﴿١﴾ للتفسير والعلامات', null, 3800);
         }
-      } catch {}
+      } catch { }
     }
   }
   syncMobileFloatingHud();
@@ -1051,7 +1051,7 @@ export async function fetchQuranPage(pageNum) {
         return mapped;
       }
     }
-  } catch {}
+  } catch { }
 
   const res2 = await fetch(`https://api.quran.com/api/v4/verses/by_page/${p}?fields=text_uthmani&per_page=50`);
   if (!res2.ok) throw new Error('تعذر جلب الصفحة من الإنترنت');
@@ -1290,7 +1290,7 @@ export function fitMushafToViewport(forceRecalc = false) {
   const mutBarEl = document.getElementById('readerMutBar');
   const mutVisible = Boolean(mutBarEl && mutBarEl.childElementCount && mutBarEl.offsetHeight > 0);
   const flags = [
-    isQcf ? 'qcf-v2-wf1' : (is15Line ? '15l-v4' : 'flow'),
+    isQcf ? 'qcf-v2-wf2' : (is15Line ? '15l-v4' : 'flow'),
     tajweedOn ? 'tj' : '',
     radarOn ? 'rd' : '',
     mutVisible ? (readerMutExpanded ? 'mutX' : 'mut') : '',
@@ -1348,12 +1348,12 @@ export function fitMushafToViewport(forceRecalc = false) {
     const runHeadEl = document.getElementById('mushafRunningHead');
     const runHeadRect = runHeadEl ? runHeadEl.getBoundingClientRect() : null;
     if (runHeadRect && runHeadRect.height > 0 && runHeadRect.bottom < bodyRect.bottom - 100) {
-      safeTopLimit = Math.max(safeTopLimit, runHeadRect.bottom + 4);
+      safeTopLimit = runHeadRect.bottom + 4;
     }
     const runFootEl = document.getElementById('mushafRunningFoot') || document.getElementById('mushafRunPage');
     const runFootRect = runFootEl ? runFootEl.getBoundingClientRect() : null;
     if (runFootRect && runFootRect.height > 0 && runFootRect.top > 100) {
-      safeBottomLimit = Math.min(safeBottomLimit, runFootRect.top - 6);
+      safeBottomLimit = runFootRect.top - 6;
     }
   } else {
     const locEl = document.getElementById('mushafFloatingLocation');
@@ -1393,10 +1393,8 @@ export function fitMushafToViewport(forceRecalc = false) {
     const sheetCs = typeof getComputedStyle === 'function' ? getComputedStyle(sheet) : null;
     const sheetPadX = sheetCs ? ((parseFloat(sheetCs.paddingLeft) || 0) + (parseFloat(sheetCs.paddingRight) || 0)) : 0;
     const innerSheetW = Math.max(180, sheet.clientWidth - sheetPadX);
-    // Target ~95.8% of viewport width (clean ~7-8px breathing margin on each edge, zero clipping)
-    const maxLineW = Math.max(180, Math.min(innerSheetW - 2, Math.floor(vw * 0.96)));
-    // Deterministic vertical ceiling: only cap font size if viewport is genuinely too short for diacritic clearance
-    const minRowToFontRatio = isOpening ? 1.50 : 1.18;
+    const maxLineW = Math.max(180, Math.floor(vw * 0.95));
+    const minRowToFontRatio = isOpening ? 1.50 : 0.96;
     const maxVertRem = Math.max(0.90, (availableH / rowCount) / (minRowToFontRatio * rootFontPx));
     const qcfMaxRem = Math.min(3.20, Math.round(maxVertRem * 100) / 100);
 
@@ -2081,8 +2079,8 @@ export async function openPageReader(pageNum, highlightAyahKey = null, slideDir 
 
   // Lightweight pre-hydration of adjacent pages in memory (no DOM/reflow)
   if (currentReqPage < 604) {
-    if (!getSyncQuranPage(currentReqPage + 1)) fetchQuranPage(currentReqPage + 1).catch(() => {});
-    if (readerTajweedMode) fetchTajweedPage(currentReqPage + 1).catch(() => {});
+    if (!getSyncQuranPage(currentReqPage + 1)) fetchQuranPage(currentReqPage + 1).catch(() => { });
+    if (readerTajweedMode) fetchTajweedPage(currentReqPage + 1).catch(() => { });
   }
   if (currentReqPage > 1) {
     getSyncQuranPage(currentReqPage - 1);
@@ -2535,10 +2533,10 @@ export function renderListenerSummaryContent() {
       <div style="font-size:0.8rem;font-weight:800;color:var(--muted);margin-bottom:6px;">الآيات المحدّدة (${markedItems.length}):</div>
       <div class="listener-marked-list">
         ${markedItems.map(({ mark, ayah: a }) => {
-          const tagCls = mark === 'mistake' ? 'tag-w' : 'tag-s';
-          const tagLbl = mark === 'mistake' ? 'خطأ' : 'تردد';
-          const snippet = extractAyahOpening(a.text).opening;
-          return `
+      const tagCls = mark === 'mistake' ? 'tag-w' : 'tag-s';
+      const tagLbl = mark === 'mistake' ? 'خطأ' : 'تردد';
+      const snippet = extractAyahOpening(a.text).opening;
+      return `
             <div class="listener-marked-item">
               <div style="min-width:0;">
                 <b>${escapeHtml(a.surahName)} (${a.ayah})</b>
@@ -2547,7 +2545,7 @@ export function renderListenerSummaryContent() {
               <span class="tag ${tagCls}">${tagLbl}</span>
             </div>
           `;
-        }).join('')}
+    }).join('')}
       </div>
       <label class="quiz-opt-row" style="margin-bottom:14px;">
         <input type="checkbox" id="listenerSaveCleanupCheck" ${listenerSession.saveToCleanup ? 'checked' : ''} onchange="toggleListenerSaveFlag(this.checked)" />
@@ -3222,7 +3220,7 @@ export function renderReaderSheet() {
       if (pages && loaded && readerPage === targetPage && !readerTajweedMode) {
         renderReaderSheet();
       }
-    }).catch(() => {});
+    }).catch(() => { });
   }
 
   // 2. Seamless 15-line UthmanicHafs fallback (for Tajweed Mode, offline uncached pages, or while QCF font loads)
@@ -3394,7 +3392,7 @@ export function onMutLinkSearchInput(val) {
   readerMutLinkSearchText = val;
   clearTimeout(_mutLinkSearchTimer);
   _mutLinkSearchTimer = setTimeout(async () => {
-    await loadBundledMushaf().catch(() => {});
+    await loadBundledMushaf().catch(() => { });
     renderMutLinkResults();
   }, 110);
 }
@@ -3421,7 +3419,7 @@ export function renderMutLinkResults() {
 }
 
 export async function pickMutLinkTwin(key) {
-  await loadBundledMushaf().catch(() => {});
+  await loadBundledMushaf().catch(() => { });
   const found = findOfflineAyahByKey(key);
   if (!found) return showToast('تعذر العثور على الآية المختارة');
   if (found.key === readerSelectedKey) return showToast('اختر آية مختلفة عن الآية الحالية');
@@ -3453,7 +3451,7 @@ export async function pickMutLinkManual() {
   const s = Number(document.getElementById('mutLinkSurahSelect')?.value || 0);
   const a = Number(document.getElementById('mutLinkAyahInput')?.value || 0);
   if (!s || !a) return showToast('أدخل السورة ورقم الآية أولاً');
-  await loadBundledMushaf().catch(() => {});
+  await loadBundledMushaf().catch(() => { });
   const found = findOfflineAyahByKey(`${s}:${a}`);
   if (!found) return showToast('رقم الآية غير موجود في هذه السورة');
   pickMutLinkTwin(found.key);
@@ -3647,16 +3645,16 @@ function renderAyahEditorMutPanel(dom, ayahObj) {
         <div class="mut-existing-links">
           <div style="font-size:0.72rem;font-weight:800;color:var(--muted);">متشابهات مرتبطة بهذه الآية:</div>
           ${existingLinkedMuts.map(m => {
-            const isFirst = m.ayah1Key === ayahObj.key;
-            const otherP = isFirst ? m.p2 : m.p1;
-            const otherK = isFirst ? m.ayah2Key : m.ayah1Key;
-            return `
+    const isFirst = m.ayah1Key === ayahObj.key;
+    const otherP = isFirst ? m.p2 : m.p1;
+    const otherK = isFirst ? m.ayah2Key : m.ayah1Key;
+    return `
               <div class="mut-existing-row">
                 <span>${escapeHtml(formatMutAyahLabel(otherP, otherK))}</span>
                 <button type="button" class="btn btn-outline btn-sm" onclick="openReaderMutCompareFromEditor()">مقارنة</button>
               </div>
             `;
-          }).join('')}
+  }).join('')}
         </div>
       ` : ''}
     </div>
@@ -3809,7 +3807,7 @@ export function fallbackCopyText(text, successMsg = 'تم النسخ ✓') {
 export function pickBookmarkReason(r) {
   readerSelectedReason = r;
   if (r !== 'tajweed') readerSelectedTajweedType = '';
-  if (r === 'mutashabih') loadBundledMushaf().catch(() => {});
+  if (r === 'mutashabih') loadBundledMushaf().catch(() => { });
   const ayahObj = findReaderAyahObj(readerSelectedKey);
   if (!ayahObj) return;
   const existing = state.ayahBookmarks[readerSelectedKey];
@@ -3966,7 +3964,7 @@ export function bindMushafTouchGestures() {
   let startX = 0, startY = 0, tracking = false, moved = false, longPressTimer = null, shieldTimer = null;
 
   function clearNativeSelection() {
-    try { window.getSelection?.()?.removeAllRanges?.(); } catch {}
+    try { window.getSelection?.()?.removeAllRanges?.(); } catch { }
   }
 
   function releaseEditorShield() {
@@ -4221,7 +4219,7 @@ export async function renderQcfFontManager() {
 export function cancelQcfFontsDownload() {
   if (!qcfBulkDownload || !qcfBulkDownload.active) return;
   qcfBulkDownload.active = false;
-  try { qcfBulkDownload.controller?.abort(); } catch {}
+  try { qcfBulkDownload.controller?.abort(); } catch { }
   renderQcfFontManager();
   showToast('تم إيقاف تحميل خطوط المصحف');
 }
