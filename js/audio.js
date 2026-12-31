@@ -604,8 +604,10 @@ export function renderOfflineAudioBar() {
 
 export function renderOfflineAudioManager() {
   const host = document.getElementById('offlineAudioManagerBody');
-  if (!host) return;
+  const pill = document.getElementById('offlineAudioSummaryPill');
   const entries = Object.values(state.offlineAudioMeta || {});
+  if (pill) pill.textContent = entries.length ? `${entries.length} سورة` : '0';
+  if (!host) return;
   if (!entries.length) {
     host.innerHTML = `<p class="help-text" style="margin:0;">لم يتم تنزيل أي سورة أوفلاين بعد. افتح شريط «استماع» في المصحف واضغط «⬇ تنزيل السورة».</p>`;
     return;

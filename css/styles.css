@@ -71,7 +71,8 @@
   --mhud-muted: #525e58;
   --mhud-border: rgba(20, 35, 28, 0.14);
   --mhud-dock-bg: rgba(255, 255, 255, 0.97);
-  --nav-bg: rgba(255, 255, 255, 0.96);
+  --nav-bg: #ffffff;
+  --topbar-bg: #ffffff;
   --scrim: rgba(14, 24, 19, 0.52);
   --shadow: none;
   --radius: 14px;
@@ -128,7 +129,8 @@
   --mhud-muted: #a8b5ae;
   --mhud-border: rgba(236, 240, 237, 0.16);
   --mhud-dock-bg: rgba(20, 28, 25, 0.97);
-  --nav-bg: rgba(20, 28, 25, 0.96);
+  --nav-bg: #0e1412;
+  --topbar-bg: #0e1412;
   --scrim: rgba(6, 10, 8, 0.72);
   --shadow: none;
 }
@@ -227,9 +229,9 @@ svg { display: block; flex-shrink: 0; }
   flex-wrap: wrap;
 }
 
-/* Top Header (Matching Figma) */
+/* Top Header (Matching Figma — strictly opaque so scrolled text never bleeds behind logo) */
 .topbar {
-  background: var(--nav-bg);
+  background: var(--topbar-bg, #ffffff);
   border-bottom: 1px solid var(--border);
   padding: calc(11px + env(safe-area-inset-top, 0px)) 16px 11px;
   position: sticky;
@@ -7299,4 +7301,233 @@ body.reading-wird-active #mobileGradeTrayBtn {
     pointer-events: none !important;
     transform: translateX(-50%) translateY(140%);
   }
+}
+
+/* =========================================================
+   TAB 5 REDESIGN: «المزيد» (CLEAN iOS-SETTINGS-STYLE HUB)
+   ========================================================= */
+.more-tab-hero {
+  margin-bottom: 10px;
+}
+.more-section-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--muted);
+  margin: 14px 4px 6px;
+}
+.more-hero-card {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.more-hero-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.more-hero-btn {
+  width: 100%;
+  min-height: 46px;
+  font-size: 0.82rem;
+  padding: 8px 10px;
+  justify-content: center;
+}
+.more-hero-fold {
+  border-top: 1px solid var(--border);
+  margin-top: 2px;
+}
+.more-hero-fold .more-row-summary {
+  padding: 10px 4px 2px;
+  min-height: 40px;
+}
+.more-group-card {
+  padding: 0;
+  overflow: hidden;
+}
+.more-backup-top {
+  padding: 14px 14px 12px;
+}
+.more-row,
+.more-row-fold {
+  border-top: 1px solid var(--border);
+}
+.more-group-card > :first-child {
+  border-top: none;
+}
+.more-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  min-height: 52px;
+}
+.more-row-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+}
+.more-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.more-row-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+[data-theme="dark"] .more-row-icon {
+  color: #4bd09a;
+}
+.more-row-summary .more-row-left {
+  flex-wrap: nowrap;
+}
+.more-row-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text);
+  min-width: 0;
+  line-height: 1.45;
+}
+.more-row-pill {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.more-row-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  min-height: 52px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.more-row-summary::-webkit-details-marker {
+  display: none;
+}
+.more-row-chevron {
+  color: var(--muted);
+  font-size: 0.9rem;
+  transition: transform 160ms ease;
+  flex-shrink: 0;
+}
+.more-row-fold[open] > .more-row-summary .more-row-chevron {
+  transform: rotate(180deg);
+}
+.more-row-content {
+  padding: 2px 14px 14px;
+}
+.more-restore-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.82rem;
+}
+.more-radio-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+/* Modern Pill Toggle Switch (iOS-Settings-style) */
+.ios-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 48px;
+  height: 28px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.ios-switch-input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+.ios-switch-slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--border-strong);
+  transition: background-color 180ms ease;
+}
+.ios-switch-slider::before {
+  content: '';
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  top: 3px;
+  left: 3px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  transition: transform 180ms ease;
+}
+.ios-switch-input:checked + .ios-switch-slider {
+  background: var(--primary);
+}
+.ios-switch-input:checked + .ios-switch-slider::before {
+  transform: translateX(20px);
+}
+.ios-switch-input:focus-visible + .ios-switch-slider {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Calm Developer Footer & Slim Danger Action */
+.more-dev-footer {
+  margin-top: 20px;
+  padding: 14px 12px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.more-dev-footer .dev-social-links {
+  justify-content: center;
+}
+.more-danger-wrap {
+  margin-top: 14px;
+  margin-bottom: 10px;
+}
+.more-danger-btn {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 12px;
+  border: 1px solid var(--weak-border);
+  background: var(--weak-bg);
+  color: var(--weak);
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 140ms, border-color 140ms;
+}
+.more-danger-btn:hover {
+  border-color: var(--weak);
 }

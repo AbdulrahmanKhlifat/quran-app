@@ -226,7 +226,7 @@ export const TAB_RETURN_LABELS = {
   review: 'العودة إلى ورد اليوم',
   quiz: 'العودة إلى اختبرني',
   mutashabihat: 'العودة إلى المتشابهات',
-  backup: 'العودة إلى بياناتي'
+  backup: 'العودة إلى المزيد'
 };
 
 export function buildReaderReturnOrigin(fromTab) {
@@ -4228,6 +4228,8 @@ export async function renderQcfFontManager() {
   }
 
   const cachedCount = await countCachedQcfFonts();
+  const fontsPill = document.getElementById('offlineFontsSummaryPill');
+  if (fontsPill) fontsPill.textContent = cachedCount >= 604 ? '604 / 604 ✓' : `${cachedCount} / 604`;
   const pct = Math.round((cachedCount / 604) * 100);
   const statusLine = cachedCount >= 604
     ? `جميع صفحات المصحف محمّلة أوفلاين (${cachedCount} / 604 صفحة) ✓`

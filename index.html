@@ -136,12 +136,13 @@
     </button>
     <button type="button" class="dtab" data-tab="backup" onclick="switchTab('backup')">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-        stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-        <polyline points="17 8 12 3 7 8" />
-        <line x1="12" y1="3" x2="12" y2="15" />
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" rx="2" />
+        <rect x="14" y="3" width="7" height="7" rx="2" />
+        <rect x="3" y="14" width="7" height="7" rx="2" />
+        <rect x="14" y="14" width="7" height="7" rx="2" />
       </svg>
-      <span>بياناتي</span>
+      <span>المزيد</span>
     </button>
   </nav>
 
@@ -1093,163 +1094,254 @@
       </div>
     </section>
 
-    <!-- TAB 5: BACKUP & REPORT -->
+    <!-- TAB 5: MORE HUB («المزيد») -->
     <section class="view-section" id="tab-backup">
-      <div class="section-hero">
+      <div class="section-hero more-tab-hero">
         <div>
-          <h2>بياناتي</h2>
-          <p>حفظك مسجّل على هذا الجهاز فقط — احفظ نسخة احتياطية لتجنّب فقده.</p>
+          <h2>المزيد</h2>
+          <p>إنجازك، الوضع أوفلاين، والنسخ الاحتياطي وإعدادات التطبيق.</p>
         </div>
       </div>
 
-      <!-- Group 1: Backup & Restore -->
-      <div class="card">
-        <div class="card-title">النسخ الاحتياطي والاستعادة</div>
-        <p class="help-text" style="margin-bottom:12px;">احفظ ملفاً بكل تقييماتك ومتشابهاتك وآياتك المعلّمة لنقله لأي
-          جهاز آخر.</p>
-        <button type="button" class="btn btn-primary" style="width:100%;margin-bottom:14px;"
-          onclick="exportBackup()">حفظ نسخة احتياطية على جهازي</button>
-
-        <div style="border-top:1px solid var(--border);padding-top:12px;">
-          <div style="font-weight:800;font-size:0.86rem;margin-bottom:8px;">استعادة من ملف سابق:</div>
-          <div style="display:flex;gap:12px;margin-bottom:10px;font-size:0.82rem;flex-wrap:wrap;">
-            <label><input type="radio" name="importMode" value="merge" checked /> <b>دمج</b> (يحفظ الأحدث من كل
-              صفحة)</label>
-            <label><input type="radio" name="importMode" value="replace" /> <b>استبدال كامل</b></label>
-          </div>
-          <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;"
-            onchange="importBackup(this)" />
-          <button type="button" class="btn btn-outline btn-sm"
-            onclick="document.getElementById('importJsonInput').click()">اختيار ملف نسخة احتياطية</button>
+      <!-- 1. Hero Card: Achievement & Share -->
+      <div class="more-section-label">إنجازي ومشاركته</div>
+      <div class="card more-hero-card">
+        <div class="more-hero-actions">
+          <button type="button" class="btn btn-gold more-hero-btn" onclick="openShareCardModal()">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="3" />
+              <circle cx="8.5" cy="8.5" r="1.5" />
+              <polyline points="21 15 16 10 5 21" />
+            </svg>
+            <span>بطاقة إنجازي (صورة)</span>
+          </button>
+          <button type="button" class="btn btn-soft more-hero-btn" onclick="copyAnalysisReport()">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+            <span>نسخ تقرير حفظي</span>
+          </button>
         </div>
-      </div>
-
-      <!-- Group 2: Report & Share -->
-      <div class="card">
-        <div class="card-title">تقرير حفظي ومشاركة التقدّم</div>
-        <p class="help-text" style="margin-bottom:10px;">انسخ ملخصاً لنسبتك والصفحات التي تحتاج تثبيت، أو احفظ بطاقة
-          مصوّرة لإنجازك.</p>
-        <div class="actions-row" style="margin-bottom:10px;">
-          <button type="button" class="btn btn-soft btn-sm" onclick="copyAnalysisReport()">نسخ تقرير حفظي</button>
-          <button type="button" class="btn btn-gold btn-sm" onclick="openShareCardModal()">بطاقة إنجازي (صورة)</button>
-        </div>
-        <details class="fold">
-          <summary>معاينة نص التقرير</summary>
-          <textarea id="reportPreview" class="textarea" rows="7" style="width:100%;font-size:0.8rem;"
-            aria-label="معاينة نص تقرير الحفظ" readonly></textarea>
-        </details>
-      </div>
-
-      <!-- Group 3: Advanced, Sources & Feedback -->
-      <div class="card">
-        <div class="card-title">خيارات متقدمة والمصادر</div>
-        <div class="daily-quote-setting-row">
-          <label class="daily-quote-toggle-lbl" for="dailyQuoteToggle">
-            <input type="checkbox" id="dailyQuoteToggle" checked onchange="toggleDailyQuoteSetting(this.checked)" />
-            <span>عرض أثر قرآني يومي عند الفتح</span>
-          </label>
-          <button type="button" class="btn btn-outline btn-sm" onclick="openDailyQuoteModal(true)">عرض أثر
-            اليوم</button>
-        </div>
-        <details class="fold" id="sourcesCard"
-          style="margin-top:0;border-top:1px solid var(--border);padding-top:12px;">
-          <summary>المصادر والحقوق والخصوصية</summary>
-          <ul class="sources">
-            <li><b>نص القرآن:</b> <a href="https://tanzil.net" target="_blank" rel="noopener">مشروع تنزيل Tanzil.net</a>
-              (رخصة CC BY 3.0، دون أي تعديل على النص)، عبر <a href="https://alquran.cloud" target="_blank"
-                rel="noopener">AlQuran Cloud</a>.</li>
-            <li><b>ألوان التجويد وتفسير السعدي:</b> <a href="https://quran.foundation" target="_blank"
-                rel="noopener">مؤسسة القرآن Quran Foundation (Quran.com)</a>.</li>
-            <li><b>التلاوات:</b> بث مباشر من <a href="https://everyayah.com" target="_blank"
-                rel="noopener">EveryAyah.com</a> و<a href="https://quran.foundation" target="_blank"
-                rel="noopener">Quran.com / QuranicAudio</a> و<a href="https://mp3quran.net" target="_blank"
-                rel="noopener">MP3Quran.net</a>، وحقوقها محفوظة للقرّاء وناشريها.</li>
-            <li><b>الخطوط:</b> <a href="https://fonts.qurancomplex.gov.sa" target="_blank" rel="noopener">خطوط مجمع
-                الملك فهد لطباعة المصحف الشريف — طبعة المدينة ١٤٤١هـ (KFGQPC QCF V2)</a> وخط KFGQPC Uthmanic Script
-              HAFS، و Amiri و Cairo (رخصة SIL OFL). <b>الأيقونات:</b> Lucide / Feather (رخصة ISC / MIT).</li>
-            <li><b>الخصوصية:</b> لا حسابات ولا إعلانات ولا تتبّع. بياناتك على جهازك فقط. عند فتح تفسير أو تلاوة أو ألوان
-              التجويد يتصل جهازك بالمواقع أعلاه، فيصلها رقم الصفحة أو الآية وعنوان IP.</li>
-          </ul>
-        </details>
-
-        <details class="fold" id="offlineAudioManagerFold" style="border-top:1px solid var(--border);padding-top:12px;">
-          <summary>التلاوات المحفوظة أوفلاين</summary>
-          <div id="offlineAudioManagerBody" style="margin-top:8px;">
-            <p class="help-text">لم يتم تنزيل أي سورة أوفلاين بعد.</p>
+        <details class="more-row-fold more-hero-fold">
+          <summary class="more-row-summary">
+            <span class="more-row-left">
+              <span class="more-row-title">معاينة نص التقرير</span>
+            </span>
+            <span class="more-row-chevron" aria-hidden="true">▾</span>
+          </summary>
+          <div class="more-row-content">
+            <textarea id="reportPreview" class="textarea" rows="7" style="width:100%;font-size:0.8rem;"
+              aria-label="معاينة نص تقرير الحفظ" readonly></textarea>
           </div>
         </details>
+      </div>
 
-        <details class="fold" id="offlineQcfFontsFold" style="border-top:1px solid var(--border);padding-top:12px;">
-          <summary>خط المصحف أوفلاين (طبعة المدينة ١٤٤١هـ)</summary>
-          <div id="offlineQcfFontsBody" style="margin-top:8px;">
+      <!-- 2. Dedicated Offline Storage Section -->
+      <div class="more-section-label">العمل بدون إنترنت</div>
+      <div class="card more-group-card">
+        <details class="more-row-fold" id="offlineQcfFontsFold">
+          <summary class="more-row-summary">
+            <span class="more-row-left">
+              <span class="more-row-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                </svg>
+              </span>
+              <span class="more-row-title">خط المصحف أوفلاين (طبعة المدينة ١٤٤١هـ)</span>
+            </span>
+            <span class="more-row-right">
+              <span class="more-row-pill" id="offlineFontsSummaryPill">...</span>
+              <span class="more-row-chevron" aria-hidden="true">▾</span>
+            </span>
+          </summary>
+          <div class="more-row-content" id="offlineQcfFontsBody">
             <p class="help-text">جاري فحص صفحات الخط المحمّلة...</p>
           </div>
         </details>
 
-        <details class="fold" style="border-top:1px solid var(--border);padding-top:12px;">
-          <summary>التخزين المؤقت للصفحات</summary>
-          <div class="storage-meta" id="storageUsageText">المساحة المستخدمة محلياً: جاري الحساب...</div>
-          <button type="button" class="btn btn-outline btn-sm" onclick="clearQuranCache()">مسح ذاكرة الصفحات المؤقتة (لا
-            يمس حفظك)</button>
+        <details class="more-row-fold" id="offlineAudioManagerFold">
+          <summary class="more-row-summary">
+            <span class="more-row-left">
+              <span class="more-row-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+                  <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+                </svg>
+              </span>
+              <span class="more-row-title">التلاوات المحفوظة أوفلاين</span>
+            </span>
+            <span class="more-row-right">
+              <span class="more-row-pill" id="offlineAudioSummaryPill">0</span>
+              <span class="more-row-chevron" aria-hidden="true">▾</span>
+            </span>
+          </summary>
+          <div class="more-row-content" id="offlineAudioManagerBody">
+            <p class="help-text">لم يتم تنزيل أي سورة أوفلاين بعد.</p>
+          </div>
         </details>
 
-        <div id="appUpdateRow"
-          style="border-top:1px solid var(--border);padding-top:12px;margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="help-text" style="margin:0;font-weight:700;color:var(--text);">إصدار التطبيق</span>
-            <span class="tag" id="appVersionBadge" dir="ltr">v74</span>
+        <details class="more-row-fold">
+          <summary class="more-row-summary">
+            <span class="more-row-left">
+              <span class="more-row-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <ellipse cx="12" cy="5" rx="9" ry="3" />
+                  <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
+                  <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
+                </svg>
+              </span>
+              <span class="more-row-title">التخزين المؤقت للصفحات</span>
+            </span>
+            <span class="more-row-right">
+              <span class="more-row-pill" id="offlineCacheSummaryPill" dir="ltr">...</span>
+              <span class="more-row-chevron" aria-hidden="true">▾</span>
+            </span>
+          </summary>
+          <div class="more-row-content">
+            <div class="storage-meta" id="storageUsageText">المساحة المستخدمة محلياً: جاري الحساب...</div>
+            <button type="button" class="btn btn-outline btn-sm" onclick="clearQuranCache()">مسح ذاكرة الصفحات المؤقتة
+              (لا يمس حفظك)</button>
+          </div>
+        </details>
+      </div>
+
+      <!-- 3. Backup & Data Transfer (Compact & Uncluttered) -->
+      <div class="more-section-label">النسخ الاحتياطي ونقل البيانات</div>
+      <div class="card more-group-card more-backup-card">
+        <div class="more-backup-top">
+          <p class="help-text" style="margin:0 0 10px;">حفظك مخزّن محلياً على جهازك — احتفظ بنسخة لنقله لأي جهاز آخر.
+          </p>
+          <button type="button" class="btn btn-primary" style="width:100%;" onclick="exportBackup()">حفظ نسخة احتياطية
+            على جهازي</button>
+        </div>
+
+        <details class="more-row-fold" id="backupRestoreFold">
+          <summary class="more-row-summary">
+            <span class="more-row-left">
+              <span class="more-row-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+              </span>
+              <span class="more-row-title">استعادة من ملف سابق</span>
+            </span>
+            <span class="more-row-chevron" aria-hidden="true">▾</span>
+          </summary>
+          <div class="more-row-content">
+            <div class="more-restore-radios">
+              <label class="more-radio-opt"><input type="radio" name="importMode" value="merge" checked /> <span><b>دمج</b> (يحفظ الأحدث من كل صفحة)</span></label>
+              <label class="more-radio-opt"><input type="radio" name="importMode" value="replace" /> <span><b>استبدال كامل</b></span></label>
+            </div>
+            <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;"
+              onchange="importBackup(this)" />
+            <button type="button" class="btn btn-outline btn-sm" style="width:100%;"
+              onclick="document.getElementById('importJsonInput').click()">اختيار ملف نسخة احتياطية</button>
+          </div>
+        </details>
+      </div>
+
+      <!-- 4. Preferences & App -->
+      <div class="more-section-label">التفضيلات والتطبيق</div>
+      <div class="card more-group-card">
+        <div class="more-row">
+          <div class="more-row-left">
+            <span class="more-row-title">أثر قرآني يومي عند الفتح</span>
+            <button type="button" class="wird-chip-link" onclick="openDailyQuoteModal(true)">عرض أثر اليوم</button>
+          </div>
+          <label class="ios-switch" aria-label="تفعيل عرض أثر قرآني يومي عند الفتح">
+            <input type="checkbox" id="dailyQuoteToggle" class="ios-switch-input" checked
+              onchange="toggleDailyQuoteSetting(this.checked)" />
+            <span class="ios-switch-slider" aria-hidden="true"></span>
+          </label>
+        </div>
+
+        <div class="more-row" id="appUpdateRow">
+          <div class="more-row-left">
+            <span class="more-row-title">إصدار التطبيق</span>
+            <span class="tag" id="appVersionBadge" dir="ltr">v75</span>
           </div>
           <button type="button" class="btn btn-outline btn-sm" id="checkUpdatesBtn"
-            onclick="checkForAppUpdates()">التحقق من وجود تحديثات</button>
+            onclick="checkForAppUpdates()">التحقق من التحديثات</button>
         </div>
 
-        <div id="backupFeedbackRow"
-          style="border-top:1px solid var(--border);padding-top:12px;margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <span class="help-text" style="margin:0;">عندك اقتراح أو واجهت مشكلة؟</span>
-          <button type="button" class="btn btn-outline btn-sm" onclick="openFeedbackLink()">أرسل ملاحظة أو اقتراح
-            ↗</button>
+        <div class="more-row" id="backupFeedbackRow">
+          <span class="more-row-title">عندك اقتراح أو واجهت مشكلة؟</span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="openFeedbackLink()">أرسل ملاحظة ↗</button>
         </div>
 
-        <div class="dev-contact-row" id="devContactRow">
-          <div class="dev-contact-meta">
-            <span class="dev-contact-name">تطوير: عبدالرحمن خليفات</span>
-            <span class="help-text" style="margin:0;">للتواصل أو المتابعة</span>
+        <details class="more-row-fold" id="sourcesCard">
+          <summary class="more-row-summary">
+            <span class="more-row-left">
+              <span class="more-row-title">المصادر والحقوق والخصوصية</span>
+            </span>
+            <span class="more-row-chevron" aria-hidden="true">▾</span>
+          </summary>
+          <div class="more-row-content">
+            <ul class="sources" style="margin:0;">
+              <li><b>نص القرآن:</b> <a href="https://tanzil.net" target="_blank" rel="noopener">مشروع تنزيل
+                  Tanzil.net</a> (رخصة CC BY 3.0، دون أي تعديل على النص)، عبر <a href="https://alquran.cloud"
+                  target="_blank" rel="noopener">AlQuran Cloud</a>.</li>
+              <li><b>ألوان التجويد وتفسير السعدي:</b> <a href="https://quran.foundation" target="_blank"
+                  rel="noopener">مؤسسة القرآن Quran Foundation (Quran.com)</a>.</li>
+              <li><b>التلاوات:</b> بث مباشر من <a href="https://everyayah.com" target="_blank"
+                  rel="noopener">EveryAyah.com</a> و<a href="https://quran.foundation" target="_blank"
+                  rel="noopener">Quran.com / QuranicAudio</a> و<a href="https://mp3quran.net" target="_blank"
+                  rel="noopener">MP3Quran.net</a>، وحقوقها محفوظة للقرّاء وناشريها.</li>
+              <li><b>الخطوط:</b> <a href="https://fonts.qurancomplex.gov.sa" target="_blank" rel="noopener">خطوط مجمع
+                  الملك فهد لطباعة المصحف الشريف — طبعة المدينة ١٤٤١هـ (KFGQPC QCF V2)</a> وخط KFGQPC Uthmanic Script
+                HAFS، و Amiri و Cairo (رخصة SIL OFL). <b>الأيقونات:</b> Lucide / Feather (رخصة ISC / MIT).</li>
+              <li><b>الخصوصية:</b> لا حسابات ولا إعلانات ولا تتبّع. بياناتك على جهازك فقط. عند فتح تفسير أو تلاوة أو
+                ألوان التجويد يتصل جهازك بالمواقع أعلاه، فيصلها رقم الصفحة أو الآية وعنوان IP.</li>
+            </ul>
           </div>
-          <div class="dev-social-links" aria-label="روابط التواصل مع المطوّر">
-            <a class="dev-social-pill" href="https://www.linkedin.com/in/abdulrahman-khlifat-ba837a332" target="_blank"
-              rel="noopener noreferrer" aria-label="LinkedIn">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M19 3A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3H19M18.5 18.5V13.2A3.26 3.26 0 0 0 15.24 9.94C14.39 9.94 13.4 10.46 12.92 11.24V10.13H10.13V18.5H12.92V13.57C12.92 12.8 13.54 12.17 14.31 12.17A1.4 1.4 0 0 1 15.71 13.57V18.5H18.5M6.88 8.56A1.68 1.68 0 0 0 8.56 6.88C8.56 5.95 7.81 5.19 6.88 5.19A1.69 1.69 0 0 0 5.19 6.88C5.19 7.81 5.95 8.56 6.88 8.56M8.27 18.5V10.13H5.5V18.5H8.27Z"/>
-              </svg>
-              <span>LinkedIn</span>
-            </a>
-            <a class="dev-social-pill" href="https://www.instagram.com/abdulrahman.kh10/" target="_blank"
-              rel="noopener noreferrer" aria-label="Instagram">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
-                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
-              </svg>
-              <span>Instagram</span>
-            </a>
-            <a class="dev-social-pill" href="https://www.facebook.com/abood.khlifat.33" target="_blank"
-              rel="noopener noreferrer" aria-label="Facebook">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/>
-              </svg>
-              <span>Facebook</span>
-            </a>
-          </div>
+        </details>
+      </div>
+
+      <!-- 5. Calm Developer Credit Footer & Subtle Danger Action -->
+      <div class="more-dev-footer" id="devContactRow">
+        <div class="dev-contact-name">تطوير: عبدالرحمن خليفات</div>
+        <div class="dev-social-links" aria-label="روابط التواصل مع المطوّر">
+          <a class="dev-social-pill" href="https://www.linkedin.com/in/abdulrahman-khlifat-ba837a332" target="_blank"
+            rel="noopener noreferrer" aria-label="LinkedIn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M19 3A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3H19M18.5 18.5V13.2A3.26 3.26 0 0 0 15.24 9.94C14.39 9.94 13.4 10.46 12.92 11.24V10.13H10.13V18.5H12.92V13.57C12.92 12.8 13.54 12.17 14.31 12.17A1.4 1.4 0 0 1 15.71 13.57V18.5H18.5M6.88 8.56A1.68 1.68 0 0 0 8.56 6.88C8.56 5.95 7.81 5.19 6.88 5.19A1.69 1.69 0 0 0 5.19 6.88C5.19 7.81 5.95 8.56 6.88 8.56M8.27 18.5V10.13H5.5V18.5H8.27Z" />
+            </svg>
+            <span>LinkedIn</span>
+          </a>
+          <a class="dev-social-pill" href="https://www.instagram.com/abdulrahman.kh10/" target="_blank"
+            rel="noopener noreferrer" aria-label="Instagram">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+              <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+            </svg>
+            <span>Instagram</span>
+          </a>
+          <a class="dev-social-pill" href="https://www.facebook.com/abood.khlifat.33" target="_blank"
+            rel="noopener noreferrer" aria-label="Facebook">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z" />
+            </svg>
+            <span>Facebook</span>
+          </a>
         </div>
       </div>
 
-      <!-- Isolated Danger Zone -->
-      <div class="card danger-zone-card">
-        <div class="card-title" style="color:var(--weak);margin-bottom:6px;">منطقة الخطر</div>
-        <p class="help-text" style="margin-bottom:10px;">حذف جميع تقييمات الصفحات والآيات المعلّمة والمتشابهات نهائياً
-          من هذا الجهاز.</p>
-        <button type="button" class="btn btn-danger btn-sm" onclick="resetAllData()">حذف جميع بياناتي</button>
+      <div class="more-danger-wrap">
+        <button type="button" class="more-danger-btn" onclick="resetAllData()">حذف جميع البيانات المحفوظة</button>
       </div>
     </section>
   </main>
@@ -1293,12 +1385,13 @@
     </button>
     <button type="button" class="mtab" data-tab="backup" onclick="switchTab('backup')">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-        stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-        <polyline points="17 8 12 3 7 8" />
-        <line x1="12" y1="3" x2="12" y2="15" />
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" rx="2" />
+        <rect x="14" y="3" width="7" height="7" rx="2" />
+        <rect x="3" y="14" width="7" height="7" rx="2" />
+        <rect x="14" y="14" width="7" height="7" rx="2" />
       </svg>
-      <span>بياناتي</span>
+      <span>المزيد</span>
     </button>
   </nav>
 
@@ -1643,7 +1736,7 @@
               <p>تبويب <b>«ورد اليوم»</b> يرتّب أولويات مراجعتك تلقائياً، و<b>«اختبرني»</b> يتيح لك <b>«أكمل من بداية
                   الآية»</b>
                 و<b>«جسور الصفحات»</b> و<b>«تنظيف الأخطاء»</b> و<b>«برقم الصفحة»</b>. بياناتك محفوظة على جهازك فقط
-                ويمكنك حفظ نسخة منها من تبويب <b>«بياناتي»</b>.</p>
+                ويمكنك حفظ نسخة منها من تبويب <b>«المزيد»</b>.</p>
             </div>
           </div>
         </div>

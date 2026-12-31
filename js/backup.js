@@ -394,6 +394,8 @@ export function updateStorageUsageUI() {
     const tjPages = Object.keys(_readCacheObj(TAJWEED_CACHE_KEY)).length;
     const cacheKB = ((getStorageBytes(qRaw) + getStorageBytes(tRaw)) / 1024).toFixed(0);
     const totalKB = ((getStorageBytes(dataRaw) + getStorageBytes(qRaw) + getStorageBytes(tRaw)) / 1024).toFixed(0);
+    const cachePill = document.getElementById('offlineCacheSummaryPill');
+    if (cachePill) cachePill.textContent = `~${totalKB} KB`;
     const mushafStatus = backupDeps.getBundledMushafPages() ? 'المصحف كاملاً (604 صفحة) جاهز أوفلاين ✓' : 'المصحف المدمج (604 صفحة) متاح أوفلاين';
     el.textContent = `${mushafStatus} · بياناتك: ${dataKB} KB · كاش التجويد: ${tjPages} ص (${cacheKB} KB) · الإجمالي المحلي: ~${totalKB} KB · الصوتيات: بث مباشر`;
   } catch {
