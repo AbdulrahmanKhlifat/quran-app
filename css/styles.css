@@ -6762,81 +6762,53 @@ body.mushaf-focus-mode #wirdGradePrompt,
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.34);
 }
 
-/* 2. Unified Radar Hero + Filter Card */
+/* 2. Unified Radar Controls Card (Clean, High-Density) */
+.mut-tab-hero {
+  margin-bottom: 10px;
+}
 .radar-tab-controls {
-  padding: 12px;
-  border-radius: 20px;
+  padding: 13px 14px;
+  border-radius: 18px;
   border: 1px solid rgba(190, 198, 188, 0.5);
-  box-shadow: 0 4px 16px rgba(24, 42, 34, 0.05);
+  box-shadow: 0 3px 12px rgba(24, 42, 34, 0.04);
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: 11px;
+  margin-bottom: 12px;
 }
 [data-theme="dark"] .radar-tab-controls {
   border-color: var(--border);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
 }
 
-/* Top Inset Sage Banner with Mosque Silhouette */
-.radar-hero-banner {
-  position: relative;
-  border-radius: 14px;
-  padding: 14px 14px 13px;
-  background: linear-gradient(145deg, #eef6f0 0%, #e4f0e8 58%, #dcebe1 100%);
-  border: 1px solid rgba(140, 182, 156, 0.32);
-  overflow: hidden;
-}
-[data-theme="dark"] .radar-hero-banner {
-  background: linear-gradient(145deg, #13251e 0%, #152b22 60%, #183026 100%);
-  border-color: rgba(75, 208, 154, 0.2);
-}
-.radar-banner-mosque {
-  position: absolute;
-  left: 0;
-  bottom: -4px;
-  width: 146px;
-  height: 102px;
-  color: #2f6c53;
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0.72;
-}
-.radar-banner-mosque svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-[data-theme="dark"] .radar-banner-mosque {
-  color: #5ee2ad;
-  opacity: 0.34;
-}
-.radar-banner-content {
-  position: relative;
-  z-index: 1;
+/* Understated Radar Header + Scope Pills */
+.radar-header-row {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 9px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--border);
+}
+.radar-header-copy {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .radar-banner-title {
-  font-size: 1.02rem;
+  font-size: 0.98rem;
   font-weight: 900;
-  color: #133e2d;
+  color: var(--text);
   line-height: 1.3;
-}
-[data-theme="dark"] .radar-banner-title {
-  color: #eaf6ef;
 }
 .radar-banner-sub {
   margin: 0;
   font-size: 0.76rem;
   font-weight: 700;
-  color: #4d6b5e;
-  line-height: 1.45;
+  color: var(--muted);
+  line-height: 1.4;
   font-variant-numeric: tabular-nums;
-}
-[data-theme="dark"] .radar-banner-sub {
-  color: #9bb8ab;
 }
 
 .radar-banner-scopes {
@@ -6844,7 +6816,7 @@ body.mushaf-focus-mode #wirdGradePrompt,
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  margin-top: 9px;
+  margin-top: 0;
 }
 .radar-scope-btn {
   display: inline-flex;
@@ -6856,23 +6828,17 @@ body.mushaf-focus-mode #wirdGradePrompt,
   border-radius: 999px;
   font-size: 0.78rem;
   font-weight: 800;
-  background: rgba(255, 255, 255, 0.92);
-  color: #2c4a3e;
-  border: 1px solid rgba(164, 192, 176, 0.55);
-  box-shadow: 0 2px 6px rgba(20, 48, 36, 0.06);
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
   touch-action: manipulation;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
-}
-[data-theme="dark"] .radar-scope-btn {
-  background: rgba(255, 255, 255, 0.07);
-  color: #d3e5dc;
-  border-color: rgba(255, 255, 255, 0.14);
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 .radar-scope-btn.active {
   background: var(--primary);
   color: #ffffff;
   border-color: var(--primary);
-  box-shadow: 0 3px 10px rgba(15, 118, 86, 0.25);
+  box-shadow: 0 2px 8px rgba(15, 118, 86, 0.2);
 }
 [data-theme="dark"] .radar-scope-btn.active {
   background: #147a57;
@@ -7028,24 +6994,27 @@ body.mushaf-focus-mode #wirdGradePrompt,
   border-color: rgba(244, 204, 119, 0.28);
 }
 
-/* Warm Cream-Parchment Ayah Display Box (UthmanicHafs) */
+/* Ultra-Light Airy Off-White Ayah Display Box (UthmanicHafs) */
 .radar-list-preview {
-  background: linear-gradient(180deg, #fcf9f0 0%, #f8f2e2 100%);
-  border: 1px solid #e5d7b7;
-  border-radius: 14px;
-  padding: 12px 14px;
+  background: #faf9f6;
+  border: 1px solid #ece8df;
+  border-inline-start: 3px solid rgba(15, 118, 86, 0.3);
+  border-radius: 12px;
+  padding: 9px 12px;
   font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
   font-weight: 400;
   letter-spacing: 0;
-  font-size: 1.2rem;
-  line-height: 2.15;
+  font-size: 1.08rem;
+  line-height: 1.88;
   color: #1c1b18;
+  text-wrap: pretty;
   overflow: visible;
 }
 [data-theme="dark"] .radar-list-preview {
-  background: linear-gradient(180deg, #1b221c 0%, #171e18 100%);
-  border-color: rgba(212, 176, 104, 0.24);
-  color: #ece6d8;
+  background: #161d19;
+  border-color: #26332c;
+  border-inline-start-color: rgba(75, 208, 154, 0.38);
+  color: #eae6dc;
 }
 
 .radar-list-foot {
@@ -7178,8 +7147,9 @@ body.mushaf-focus-mode #wirdGradePrompt,
     font-size: 0.72rem;
   }
   .radar-list-preview {
-    font-size: 1.12rem;
-    padding: 10px 12px;
+    font-size: 1.04rem;
+    line-height: 1.86;
+    padding: 9px 11px;
   }
 }
 
@@ -7796,171 +7766,104 @@ body.reading-wird-active #mobileGradeTrayBtn {
 }
 
 /* =========================================================
-   TAB 5 UPGRADE: «المزيد» (WARM ELEVATED HUB + BOTTOM SHEETS)
+   TAB 5: «المزيد» (CALM NATIVE HUB + COMPACT PROGRESS CARD)
    ========================================================= */
 .more-hub-wrap {
   position: relative;
   padding-bottom: 12px;
 }
 
-/* Subtle Mosque Silhouette Backdrop (strictly non-interactive) */
-.more-mosque-backdrop {
-  position: absolute;
-  top: -16px;
-  left: -14px;
-  width: min(320px, 86vw);
-  height: 152px;
-  color: #5b7862;
-  pointer-events: none;
-  z-index: 0;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(135deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.45) 62%, transparent 94%);
-  mask-image: linear-gradient(135deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.45) 62%, transparent 94%);
-}
-.more-mosque-backdrop svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-[data-theme="dark"] .more-mosque-backdrop {
-  color: #4bd09a;
-  opacity: 0.42;
-}
-
 .more-tab-hero {
-  position: relative;
-  z-index: 1;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 .more-tab-hero h2 {
-  font-size: 1.48rem;
+  font-size: 1.42rem;
   font-weight: 900;
   letter-spacing: -0.01em;
 }
-.more-tab-hero p {
-  font-size: 0.82rem;
-  color: var(--muted);
-  margin-top: 3px;
-}
 
-/* Hero Achievement Card («رحلتك مع القرآن») */
-.more-hero-card {
-  position: relative;
-  z-index: 1;
-  border-radius: 22px;
-  padding: 16px 14px 14px;
-  background: linear-gradient(155deg, #fbf7ec 0%, #f5ebd4 56%, #f0e3c6 100%);
-  border: 1px solid #e6d7b8;
-  box-shadow: 0 8px 24px rgba(102, 78, 34, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+/* Compact Authentic Progress Card (No Heavy Gold Gradients or Decorative Graphics) */
+.more-progress-card {
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid rgba(190, 198, 188, 0.5);
+  box-shadow: 0 3px 12px rgba(24, 42, 34, 0.04);
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  overflow: hidden;
+  gap: 10px;
+  margin-bottom: 4px;
 }
-[data-theme="dark"] .more-hero-card {
-  background: linear-gradient(155deg, #16221c 0%, #1b281f 58%, #212a1d 100%);
-  border-color: rgba(212, 169, 89, 0.28);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 232, 179, 0.06);
+[data-theme="dark"] .more-progress-card {
+  border-color: var(--border);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
 }
-
-.more-hero-arabesque {
-  position: absolute;
-  top: 8px;
-  left: 6px;
-  width: 78px;
-  height: 78px;
-  color: #b78d43;
-  opacity: 0.28;
-  pointer-events: none;
-}
-[data-theme="dark"] .more-hero-arabesque {
-  color: #e2b866;
-  opacity: 0.2;
-}
-
-.more-hero-top {
-  position: relative;
-  z-index: 1;
+.more-progress-head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 10px;
 }
-.more-medal-badge {
-  width: 72px;
-  height: 72px;
-  flex-shrink: 0;
-  filter: drop-shadow(0 5px 10px rgba(154, 102, 24, 0.22));
+.more-progress-title {
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: var(--text);
 }
-.more-medal-badge svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-.more-hero-copy {
-  min-width: 0;
-  flex: 1;
-  text-align: center;
-  padding-inline-end: 10px;
-}
-.more-hero-eyebrow {
+.more-progress-meta {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  font-size: 0.78rem;
-  font-weight: 800;
-  color: #8a5f1d;
-}
-.more-hero-eyebrow svg {
-  color: #c2872b;
+  gap: 7px;
   flex-shrink: 0;
 }
-[data-theme="dark"] .more-hero-eyebrow {
-  color: #e5be73;
+.more-progress-pages {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
-[data-theme="dark"] .more-hero-eyebrow svg {
-  color: #f0ca7c;
+.more-progress-pct {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e6f4ec;
+  color: #136748;
+  font-variant-numeric: tabular-nums;
 }
-.more-hero-title {
-  margin: 2px 0 3px;
-  font-size: 1.24rem;
-  font-weight: 900;
-  color: #164935;
-  line-height: 1.3;
+[data-theme="dark"] .more-progress-pct {
+  background: rgba(75, 208, 154, 0.16);
+  color: #79ebc0;
 }
-[data-theme="dark"] .more-hero-title {
-  color: #ebf6ef;
+.more-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
 }
-.more-hero-sub {
-  margin: 0;
-  font-size: 0.76rem;
-  font-weight: 600;
-  color: #6b6352;
-  line-height: 1.45;
-}
-[data-theme="dark"] .more-hero-sub {
-  color: #a9bbb1;
+.more-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 240ms ease;
 }
 
-/* Side-by-side Rounded White Tiles inside Hero */
+/* Side-by-side Action Tiles inside Compact Progress Card */
 .more-hero-tiles {
-  position: relative;
-  z-index: 1;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 8px;
 }
 .more-hero-tile {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 9px;
-  min-height: 56px;
-  padding: 10px 10px;
-  border-radius: 14px;
-  border: 1px solid rgba(196, 178, 140, 0.45);
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 2px 8px rgba(45, 58, 48, 0.05);
+  min-height: 52px;
+  padding: 9px 10px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
   cursor: pointer;
   touch-action: manipulation;
   text-align: right;
@@ -7970,15 +7873,14 @@ body.reading-wird-active #mobileGradeTrayBtn {
   transform: scale(0.98);
 }
 [data-theme="dark"] .more-hero-tile {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.1);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--border);
 }
 .more-tile-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: rgba(15, 118, 86, 0.1);
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #eaf4ee;
   color: var(--primary);
   display: inline-flex;
   align-items: center;
@@ -8007,10 +7909,9 @@ body.reading-wird-active #mobileGradeTrayBtn {
   line-height: 1.3;
 }
 
-/* Soft Sage Full-Width Expandable «معاينة التقرير ▾» Pill */
+/* Slim Collapsible «معاينة التقرير ▾» Bar */
 .more-preview-fold {
   position: relative;
-  z-index: 1;
 }
 .more-preview-pill {
   list-style: none;
@@ -8019,13 +7920,13 @@ body.reading-wird-active #mobileGradeTrayBtn {
   justify-content: center;
   position: relative;
   width: 100%;
-  min-height: 42px;
-  padding: 8px 36px;
-  border-radius: 999px;
-  background: rgba(212, 224, 208, 0.72);
-  border: 1px solid rgba(152, 178, 152, 0.35);
-  color: #174634;
-  font-size: 0.82rem;
+  min-height: 38px;
+  padding: 6px 34px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.8rem;
   font-weight: 800;
   cursor: pointer;
   user-select: none;
@@ -8035,31 +7936,24 @@ body.reading-wird-active #mobileGradeTrayBtn {
 .more-preview-pill::-webkit-details-marker {
   display: none;
 }
-[data-theme="dark"] .more-preview-pill {
-  background: rgba(40, 82, 62, 0.45);
-  border-color: rgba(94, 226, 173, 0.22);
-  color: #d7f5e6;
-}
 .more-preview-chevron {
   position: absolute;
-  left: 14px;
+  left: 12px;
+  color: var(--muted);
   transition: transform 180ms ease;
 }
 .more-preview-fold[open] .more-preview-chevron {
   transform: rotate(180deg);
 }
 .more-preview-body {
-  padding-top: 10px;
+  padding-top: 8px;
 }
 .more-report-textarea {
   width: 100%;
   font-size: 1rem;
   line-height: 1.65;
-  background: rgba(255, 255, 255, 0.88);
-  border-radius: 14px;
-}
-[data-theme="dark"] .more-report-textarea {
-  background: rgba(12, 19, 16, 0.72);
+  background: var(--surface-2);
+  border-radius: 12px;
 }
 
 /* Section Headers with Green Leading Icon */
@@ -8393,18 +8287,8 @@ body.reading-wird-active #mobileGradeTrayBtn {
 }
 
 @media (max-width: 390px) {
-  .more-hero-card {
-    padding: 14px 12px 12px;
-  }
-  .more-medal-badge {
-    width: 64px;
-    height: 64px;
-  }
-  .more-hero-copy {
-    padding-inline-end: 2px;
-  }
-  .more-hero-title {
-    font-size: 1.16rem;
+  .more-progress-card {
+    padding: 12px;
   }
   .more-hero-tiles {
     gap: 8px;

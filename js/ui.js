@@ -608,6 +608,19 @@ export function renderGlobalStats() {
     }
   }
 
+  // Tab 5 («المزيد») compact real-data progress card
+  const morePagesEl = document.getElementById('moreProgressPages');
+  const morePctEl = document.getElementById('moreProgressPct');
+  const moreFillEl = document.getElementById('moreProgressFill');
+  if (morePagesEl || morePctEl || moreFillEl) {
+    const rawPct = (st.memorized / 604) * 100;
+    const roundedPct = Math.round(rawPct);
+    const pctLabel = (st.memorized > 0 && roundedPct === 0) ? '< 1%' : `${roundedPct}%`;
+    if (morePagesEl) morePagesEl.textContent = `${st.memorized} / 604 صفحة`;
+    if (morePctEl) morePctEl.textContent = pctLabel;
+    if (moreFillEl) moreFillEl.style.width = `${Math.min(100, rawPct).toFixed(1)}%`;
+  }
+
   // Compact top snapshot + collapsible secondary details inside Drawer (hidden when fresh)
   const hideStats = !isDemoMode && st.memorized === 0;
   const compactBar = document.getElementById('homeCompactBar');

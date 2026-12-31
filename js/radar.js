@@ -808,8 +808,8 @@ export async function renderRadarTab(resetLimit = false) {
   const items = getMemoizedRadarItems(radarGraphData, state.pages, effScope, wantType, qNorm, appStateVersion);
 
   if (countEl) {
-    const scopeTxt = effScope === 'memorized' ? 'ضمن محفوظك' : 'في المصحف كاملاً';
-    countEl.textContent = `${items.length.toLocaleString('en-US')} متشابه ${scopeTxt} — يعمل أوفلاين بالكامل`;
+    const scopeTxt = effScope === 'memorized' ? 'ضمن محفوظك' : 'ضمن المصحف كاملاً';
+    countEl.textContent = `${items.length.toLocaleString('en-US')} متشابه ${scopeTxt}`;
   }
 
   renderedMutSubVersion.radar = appStateVersion;

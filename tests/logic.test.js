@@ -1996,13 +1996,29 @@ test('Mobile Bottom Sheets Swipe-to-Dismiss engine: idempotent helper, grab hand
   assert.ok(htmlSrc.includes('sheet-grab-pill'), 'Bottom sheets must render grab handle pill');
 });
 
-test('Tab 4 «المتشابهات» upgraded UI: 3-segment switcher, inset Radar hero banner, search & elevated cards', () => {
+test('Tab 4 «المتشابهات» & Tab 5 «المزيد» & .topbar declutter: minimal topbar, compact progress card & clean Radar', () => {
   const htmlSrc = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const radarSrc = fs.readFileSync(path.join(__dirname, '..', 'js/radar.js'), 'utf8');
   const cssSrc = fs.readFileSync(path.join(__dirname, '..', 'css/styles.css'), 'utf8');
 
-  assert.ok(htmlSrc.includes('mut-subtabs') && htmlSrc.includes('radar-hero-banner'), 'Tab 4 must render 3-segment pill bar & inset Radar hero banner');
-  assert.ok(htmlSrc.includes('radar-banner-mosque') && htmlSrc.includes('radar-search-input'), 'Radar banner must include mosque SVG & search wrapper');
-  assert.ok(radarSrc.includes('radar-compare-btn'), 'Radar cards must use elevated soft-sage compare pill button');
+  // 1. Minimal topbar: bookmark button kept, theme moon & help ? removed from .topbar
+  const topbarMatch = htmlSrc.match(/<header class="topbar">[\s\S]*?<\/header>/);
+  assert.ok(topbarMatch, '.topbar must exist');
+  assert.ok(topbarMatch[0].includes('id="topBmBtn"'), '.topbar must keep bookmark button');
+  assert.ok(!topbarMatch[0].includes('id="themeBtn"'), '.topbar must NOT have themeBtn');
+  assert.ok(!topbarMatch[0].includes('openGuideModal()'), '.topbar must NOT have Help ? button');
+
+  // 2. Tab 5 decluttered: no mosque backdrop or medal, compact progress card + relocated Guide row
+  assert.ok(!htmlSrc.includes('more-mosque-backdrop'), 'Tab 5 must not have mosque backdrop');
+  assert.ok(!htmlSrc.includes('more-medal-badge'), 'Tab 5 must not have oversized medal SVG');
+  assert.ok(htmlSrc.includes('id="moreProgressPages"') && htmlSrc.includes('id="moreProgressPct"'), 'Tab 5 must show real progress data');
+  assert.ok(htmlSrc.includes('id="moreRowGuide"') && htmlSrc.includes('onclick="openGuideModal()"'), 'Guide modal must be accessible from Tab 5');
+
+  // 3. Tab 4 decluttered: no mosque SVG, no الذكي, no يعمل أوفلاين بالكامل, airy UthmanicHafs preview
+  assert.ok(htmlSrc.includes('mut-subtabs') && htmlSrc.includes('radar-header-row'), 'Tab 4 must render 3-segment pill bar & clean Radar header');
+  assert.ok(!htmlSrc.includes('radar-banner-mosque'), 'Tab 4 must not have mosque silhouette');
+  assert.ok(!htmlSrc.includes('رادار المتشابهات الذكي'), 'Radar heading must be shortened to رادار المتشابهات');
+  assert.ok(!radarSrc.includes('يعمل أوفلاين بالكامل'), 'Radar subtitle must omit filler phrase');
+  assert.ok(radarSrc.includes('radar-compare-btn'), 'Radar cards must use soft-sage compare pill button');
   assert.ok(/\.radar-list-preview\s*\{[^}]*KFGQPC Uthmanic Script HAFS/.test(cssSrc), 'Radar ayah preview must use KFGQPC Uthmanic Script HAFS');
 });
