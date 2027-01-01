@@ -119,6 +119,10 @@ let uiDeps = {
   closeQuickFill: () => { },
   closeReviewSettingsSheet: () => { },
   closeReadingWirdSettings: () => { },
+  closeCallsRadarSheet: () => { },
+  closeTadabburHistorySheet: () => { },
+  closeLivingStepSheet: () => { },
+  pickDailyPersonalReflection: () => null,
   getListenerCounts: () => ({ total: 0 }),
   openListenerSummary: () => { },
   cancelListenerMode: () => { },
@@ -891,11 +895,8 @@ export function getDailyQuoteIndex(dateStr, total = (getDailyQuranQuotes().lengt
   return ((utcDay % n) + n) % n;
 }
 
-export function renderDailyQuoteContent(idx) {
-  if (!getDailyQuranQuotes().length) return;
-  const safeIdx = ((idx % getDailyQuranQuotes().length) + getDailyQuranQuotes().length) % getDailyQuranQuotes().length;
-  currentDailyQuoteIdx = safeIdx;
-  const q = getDailyQuranQuotes()[safeIdx];
+export function renderDailyQuotePayload(q) {
+  if (!q) return;
   const typeEl = document.getElementById('dailyQuoteType');
   const textEl = document.getElementById('dailyQuoteText');
   const srcEl = document.getElementById('dailyQuoteSource');
@@ -904,11 +905,27 @@ export function renderDailyQuoteContent(idx) {
   if (srcEl) srcEl.textContent = `— ${q.source}`;
 }
 
+export function renderDailyQuoteContent(idx) {
+  if (!getDailyQuranQuotes().length) return;
+  const safeIdx = ((idx % getDailyQuranQuotes().length) + getDailyQuranQuotes().length) % getDailyQuranQuotes().length;
+  currentDailyQuoteIdx = safeIdx;
+  renderDailyQuotePayload(getDailyQuranQuotes()[safeIdx]);
+}
+
 export function openDailyQuoteModal(manual = false) {
   if (!getDailyQuranQuotes().length) return;
   const today = todayStr();
   const idx = getDailyQuoteIndex(today, getDailyQuranQuotes().length);
-  renderDailyQuoteContent(idx);
+  const personalRef = uiDeps.pickDailyPersonalReflection ? uiDeps.pickDailyPersonalReflection(state?.ayahBookmarks, today) : null;
+  // Periodically surface saved personal reflections (every even UTC day, or when mature >=7 days)
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(today);
+  const utcDay = m ? Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000) : 0;
+  if (personalRef && (utcDay % 2 === 0)) {
+    currentDailyQuoteIdx = idx;
+    renderDailyQuotePayload(personalRef);
+  } else {
+    renderDailyQuoteContent(idx);
+  }
   if (!manual && !isDemoMode && state?.settings) {
     state.settings.lastDailyQuoteDate = today;
     saveState(false);
@@ -976,6 +993,9 @@ export function closeTopLayer() {
   else if (isOpen('quickFillModal')) uiDeps.closeQuickFill();
   else if (isOpen('reviewSettingsModal')) uiDeps.closeReviewSettingsSheet();
   else if (isOpen('readingWirdModal')) uiDeps.closeReadingWirdSettings();
+  else if (isOpen('livingStepSheet')) uiDeps.closeLivingStepSheet();
+  else if (isOpen('callsRadarSheet')) uiDeps.closeCallsRadarSheet();
+  else if (isOpen('tadabburHistorySheet')) uiDeps.closeTadabburHistorySheet();
   else if (isOpen('moreSheetModal')) closeMoreSheet();
   else if (!isDesktopDrawerMode() && uiDeps.getMushafDrawerOpen()) uiDeps.closeMushafDrawer();
   else if (uiDeps.getReaderToolsOpen()) uiDeps.closeReaderToolsSheet();
@@ -1002,6 +1022,9 @@ export const MODAL_Z_ORDER = [
   'quickFillModal',
   'reviewSettingsModal',
   'readingWirdModal',
+  'livingStepSheet',
+  'callsRadarSheet',
+  'tadabburHistorySheet',
   'moreSheetModal'
 ];
 
@@ -1380,6 +1403,9 @@ export function initBottomSheetSwipeGestures() {
     ['radarDiffModal', () => uiDeps.closeRadarDiffModal()],
     ['reviewSettingsModal', () => uiDeps.closeReviewSettingsSheet()],
     ['readingWirdModal', () => uiDeps.closeReadingWirdSettings()],
+    ['livingStepSheet', () => uiDeps.closeLivingStepSheet()],
+    ['callsRadarSheet', () => uiDeps.closeCallsRadarSheet()],
+    ['tadabburHistorySheet', () => uiDeps.closeTadabburHistorySheet()],
     ['moreSheetModal', () => closeMoreSheet()]
   ];
   modalSheets.forEach(([backdropId, closeFn]) => {

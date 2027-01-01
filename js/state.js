@@ -8,7 +8,7 @@ export const QURAN_CACHE_KEY = 'miqyas_quran_page_cache_v2';
 export const TAJWEED_CACHE_KEY = 'miqyas_tajweed_cache_v2';
 export const LAST_PAGE_KEY = 'miqyas_last_page_v1';
 export const HINTS_STORAGE_KEY = 'atqin_hints_v1';
-export const APP_VERSION = 'v81';
+export const APP_VERSION = 'v82';
 export const APP_CACHE_PREFIX = 'atqin-app-';
 export const LEGACY_CACHE_PREFIX = 'atqin-cache-';
 export const STATIC_MEDIA_CACHE = 'atqin-media-v1';
@@ -258,6 +258,60 @@ export function sanitizeReviewSpreadPlan(raw, today = todayStr()) {
   };
 }
 
+export function defaultTadabburState() {
+  return {
+    livingAyah: null,
+    completedHistory: [],
+    lastMoodId: 'anxiety',
+    moodCursor: {}
+  };
+}
+
+export function sanitizeTadabburState(raw) {
+  const def = defaultTadabburState();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return def;
+  const isDay = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+  const validMoods = ['anxiety', 'grief', 'remorse', 'anger', 'confusion', 'burnout', 'trial', 'gratitude'];
+  const sanitizeEntry = (e, requireCompleted = false) => {
+    if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
+    const surah = Number(e.surah);
+    const ayah = Number(e.ayah);
+    const page = Number(e.page);
+    if (!Number.isInteger(surah) || surah < 1 || surah > 114) return null;
+    if (!Number.isInteger(ayah) || ayah < 1 || ayah > 286) return null;
+    if (!isPageNumber(page)) return null;
+    const item = {
+      surah,
+      ayah,
+      page,
+      step: typeof e.step === 'string' ? e.step.slice(0, 240) : '',
+      context: typeof e.context === 'string' ? e.context.slice(0, 40) : '',
+      startedDate: isDay(e.startedDate) ? e.startedDate : todayStr()
+    };
+    if (requireCompleted) {
+      item.completedDate = isDay(e.completedDate) ? e.completedDate : item.startedDate;
+    }
+    return item;
+  };
+  const livingAyah = sanitizeEntry(raw.livingAyah, false);
+  const completedHistory = [];
+  if (Array.isArray(raw.completedHistory)) {
+    for (let i = 0; i < raw.completedHistory.length && completedHistory.length < 300; i++) {
+      const clean = sanitizeEntry(raw.completedHistory[i], true);
+      if (clean) completedHistory.push(clean);
+    }
+  }
+  const lastMoodId = validMoods.includes(raw.lastMoodId) ? raw.lastMoodId : 'anxiety';
+  const moodCursor = {};
+  if (raw.moodCursor && typeof raw.moodCursor === 'object' && !Array.isArray(raw.moodCursor)) {
+    for (const m of validMoods) {
+      const v = Number(raw.moodCursor[m]);
+      if (Number.isInteger(v) && v >= 0 && v < 100) moodCursor[m] = v;
+    }
+  }
+  return { livingAyah, completedHistory, lastMoodId, moodCursor };
+}
+
 // --- Default state, load, repair, backup sanitize & merge ---
 export function defaultState() {
   return {
@@ -287,6 +341,7 @@ export function defaultState() {
     reviewSpreadPlan: null,
     khatmahPlan: null,
     readingWird: defaultReadingWird(),
+    tadabbur: defaultTadabburState(),
     readingRibbon: null,
     offlineAudioMeta: {}
   };
@@ -324,6 +379,7 @@ export function loadState() {
       reviewSpreadPlan: sanitizeReviewSpreadPlan(parsed.reviewSpreadPlan, todayStr()),
       khatmahPlan: (parsed.khatmahPlan && typeof parsed.khatmahPlan === 'object') ? parsed.khatmahPlan : null,
       readingWird: sanitizeReadingWird(parsed.readingWird),
+      tadabbur: sanitizeTadabburState(parsed.tadabbur),
       readingRibbon: (parsed.readingRibbon && typeof parsed.readingRibbon === 'object') ? parsed.readingRibbon : null,
       offlineAudioMeta: (parsed.offlineAudioMeta && typeof parsed.offlineAudioMeta === 'object') ? parsed.offlineAudioMeta : {}
     };
@@ -396,6 +452,7 @@ export function sanitizeBackup(data) {
   out.reviewDeferrals = pruneExpiredDeferrals(data.reviewDeferrals, todayStr());
   out.reviewSpreadPlan = sanitizeReviewSpreadPlan(data.reviewSpreadPlan, todayStr());
   out.readingWird = sanitizeReadingWird(data.readingWird);
+  out.tadabbur = sanitizeTadabburState(data.tadabbur);
   if (isObj(data.khatmahPlan) && isDay(data.khatmahPlan.startDate) && isDay(data.khatmahPlan.targetDate)) {
     out.khatmahPlan = {
       startDate: data.khatmahPlan.startDate,
@@ -446,6 +503,22 @@ export function mergeBackup(cur, inc) {
   });
   if (inc.readingWird?.enabled && (!cur.readingWird?.enabled || (inc.readingWird.lastReadDate || '') > (cur.readingWird.lastReadDate || ''))) {
     cur.readingWird = sanitizeReadingWird(inc.readingWird);
+  }
+  if (inc.tadabbur) {
+    if (!cur.tadabbur || typeof cur.tadabbur !== 'object') cur.tadabbur = defaultTadabburState();
+    if (inc.tadabbur.livingAyah && (!cur.tadabbur.livingAyah || (inc.tadabbur.livingAyah.startedDate || '') > (cur.tadabbur.livingAyah.startedDate || ''))) {
+      cur.tadabbur.livingAyah = inc.tadabbur.livingAyah;
+    }
+    const curHist = Array.isArray(cur.tadabbur.completedHistory) ? cur.tadabbur.completedHistory : [];
+    const seen = new Set(curHist.map(h => `${h.surah}:${h.ayah}|${h.completedDate}|${h.step}`));
+    (inc.tadabbur.completedHistory || []).forEach(h => {
+      const sig = `${h.surah}:${h.ayah}|${h.completedDate}|${h.step}`;
+      if (!seen.has(sig)) {
+        curHist.push(h);
+        seen.add(sig);
+      }
+    });
+    cur.tadabbur.completedHistory = curHist.slice(0, 300);
   }
 }
 

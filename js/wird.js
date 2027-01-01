@@ -45,6 +45,7 @@ let wirdDeps = {
   fitMushafToViewport: () => {},
   buildRatingButtonsHtml: () => '',
   isDesktopDrawerMode: () => false,
+  renderTadabbur: () => {},
   showToast: () => {},
   toastWithUndo: () => {},
   haptic: () => {}
@@ -594,7 +595,7 @@ let _activeWirdSubTab = 'review';
 try {
   if (typeof sessionStorage !== 'undefined') {
     const saved = sessionStorage.getItem('atqin_wird_subtab');
-    if (saved === 'reading' || saved === 'review') _activeWirdSubTab = saved;
+    if (saved === 'reading' || saved === 'review' || saved === 'tadabbur') _activeWirdSubTab = saved;
   }
 } catch {}
 
@@ -603,30 +604,32 @@ export function getActiveWirdSubTab() {
 }
 
 export function setWirdSubTab(sub) {
-  const next = sub === 'reading' ? 'reading' : 'review';
+  const next = sub === 'reading' ? 'reading' : (sub === 'tadabbur' ? 'tadabbur' : 'review');
   _activeWirdSubTab = next;
   try { if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('atqin_wird_subtab', next); } catch {}
   syncWirdSubTabUI();
   if (next === 'reading') renderReadingWird();
+  else if (next === 'tadabbur') wirdDeps.renderTadabbur();
   else renderReview(false);
 }
 
 export function syncWirdSubTabUI() {
-  const isReading = _activeWirdSubTab === 'reading';
-  const btnRev = document.getElementById('wirdSegReview');
-  const btnRead = document.getElementById('wirdSegReading');
-  const panelRev = document.getElementById('wirdPanelReview');
-  const panelRead = document.getElementById('wirdPanelReading');
-  if (btnRev) {
-    btnRev.classList.toggle('active', !isReading);
-    btnRev.setAttribute('aria-selected', !isReading ? 'true' : 'false');
+  const cur = _activeWirdSubTab;
+  const tabs = [
+    ['review', 'wirdSegReview', 'wirdPanelReview'],
+    ['reading', 'wirdSegReading', 'wirdPanelReading'],
+    ['tadabbur', 'wirdSegTadabbur', 'wirdPanelTadabbur']
+  ];
+  for (const [id, btnId, panelId] of tabs) {
+    const active = cur === id;
+    const btn = document.getElementById(btnId);
+    const panel = document.getElementById(panelId);
+    if (btn) {
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    }
+    if (panel) panel.hidden = !active;
   }
-  if (btnRead) {
-    btnRead.classList.toggle('active', isReading);
-    btnRead.setAttribute('aria-selected', isReading ? 'true' : 'false');
-  }
-  if (panelRev) panelRev.hidden = isReading;
-  if (panelRead) panelRead.hidden = !isReading;
 }
 
 export function updateSettings() {
@@ -1090,6 +1093,7 @@ export function renderReview(resetLimit = false) {
     _expandedReviewRowPage = null;
   }
   syncWirdSubTabUI();
+  if (_activeWirdSubTab === 'tadabbur') wirdDeps.renderTadabbur();
 
   const t = todayStr();
   state.reviewDeferrals = pruneExpiredDeferrals(state.reviewDeferrals, t);

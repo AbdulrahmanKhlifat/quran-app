@@ -785,12 +785,14 @@
         </div>
       </div>
 
-      <!-- Top Segmented Control -->
+      <!-- Top 3-Segment Control -->
       <div class="wird-segmented" role="tablist" aria-label="اختر نوع الورد">
         <button type="button" class="wird-seg-btn active" id="wirdSegReview" role="tab" aria-selected="true"
           aria-controls="wirdPanelReview" onclick="setWirdSubTab('review')">ورد المراجعة</button>
         <button type="button" class="wird-seg-btn" id="wirdSegReading" role="tab" aria-selected="false"
           aria-controls="wirdPanelReading" onclick="setWirdSubTab('reading')">ورد القراءة</button>
+        <button type="button" class="wird-seg-btn" id="wirdSegTadabbur" role="tab" aria-selected="false"
+          aria-controls="wirdPanelTadabbur" onclick="setWirdSubTab('tadabbur')">التدبر والعمل</button>
       </div>
 
       <!-- SUB-TAB 1: REVIEW WIRD (ورد المراجعة) -->
@@ -833,6 +835,9 @@
 
       <!-- SUB-TAB 2: READING WIRD (ورد القراءة) -->
       <div id="wirdPanelReading" role="tabpanel" aria-labelledby="wirdSegReading" hidden></div>
+
+      <!-- SUB-TAB 3: TADABBUR & ACTION (التدبر والعمل) -->
+      <div id="wirdPanelTadabbur" role="tabpanel" aria-labelledby="wirdSegTadabbur" hidden></div>
     </section>
 
     <!-- TAB 3: SMART EXAMINER -->
@@ -1393,7 +1398,7 @@
               <div class="more-about-name">أتقن</div>
               <div class="more-about-tagline">رفيقك في رحلة إتقان القرآن</div>
               <button type="button" class="more-version-pill" id="aboutVersionPill" onclick="checkForAppUpdates()"
-                title="اضغط للتحقق من وجود تحديثات">الإصدار v81</button>
+                title="اضغط للتحقق من وجود تحديثات">الإصدار v82</button>
             </div>
           </div>
 
@@ -2008,6 +2013,65 @@
     </div>
   </div>
 
+  <!-- Divine Calls Radar Bottom Sheet («رادار النداءات») -->
+  <div class="modal-backdrop bottom-sheet-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="callsRadarSheetTitle" id="callsRadarSheet"
+    onclick="if(event.target===this) closeCallsRadarSheet()">
+    <div class="modal bottom-sheet-modal">
+      <div class="sheet-grab-zone" aria-hidden="true"><span class="sheet-grab-pill"></span></div>
+      <div class="modal-head">
+        <h2 id="callsRadarSheetTitle">رادار النداءات (يا أيها الذين آمنوا)</h2>
+        <button type="button" class="close-btn" onclick="closeCallsRadarSheet()"
+          aria-label="إغلاق رادار النداءات">×</button>
+      </div>
+      <div class="modal-body td-sheet-body" id="callsRadarSheetBody"></div>
+    </div>
+  </div>
+
+  <!-- Tadabbur History & Reflections Bottom Sheet («سجل أثري») -->
+  <div class="modal-backdrop bottom-sheet-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="tadabburHistoryTitle" id="tadabburHistorySheet"
+    onclick="if(event.target===this) closeTadabburHistorySheet()">
+    <div class="modal bottom-sheet-modal">
+      <div class="sheet-grab-zone" aria-hidden="true"><span class="sheet-grab-pill"></span></div>
+      <div class="modal-head">
+        <h2 id="tadabburHistoryTitle">سجل أثري ووقفاتي التدبّرية</h2>
+        <button type="button" class="close-btn" onclick="closeTadabburHistorySheet()"
+          aria-label="إغلاق سجل الأثر">×</button>
+      </div>
+      <div class="modal-body td-sheet-body" id="tadabburHistorySheetBody"></div>
+    </div>
+  </div>
+
+  <!-- Living Ayah Practical Step Bottom Sheet -->
+  <div class="modal-backdrop bottom-sheet-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="livingStepSheetTitle" id="livingStepSheet"
+    onclick="if(event.target===this) closeLivingStepSheet()">
+    <div class="modal bottom-sheet-modal">
+      <div class="sheet-grab-zone" aria-hidden="true"><span class="sheet-grab-pill"></span></div>
+      <div class="modal-head">
+        <h2 id="livingStepSheetTitle">خطوتي العملية اليوم</h2>
+        <button type="button" class="close-btn" onclick="closeLivingStepSheet()"
+          aria-label="إغلاق خطوة العمل">×</button>
+      </div>
+      <div class="modal-body td-sheet-body">
+        <div class="td-verse-box" id="livingStepPreview"></div>
+        <div class="td-step-panel">
+          <label for="livingStepSheetInput" class="td-step-label">كيف أعمل بهذه الآية اليوم؟</label>
+          <input type="text" id="livingStepSheetInput" class="input td-step-input"
+            placeholder="مثال: أتصدق سراً، أعفو عمّن أخطأ في حقي، أحافظ على صلاتي..." />
+          <div class="td-ctx-row" id="livingStepCtxChips" role="group" aria-label="سياق التطبيق">
+            <button type="button" class="td-ctx-pill" data-ctx="في بيتي" onclick="selectLivingStepContextDraft('في بيتي')">في بيتي</button>
+            <button type="button" class="td-ctx-pill" data-ctx="مع الناس" onclick="selectLivingStepContextDraft('مع الناس')">مع الناس</button>
+            <button type="button" class="td-ctx-pill" data-ctx="في عملي" onclick="selectLivingStepContextDraft('في عملي')">في عملي</button>
+            <button type="button" class="td-ctx-pill" data-ctx="في خلوتي" onclick="selectLivingStepContextDraft('في خلوتي')">في خلوتي</button>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" style="width:100%;" onclick="saveLivingStepFromSheet()">اعتماد آية اليوم ✓</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Tab 5 («المزيد») Unified Bottom Sheet -->
   <div class="modal-backdrop bottom-sheet-backdrop" role="dialog" aria-modal="true"
     aria-labelledby="moreSheetTitle" id="moreSheetModal"
@@ -2068,7 +2132,7 @@
             <div class="more-sheet-row" id="appUpdateRow">
               <div class="more-sheet-row-info">
                 <div class="more-sheet-row-title">إصدار التطبيق</div>
-                <span class="tag" id="appVersionBadge" dir="ltr">v81</span>
+                <span class="tag" id="appVersionBadge" dir="ltr">v82</span>
               </div>
               <button type="button" class="btn btn-outline btn-sm" id="checkUpdatesBtn"
                 onclick="checkForAppUpdates()">التحقق من وجود تحديثات</button>

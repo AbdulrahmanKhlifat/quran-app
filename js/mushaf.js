@@ -208,7 +208,8 @@ let mushafDeps = {
   renderUnitModal: () => { },
   closeUnitModal: () => { },
   closeFullMapModal: () => { },
-  updateStorageUsageUI: () => { }
+  updateStorageUsageUI: () => { },
+  promoteAyahToLivingFromMushaf: () => { }
 };
 
 export function initMushafModule(deps = {}) {
@@ -3525,6 +3526,7 @@ function ensureAyahEditorShell(box) {
         <div class="sheet-grab-zone sheet-grab-inline" aria-hidden="true"><span class="sheet-grab-pill"></span></div>
         <div id="aeTitle" style="font-weight:800;font-size:0.92rem;min-width:0;"></div>
         <div class="ayah-editor-quick-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="aeLiveAyahBtn">أعمل بها اليوم</button>
           <button type="button" class="btn btn-outline btn-sm" id="btnReadingRibbonToggle">فاصل وصلتُ هنا</button>
           <button type="button" class="btn btn-gold btn-sm" id="aeTafsirBtn">التفسير</button>
           <button type="button" class="btn btn-soft btn-sm" id="aePlayBtn">▶ سماع</button>
@@ -3561,6 +3563,7 @@ function ensureAyahEditorShell(box) {
   const dom = {
     root: box,
     titleEl: box.querySelector('#aeTitle'),
+    liveAyahBtn: box.querySelector('#aeLiveAyahBtn'),
     ribbonBtn: box.querySelector('#btnReadingRibbonToggle'),
     tafsirBtn: box.querySelector('#aeTafsirBtn'),
     playBtn: box.querySelector('#aePlayBtn'),
@@ -3580,6 +3583,11 @@ function ensureAyahEditorShell(box) {
     removeBtn: box.querySelector('#aeRemoveBtn')
   };
 
+  dom.liveAyahBtn?.addEventListener('click', () => {
+    if (_aeCurrentAyah && readerPage) {
+      mushafDeps.promoteAyahToLivingFromMushaf(Number(_aeCurrentAyah.surah), Number(_aeCurrentAyah.ayah), Number(readerPage));
+    }
+  });
   dom.ribbonBtn?.addEventListener('click', () => {
     if (_aeCurrentAyah?.key) toggleReadingRibbon(_aeCurrentAyah.key);
   });

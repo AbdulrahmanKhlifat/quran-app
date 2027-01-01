@@ -38,6 +38,7 @@ function loadApp(saved = {}, extraGlobals = {}) {
     stripEsmForVm(read('js/radar.js')),
     stripEsmForVm(read('js/quiz.js')),
     stripEsmForVm(read('js/wird.js')),
+    stripEsmForVm(read('js/tadabbur.js')),
     stripEsmForVm(read('js/backup.js')),
     stripEsmForVm(read('js/mushaf.js')),
     stripEsmForVm(read('js/main.js'))
@@ -1349,7 +1350,7 @@ test('Waves 1-3 ES Modules: all js/*.js native Node ESM import, named-export che
   const modPaths = allJsFiles
     .filter(f => !nonLibJs.has(f))
     .map(f => 'js/' + f);
-  assert.equal(modPaths.length, 10, `expected 10 feature modules under js/, got ${modPaths.join(', ')}`);
+  assert.equal(modPaths.length, 11, `expected 11 feature modules under js/, got ${modPaths.join(', ')}`);
 
   const exportedByRel = new Map();
   for (const rel of modPaths) {
@@ -1364,6 +1365,7 @@ test('Waves 1-3 ES Modules: all js/*.js native Node ESM import, named-export che
   assert.ok(exportedByRel.get('js/radar.js').has('renderRadarDiffPairHtml'));
   assert.ok(exportedByRel.get('js/quiz.js').has('buildRecitationPassage'));
   assert.ok(exportedByRel.get('js/wird.js').has('buildReviewQueue'));
+  assert.ok(exportedByRel.get('js/tadabbur.js').has('scanDivineCalls'));
   assert.ok(exportedByRel.get('js/backup.js').has('generateAnalysisReport'));
   assert.ok(exportedByRel.get('js/mushaf.js').has('fitMushafToViewport'));
 
@@ -2021,4 +2023,126 @@ test('Tab 4 «المتشابهات» & Tab 5 «المزيد» & .topbar declutte
   assert.ok(!radarSrc.includes('يعمل أوفلاين بالكامل'), 'Radar subtitle must omit filler phrase');
   assert.ok(radarSrc.includes('radar-compare-btn'), 'Radar cards must use soft-sage compare pill button');
   assert.ok(/\.radar-list-preview\s*\{[^}]*KFGQPC Uthmanic Script HAFS/.test(cssSrc), 'Radar ayah preview must use KFGQPC Uthmanic Script HAFS');
+});
+
+test('Tab 2 «التدبر والعمل» engine: strictly 89 divine calls classified, mood priority, single living ayah, reflections & legacy backup', () => {
+  const { run } = loadApp();
+  const bundled = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data/mushaf-uthmani-604.json'), 'utf8'));
+
+  // 1. Algorithmic «يا أيها الذين آمنوا» scan across bundled 604-page Mushaf finds STRICTLY 89 verses & 100% valid categories
+  const callsRes = run(`(() => {
+    const pages = ${JSON.stringify(bundled.pages)};
+    const calls = scanDivineCalls(pages);
+    const unmapped = calls.filter(c => !Object.hasOwn(DIVINE_CALL_CATEGORIES, c.key));
+    const validCats = new Set(['command', 'prohibition', 'heart']);
+    const invalidCats = calls.filter(c => !validCats.has(c.category));
+    const counts = {
+      command: calls.filter(c => c.category === 'command').length,
+      prohibition: calls.filter(c => c.category === 'prohibition').length,
+      heart: calls.filter(c => c.category === 'heart').length
+    };
+    return { total: calls.length, unmapped: unmapped.length, invalidCats: invalidCats.length, counts };
+  })()`);
+  assert.equal(callsRes.total, 89, 'Must find strictly 89 «يا أيها الذين آمنوا» verses');
+  assert.equal(callsRes.unmapped, 0, 'All 89 calls must have explicit classification');
+  assert.equal(callsRes.invalidCats, 0, 'All 89 calls must map to command/prohibition/heart');
+  assert.equal(callsRes.counts.command + callsRes.counts.prohibition + callsRes.counts.heart, 89);
+
+  // 2. «سكينة لقلبك» all 8 moods resolve valid verses from bundled JSON & prioritize memorized pages over unmemorized
+  const moodRes = run(`(() => {
+    const pages = ${JSON.stringify(bundled.pages)};
+    const allValid = TADABBUR_MOODS.every(m =>
+      m.verses.length >= 6 && m.verses.every(v => Boolean(lookupBundledVerse(v.surah, v.ayah, pages)))
+    );
+    // Empty memorization -> graceful full-Mushaf fallback (isMemorized === false)
+    const emptyPick = getActiveMoodVerse('anxiety', {}, pages, {});
+    // Memorize only p.596 (94:5) -> anxiety MUST prioritize 94:5 first with isMemorized === true!
+    const memPick = getActiveMoodVerse('anxiety', { 596: { status: 'mastered', lastReviewed: todayStr() } }, pages, {});
+    return {
+      moodCount: TADABBUR_MOODS.length,
+      allValid,
+      emptyHasMem: emptyPick.hasMemorizedInMood,
+      emptyKey: emptyPick.verse?.key,
+      memHasMem: memPick.hasMemorizedInMood,
+      memKey: memPick.verse?.key,
+      memIsMem: memPick.verse?.isMemorized
+    };
+  })()`);
+  assert.equal(moodRes.moodCount, 8);
+  assert.equal(moodRes.allValid, true);
+  assert.equal(moodRes.emptyHasMem, false);
+  assert.ok(moodRes.emptyKey);
+  assert.equal(moodRes.memHasMem, true);
+  assert.equal(moodRes.memKey, '94:5');
+  assert.equal(moodRes.memIsMem, true);
+
+  // 3. «آية أعمل بها اليوم» enforces strictly 1 active verse, updates step, keeps for another day & logs completion
+  const livingRes = run(`(() => {
+    state = defaultState();
+    setLivingAyah(3, 134, 67);
+    updateLivingAyahStep('أكظم غيظي وأعفو اليوم');
+    pickLivingAyahContext('في بيتي');
+    // Setting another verse replaces the single active verse (never creates a list of multiple active verses)
+    setLivingAyah(2, 153, 23, { step: 'أصلي بخشوع اليوم', context: 'في خلوتي' });
+    state.tadabbur.livingAyah.startedDate = dateOffsetStr(2);
+    keepLivingAyahAnotherDay();
+    const keptDate = state.tadabbur.livingAyah.startedDate;
+    const activeKey = state.tadabbur.livingAyah.surah + ':' + state.tadabbur.livingAyah.ayah;
+    const done = completeLivingAyah();
+    return {
+      activeKey,
+      keptIsToday: keptDate === todayStr(),
+      afterDoneNull: state.tadabbur.livingAyah === null,
+      histLen: state.tadabbur.completedHistory.length,
+      doneKey: done.surah + ':' + done.ayah,
+      doneStep: done.step,
+      doneCtx: done.context
+    };
+  })()`);
+  assert.equal(livingRes.activeKey, '2:153');
+  assert.equal(livingRes.keptIsToday, true);
+  assert.equal(livingRes.afterDoneNull, true);
+  assert.equal(livingRes.histLen, 1);
+  assert.equal(livingRes.doneKey, '2:153');
+  assert.equal(livingRes.doneStep, 'أصلي بخشوع اليوم');
+  assert.equal(livingRes.doneCtx, 'في خلوتي');
+
+  // 4. Personal «وقفة تدبّرية» reflection resurfacing prefers >=7-day mature notes and falls back cleanly when empty
+  const refRes = run(`(() => {
+    const none = pickDailyPersonalReflection({}, todayStr());
+    const bms = {
+      '13:28': { key: '13:28', surah: 13, surahName: 'الرعد', ayah: 28, page: 252, reason: 'reflection', note: 'ذكر الله هو السكن الحقيقي', updatedAt: dateOffsetStr(10) },
+      '2:186': { key: '2:186', surah: 2, surahName: 'البقرة', ayah: 186, page: 28, reason: 'reflection', note: 'ملاحظة اليوم', updatedAt: todayStr() },
+      '2:1': { key: '2:1', surah: 2, surahName: 'البقرة', ayah: 1, page: 2, reason: 'forget', note: 'تردد', updatedAt: dateOffsetStr(15) }
+    };
+    const picked = pickDailyPersonalReflection(bms, todayStr());
+    return { none, picked };
+  })()`);
+  assert.equal(refRes.none, null);
+  assert.equal(refRes.picked.key, '13:28');
+  assert.ok(refRes.picked.type.includes('من وقفاتك التدبّرية'));
+  assert.equal(refRes.picked.text, 'ذكر الله هو السكن الحقيقي');
+
+  // 5. Legacy JSON backup without tadabbur imports safely without losing existing pages, Khatmah, or readingWird
+  const legacyRes = run(`(() => {
+    const san = sanitizeBackup({
+      pages: { 1: { status: 'mastered', note: '', lastReviewed: '2026-04-01' } },
+      readingWird: { enabled: true, mode: 'pages', pagesPerDay: 15, currentPage: 40 },
+      ayahBookmarks: { '13:28': { surah: 13, ayah: 28, page: 252, reason: 'reflection', note: 'تأمل قديم', updatedAt: '2026-04-01' } }
+    });
+    return {
+      p1: san.pages[1].status,
+      rwPage: san.readingWird.currentPage,
+      bmReason: san.ayahBookmarks['13:28'].reason,
+      tdLiving: san.tadabbur.livingAyah,
+      tdHistLen: san.tadabbur.completedHistory.length,
+      tdMood: san.tadabbur.lastMoodId
+    };
+  })()`);
+  assert.equal(legacyRes.p1, 'mastered');
+  assert.equal(legacyRes.rwPage, 40);
+  assert.equal(legacyRes.bmReason, 'reflection');
+  assert.equal(legacyRes.tdLiving, null);
+  assert.equal(legacyRes.tdHistLen, 0);
+  assert.equal(legacyRes.tdMood, 'anxiety');
 });

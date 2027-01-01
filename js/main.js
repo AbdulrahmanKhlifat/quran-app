@@ -16,7 +16,7 @@ import {
   maybeShowDailyQuoteOnBoot, onboardingQuickPick, onboardingStartReview, openBookmarksView,
   openDailyQuoteModal, openFeedbackLink, openGuideModal, openMoreSheet, renderGlobalStats,
   resetOnboardingDoneLabel, runNativeInstall, runToastUndo, shareApp, showToast, splitFirstTwoWords,
-  switchTab, syncAppVersionUI, syncDailyQuoteSettingUI, syncFeedbackVisibility, syncHintVisibility, syncWakeLock,
+  switchTab, syncAppVersionUI, syncDailyQuoteSettingUI, syncFeedbackVisibility, syncHintVisibility, syncLayerInertState, syncWakeLock,
   toastWithUndo, toggleDailyQuoteSetting, toggleTheme, triggerPwaInstall
 } from './ui.js';
 
@@ -71,6 +71,17 @@ import {
   startReadingWirdSession, startWirdSession, syncKhatmahToDailyTarget, syncReadingWirdStartFromRibbon,
   toggleReviewRowExpand, updateKhatmahPreview, updateSettings
 } from './wird.js';
+
+import {
+  clearLivingAyah, closeCallsRadarSheet, closeLivingStepSheet, closeTadabburHistorySheet,
+  completeLivingAyah, cycleTadabburMoodVerse, initTadabburModule, inspireLivingAyahFromMushaf,
+  keepLivingAyahAnotherDay, openCallsRadarSheet, openLivingStepSheet, openTadabburHistorySheet,
+  openTadabburVerseInMushaf, pickDailyPersonalReflection, pickLivingAyahContext,
+  promoteAyahToLivingFromMushaf, promoteCallToLiving, promoteMoodVerseToLiving,
+  renderTadabbur, saveLivingStepFromSheet, selectLivingStepContextDraft, selectTadabburMood,
+  setCallsRadarCategory, setCallsRadarScope, setLivingAyah, setTadabburHistoryTab,
+  updateLivingAyahStep
+} from './tadabbur.js';
 
 import {
   applyMultiQuickFill, applyPreset110, applyPresetRange, clearQuickFillSelection, clearQuranCache,
@@ -207,6 +218,10 @@ initUiModule({
   closeQuickFill,
   closeReviewSettingsSheet,
   closeReadingWirdSettings,
+  closeCallsRadarSheet,
+  closeTadabburHistorySheet,
+  closeLivingStepSheet,
+  pickDailyPersonalReflection,
   getListenerCounts,
   openListenerSummary,
   cancelListenerMode,
@@ -328,6 +343,7 @@ initWirdModule({
   fitMushafToViewport,
   buildRatingButtonsHtml,
   isDesktopDrawerMode,
+  renderTadabbur,
   showToast,
   toastWithUndo,
   haptic
@@ -353,7 +369,20 @@ initMushafModule({
   renderUnitModal,
   closeUnitModal,
   closeFullMapModal,
-  updateStorageUsageUI
+  updateStorageUsageUI,
+  promoteAyahToLivingFromMushaf
+});
+
+initTadabburModule({
+  getBundledMushafPages: () => bundledMushafPages,
+  loadBundledMushaf,
+  openPageReader,
+  showToast,
+  haptic,
+  syncLayerInertState,
+  closeAyahEditor,
+  switchTab,
+  setWirdSubTab
 });
 
 initStoragePersistenceGuard();
@@ -373,47 +402,47 @@ if (typeof window !== 'undefined') {
     addLibraryCategory, addLibraryItem, addManualMutashabih, adjustReaderFont,
     advanceAyahQuizReveal, applyBacklogSpread, applyMultiQuickFill, applyPendingSwUpdate, applyPresetRange,
     applySpreadFromSheet, cancelKhatmahEdit, cancelListenerMode, cancelOfflineAudioDownload, cancelQcfFontsDownload,
-    changeReciter, checkForAppUpdates, clearAllOfflineSurahAudio, clearAllQcfFonts, clearDrawerSearch, clearMutLinkTwin,
-    clearQuickFillSelection, clearQuranCache, clearReviewDeferrals, closeAyahEditor,
-    closeDailyQuoteModal, closeFullMapModal, closeGuideModal, closeInstallHelp, closeListenerSummary,
+    changeReciter, checkForAppUpdates, clearAllOfflineSurahAudio, clearAllQcfFonts, clearDrawerSearch, clearLivingAyah, clearMutLinkTwin,
+    clearQuickFillSelection, clearQuranCache, clearReviewDeferrals, closeAyahEditor, closeCallsRadarSheet,
+    closeDailyQuoteModal, closeFullMapModal, closeGuideModal, closeInstallHelp, closeListenerSummary, closeLivingStepSheet,
     closeMobileReaderTray, closeMoreSheet, closeMushafDrawer, closeQuickFill, closeRadarDiffModal, closeReaderMutSheet, closeReaderSheets,
-    closeReaderToolsSheet, closeReadingWirdSettings, closeReviewSettingsSheet, closeShareCardModal, closeTafsirModal, closeTajweedExplain,
-    closeUnitModal, commitPreviewMutashabihat, completeTodayReadingWird, continueLastRead, copyAnalysisReport, copyAppLink,
-    copyReaderAyah, cycleAudioSpeed, cycleDailyQuote, cycleRadarScope, deleteMut,
+    closeReaderToolsSheet, closeReadingWirdSettings, closeReviewSettingsSheet, closeShareCardModal, closeTadabburHistorySheet, closeTafsirModal, closeTajweedExplain,
+    closeUnitModal, commitPreviewMutashabihat, completeLivingAyah, completeTodayReadingWird, continueLastRead, copyAnalysisReport, copyAppLink,
+    copyReaderAyah, cycleAudioSpeed, cycleDailyQuote, cycleRadarScope, cycleTadabburMoodVerse, deleteMut,
     deleteOfflineSurahAudio, dismissHint, dismissOnboardingBanner, downloadAllQcfFonts,
     downloadCurrentSurahAudio, downloadShareCard, editKhatmahPlan, endKhatmahPlan, endReadingWirdSession, endWirdSession, enterDemoMode, exitDemoMode,
     expandAudioFromMini, exportBackup, finishListenerSession, finishMultiPageListenerSession, finishReadingWirdKhatmahFromMushaf,
     flagBridgeOpeningAyah, gradeCleanupAyah, gradeEndingsQuiz, gradeMutQuiz, gradeQuiz,
-    graduateCleanupAyah, handlePageTileClick, handleReaderAyahClick, importBackup,
-    jumpFromRadarDiff, jumpToPage, jumpToReadingRibbon, jumpToSearchAyah, jumpToWirdIndex,
+    graduateCleanupAyah, handlePageTileClick, handleReaderAyahClick, importBackup, inspireLivingAyahFromMushaf,
+    jumpFromRadarDiff, jumpToPage, jumpToReadingRibbon, jumpToSearchAyah, jumpToWirdIndex, keepLivingAyahAnotherDay,
     loadAyahQuizQuestion, loadBridgeQuestion, loadMoreDrawerAyahSearch, loadMoreRadarTab,
     loadMoreReviewQueue, loadMutComparePage, loadPageTurnQuestion, loadPassageQuizQuestion,
     markBookmarkFixed, markSinglePageReviewed, markUnitAllMastered, markUnitReviewedToday,
     navigateListenerPage, navigateWirdOrMushaf, onAudioAyahRepeatChange, onAudioRangeChange,
     onAudioRangeRepeatChange, onMobileLocationPillClick, onMutLinkSearchInput, onQuizScopeChange,
     onRadarTabSearchInput, onReadingWirdPaceInput, onReadingWirdStartInput, onSearchInput, onSpreadDaysInputChange, onboardingQuickPick, onboardingStartReview,
-    openBookmarksView, openDailyQuoteModal, openDrawerAndFocusSearch, openFeedbackLink,
-    openFullMapModal, openGuideModal, openListenerSummary, openMoreSheet, openMushafDrawer, openPageReader,
-    openQuickFill, openRadarDiffModal, openReaderMutCompareFromEditor, openReaderMutSheet, openReadingWirdSettings, openReviewSettingsSheet, openShareCardModal, openUnitModal, pauseReadingWird, pickBookmarkReason,
-    pickMutLinkManual, pickMutLinkTwin, pickTajweedSubtype, playSavedOfflineSurah, playSingleAyah, quickLinkMutashabih,
+    openBookmarksView, openCallsRadarSheet, openDailyQuoteModal, openDrawerAndFocusSearch, openFeedbackLink,
+    openFullMapModal, openGuideModal, openListenerSummary, openLivingStepSheet, openMoreSheet, openMushafDrawer, openPageReader,
+    openQuickFill, openRadarDiffModal, openReaderMutCompareFromEditor, openReaderMutSheet, openReadingWirdSettings, openReviewSettingsSheet, openShareCardModal, openTadabburHistorySheet, openTadabburVerseInMushaf, openUnitModal, pauseReadingWird, pickBookmarkReason, pickLivingAyahContext,
+    pickMutLinkManual, pickMutLinkTwin, pickTajweedSubtype, playSavedOfflineSurah, playSingleAyah, promoteAyahToLivingFromMushaf, promoteCallToLiving, promoteMoodVerseToLiving, quickLinkMutashabih,
     quickReviewGrade, rehideReaderAyah, removeBookmark, removeCurrentAyahBookmark,
     renderMyMutashabihat, renderQuickFillSurahs, renderReaderMutBar, resetAllData,
     resetMushafAutoFit, resetQuiz, restartReadingKhatmah, returnFromMushafReader, returnToCurrentWirdPage,
     revealBridgeFull, revealBridgeStep, revealCleanupAyah, revealEndingsAnswer, revealFullPassage,
     revealMutQuizAnswer, revealNextPassageAyah, reviewMutPair, runNativeInstall, runSmartExtract,
-    runToastUndo, saveCurrentAyahBookmark, saveKhatmahPlan, savePageNote, saveRadarPairToMyMut, saveReadingWirdConfig,
-    selectAllQuickFill, selectBrush, selectDrawerUnit, selectRadarModalTwin, selectReaderAyah,
-    setBmFilter, setDrawerAyahSearchScope, setFilter, setKhatmahQuickDays, setKhatmahScope,
-    setListenerPageRating, setMapFilter, setMushafMode, setMutSub, setQuickFillTab,
+    runToastUndo, saveCurrentAyahBookmark, saveKhatmahPlan, saveLivingStepFromSheet, savePageNote, saveRadarPairToMyMut, saveReadingWirdConfig,
+    selectAllQuickFill, selectBrush, selectDrawerUnit, selectLivingStepContextDraft, selectRadarModalTwin, selectReaderAyah, selectTadabburMood,
+    setBmFilter, setCallsRadarCategory, setCallsRadarScope, setDrawerAyahSearchScope, setFilter, setKhatmahQuickDays, setKhatmahScope,
+    setListenerPageRating, setLivingAyah, setMapFilter, setMushafMode, setMutSub, setQuickFillTab,
     setQuizIncludeRadar, setQuizMode, setQuizShowSurah, setRadarScope, setRadarTabType,
-    setReaderPageStatus, setReadingWirdDraftMode, setReadingWirdDraftPace, setSinglePageStatus, setSpreadDraftDays, setSpreadDraftScope, setTajweedFilter, setUnitTool, setWirdSubTab, shareAchievementCard, shareApp,
+    setReaderPageStatus, setReadingWirdDraftMode, setReadingWirdDraftPace, setSinglePageStatus, setSpreadDraftDays, setSpreadDraftScope, setTadabburHistoryTab, setTajweedFilter, setUnitTool, setWirdSubTab, shareAchievementCard, shareApp,
     showQuizHint, showTafsir, skipQuizQuestion, startErrorCleaningSession, startListenerMode,
     startQuiz, startReadingWirdSession, startWirdSession, stepAudioAyah, stopAudioPlayback, switchQuizToPagesMode, switchTab,
     syncKhatmahToDailyTarget, syncReadingWirdStartFromRibbon, toggleAllPreview, toggleAudioBar, toggleAudioPlay,
     toggleDailyQuoteSetting, toggleFocusMode, toggleListenerSaveFlag, toggleMobileReaderTray,
     toggleMushafDrawer, toggleMutLinkManual, toggleQuickFillId, toggleRadarLayer, toggleReaderMask,
     toggleReaderMutPanel, toggleReaderPaper, toggleReaderToolsSheet, toggleReadingRibbon, toggleReviewRowExpand,
-    toggleTajweedMode, toggleTheme, triggerPwaInstall, updateKhatmahPreview, updatePreviewMutItem,
+    toggleTajweedMode, toggleTheme, triggerPwaInstall, updateKhatmahPreview, updateLivingAyahStep, updatePreviewMutItem,
     updateQuickFillSummary, updateSettings
   });
 }

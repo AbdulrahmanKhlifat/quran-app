@@ -7377,33 +7377,49 @@ body.mushaf-focus-mode #wirdGradePrompt,
 }
 .wird-segmented {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 5px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
   padding: 4px;
-  border-radius: 14px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--surface);
+  border: 1px solid rgba(190, 198, 188, 0.55);
+  box-shadow: 0 3px 12px rgba(24, 42, 34, 0.04);
   margin-bottom: 12px;
 }
+[data-theme="dark"] .wird-segmented {
+  border-color: var(--border);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+}
 .wird-seg-btn {
-  min-height: 44px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 4px;
   border: none;
-  border-radius: 10px;
+  border-radius: 11px;
   background: transparent;
   color: var(--muted);
-  font-size: 0.88rem;
+  font-size: 0.8rem;
   font-weight: 800;
+  white-space: nowrap;
   cursor: pointer;
+  touch-action: manipulation;
   transition: background-color 160ms, color 160ms, box-shadow 160ms;
 }
 .wird-seg-btn.active {
-  background: var(--surface);
-  color: var(--primary);
-  box-shadow: 0 2px 8px rgba(15, 36, 28, 0.08);
+  background: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(15, 118, 86, 0.24);
 }
 [data-theme="dark"] .wird-seg-btn.active {
-  color: #4bd09a;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  background: #147a57;
+  color: #ffffff;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.34);
+}
+@media (max-width: 390px) {
+  .wird-seg-btn {
+    font-size: 0.75rem;
+    padding: 7px 3px;
+  }
 }
 
 .wird-hero-card {
@@ -8437,6 +8453,401 @@ body.reading-wird-active #mobileGradeTrayBtn {
 }
 .more-dev-footer .dev-social-links {
   justify-content: center;
+}
+
+/* =========================================================
+   TAB 2 SUB-TAB 3: «التدبر والعمل» (CALM, AUTHENTIC, OFFLINE)
+   ========================================================= */
+.td-card {
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid rgba(190, 198, 188, 0.5);
+  box-shadow: 0 3px 12px rgba(24, 42, 34, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin-bottom: 12px;
+}
+[data-theme="dark"] .td-card {
+  border-color: var(--border);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+}
+.td-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.td-card-title {
+  font-size: 0.98rem;
+  font-weight: 900;
+  color: var(--text);
+  line-height: 1.3;
+}
+.td-card-sub {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+/* Card 1: Single-Row Horizontal Scrollable Mood Chips */
+.td-mood-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 2px;
+}
+.td-mood-strip::-webkit-scrollbar {
+  display: none;
+}
+.td-mood-chip {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-height: 38px;
+  padding: 7px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.td-mood-chip.active {
+  background: #e5f3ec;
+  border-color: var(--primary);
+  color: #0e5c3f;
+}
+[data-theme="dark"] .td-mood-chip.active {
+  background: rgba(75, 208, 154, 0.16);
+  border-color: #4bd09a;
+  color: #82f0c5;
+}
+
+/* Airy Parchment Verse Box matching Tab 4 */
+.td-verse-box {
+  background: #faf9f6;
+  border: 1px solid #ece8df;
+  border-inline-start: 3px solid rgba(15, 118, 86, 0.32);
+  border-radius: 13px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+[data-theme="dark"] .td-verse-box {
+  background: #161d19;
+  border-color: #26332c;
+  border-inline-start-color: rgba(75, 208, 154, 0.38);
+}
+.td-verse-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.td-origin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-family: inherit;
+}
+.td-origin-pill.is-mem {
+  background: #e6f4ec;
+  border-color: #c5e3d3;
+  color: #136748;
+}
+[data-theme="dark"] .td-origin-pill.is-mem {
+  background: rgba(75, 208, 154, 0.15);
+  border-color: rgba(75, 208, 154, 0.28);
+  color: #79ebc0;
+}
+.td-origin-pill.is-link {
+  cursor: pointer;
+  touch-action: manipulation;
+  color: var(--primary);
+}
+[data-theme="dark"] .td-origin-pill.is-link {
+  color: #6ce3b2;
+}
+.td-origin-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+  flex-shrink: 0;
+}
+[data-theme="dark"] .td-origin-dot {
+  background: #5ee2ad;
+}
+.td-verse-text {
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-size: 1.12rem;
+  line-height: 1.95;
+  color: #1c1b18;
+  text-align: center;
+  text-wrap: pretty;
+}
+[data-theme="dark"] .td-verse-text {
+  color: #eae6dc;
+}
+.td-verse-reflection {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.55;
+}
+
+.td-card-actions,
+.td-living-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.td-card-actions .btn-sm,
+.td-living-actions .btn-sm {
+  flex: 1 1 auto;
+  min-height: 38px;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.td-act-primary {
+  flex: 1.35 1 auto !important;
+}
+
+/* Card 2: Active Living Ayah & Step Panel */
+.td-history-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.73rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+.td-empty-living {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--surface-2);
+  border: 1px dashed var(--border-strong);
+}
+.td-empty-living-txt {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.td-step-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.td-step-label {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.td-step-input {
+  width: 100%;
+  font-size: 1rem;
+  min-height: 42px;
+  background: var(--surface);
+  border-radius: 10px;
+}
+.td-ctx-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.td-ctx-row::-webkit-scrollbar {
+  display: none;
+}
+.td-ctx-pill {
+  flex: 1 0 auto;
+  white-space: nowrap;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.td-ctx-pill.active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+[data-theme="dark"] .td-ctx-pill.active {
+  color: #79ebc0;
+}
+
+/* Card 3: Divine Calls Radar Summary & Bottom Sheets */
+.td-calls-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.td-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.td-cat-pill.is-command {
+  background: #e6f4ec;
+  color: #136748;
+  border: 1px solid #c4e3d2;
+}
+.td-cat-pill.is-prohibition {
+  background: #fdf0ee;
+  color: #b54032;
+  border: 1px solid #f5cfc9;
+}
+.td-cat-pill.is-heart {
+  background: #e6f2fc;
+  color: #1b65a6;
+  border: 1px solid #bfdcf6;
+}
+[data-theme="dark"] .td-cat-pill.is-command {
+  background: rgba(75, 208, 154, 0.16);
+  color: #79ebc0;
+  border-color: rgba(75, 208, 154, 0.28);
+}
+[data-theme="dark"] .td-cat-pill.is-prohibition {
+  background: rgba(235, 102, 86, 0.16);
+  color: #ff9c90;
+  border-color: rgba(255, 156, 144, 0.28);
+}
+[data-theme="dark"] .td-cat-pill.is-heart {
+  background: rgba(59, 146, 224, 0.16);
+  color: #7cc0ff;
+  border-color: rgba(124, 192, 255, 0.28);
+}
+.td-calls-open-btn {
+  width: 100%;
+  min-height: 44px;
+}
+
+.td-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+.td-sheet-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.td-calls-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.td-call-item {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.td-call-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.td-call-ref {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.td-call-text {
+  background: #faf9f6;
+  border: 1px solid #ece8df;
+  border-radius: 11px;
+  padding: 9px 11px;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif;
+  font-size: 1.06rem;
+  line-height: 1.9;
+  color: #1c1b18;
+  text-wrap: pretty;
+}
+[data-theme="dark"] .td-call-text {
+  background: #161d19;
+  border-color: #26332c;
+  color: #eae6dc;
+}
+.td-hist-step {
+  font-size: 0.8rem;
+  color: var(--text);
+  line-height: 1.5;
+}
+.td-hist-ctx {
+  color: var(--primary);
+  font-weight: 800;
+}
+[data-theme="dark"] .td-hist-ctx {
+  color: #6ce3b2;
+}
+@media (max-width: 390px) {
+  .td-verse-text {
+    font-size: 1.04rem;
+    line-height: 1.88;
+  }
+  .td-cat-pill {
+    font-size: 0.68rem;
+    padding: 4px 5px;
+  }
 }
 @media (max-width: 390px) {
   .more-dev-footer .dev-social-links {

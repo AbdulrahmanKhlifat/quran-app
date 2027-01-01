@@ -36,6 +36,7 @@ const BOOKMARK_REASONS = {
   mutashabih: { label: 'متشابه', tagClass: 'tag-s' },
   tajweed: { label: 'تشكيل / لحن', tagClass: 'tag-o' },
   start: { label: 'بداية آية / ربط', tagClass: 'tag-b' },
+  reflection: { label: 'وقفة تدبّرية', tagClass: 'tag-m' },
   general: { label: 'علامة مرجعية', tagClass: 'tag-m' }
 };
 

@@ -1,4 +1,4 @@
-const APP_VERSION = 'v81';
+const APP_VERSION = 'v82';
 const APP_CACHE = `atqin-app-${APP_VERSION}`;
 const STATIC_MEDIA_CACHE = 'atqin-media-v1';
 const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
@@ -20,6 +20,7 @@ const APP_SHELL_ASSETS = [
   './js/radar.js',
   './js/quiz.js',
   './js/wird.js',
+  './js/tadabbur.js',
   './js/backup.js',
   './js/mushaf.js',
   './js/main.js',
