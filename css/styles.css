@@ -5959,6 +5959,9 @@ body.mushaf-focus-mode #wirdGradePrompt,
     scrollbar-width: none;
     gap: 5px;
     padding-inline-end: 8px;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
   }
   body.tab-mushaf-active:not(.listener-fullscreen) #readerBody .tajweed-close-slot {
     padding-inline-start: 6px;

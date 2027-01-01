@@ -4086,8 +4086,30 @@ export function bindMushafTouchGestures() {
     }
   }
 
+  function isExcludedSwipeTarget(target) {
+    if (!target || typeof target.closest !== 'function') return false;
+    if (target.closest('.tajweed-bar, #tajweedBar, .tajweed-pills, .reader-mut-bar, .first-hint, .listener-helper')) {
+      return true;
+    }
+    let cur = target;
+    while (cur && cur !== body && cur !== document.body) {
+      if (cur.scrollWidth > cur.clientWidth + 2) {
+        const ox = typeof getComputedStyle === 'function' ? getComputedStyle(cur).overflowX : '';
+        if (ox === 'auto' || ox === 'scroll') return true;
+      }
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+
   function startGesture(clientX, clientY, target) {
     if (!readerPage || listenerSession.active) return;
+    if (isExcludedSwipeTarget(target)) {
+      tracking = false;
+      moved = false;
+      clearLongPress();
+      return;
+    }
     startX = clientX;
     startY = clientY;
     tracking = true;

@@ -2182,6 +2182,8 @@ test('Tab 1 UX refinements: 3-second target Ayah jump highlight & pinned Tajweed
   assert.ok(indexHtml.includes('class="tajweed-bar-row"') && indexHtml.includes('class="tajweed-close-slot"'), 'Tajweed bar flex row and pinned close slot missing');
   assert.ok(tajweedSrc.includes("const toolsBtn = document.getElementById('toolsTajweedBtn');"), 'syncTajweedUI must sync #toolsTajweedBtn');
   assert.ok(cssSrc.includes('.tajweed-close-btn') && cssSrc.includes('touch-action: manipulation;'), 'Tajweed close button styles missing');
+  assert.ok(mushafSrc.includes('function isExcludedSwipeTarget(target)') && mushafSrc.includes('.tajweed-bar, #tajweedBar, .tajweed-pills'), 'Mushaf swipe handler must ignore touches starting on Tajweed filter bar');
+  assert.ok(cssSrc.includes('touch-action: pan-x;') && cssSrc.includes('overscroll-behavior-x: contain;'), 'Tajweed pills must isolate horizontal pan-x scroll');
 });
 
 test('v84 refinements: Splash screen, Fatir 35:32 Tab 5 footer & Friday Surah Al-Kahf independent bookmark', () => {
