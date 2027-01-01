@@ -52,6 +52,17 @@
           document.documentElement.classList.add('splash-skip');
         }
       } catch (e) { }
+      // Fail-safe: guarantee #appSplash always dismisses even if JS modules stall or fail to boot
+      setTimeout(function () {
+        var sp = document.getElementById('appSplash');
+        if (sp && !sp.hidden) {
+          sp.classList.add('is-fading');
+          setTimeout(function () {
+            sp.hidden = true;
+            sp.style.display = 'none';
+          }, 360);
+        }
+      }, 3500);
     })();
   </script>
 </head>
@@ -62,9 +73,9 @@
     <div class="app-splash-inner">
       <img src="assets/icon.png" alt="" class="app-splash-logo" width="68" height="68" decoding="sync" />
       <div class="app-splash-wordmark">أتقن</div>
-      <div class="app-splash-verse" lang="ar">﴿ثُمَّ أَوْرَثْنَا الْكِتَابَ الَّذِينَ اصْطَفَيْنَا مِنْ عِبَادِنَا﴾
+      <div class="app-splash-verse" lang="ar">﴿ثُمَّ أَوۡرَثۡنَا الۡكِتَابَ الَّذِينَ اصۡطَفَيۡنَا مِنۡ عِبَادِنَا﴾
       </div>
-      <div class="app-splash-ref">سورة فاطر · ٣٢</div>
+      <div class="app-splash-ref">سورة فاطر — ٣٢</div>
     </div>
   </div>
 
@@ -809,7 +820,7 @@
             aria-label="جلسة سورة الكهف">
             <span class="rw-session-label" id="kahfSessionLabel">سورة الكهف: ص 293 (1 / 12)</span>
             <div class="rw-session-actions">
-              <button type="button" class="btn btn-primary btn-sm" onclick="completeKahfFriday()">✓ أتممتها</button>
+              <button type="button" class="btn btn-primary btn-sm" id="kahfSessionCompleteBtn" onclick="completeKahfFriday()">✓ أتممتها</button>
               <button type="button" class="wird-link-btn" onclick="endKahfSession(true)">إنهاء</button>
             </div>
           </div>
@@ -1105,7 +1116,7 @@
             <option value="all">كل السور</option>
           </select>
           <input type="search" id="mutSearch" class="input" aria-label="ابحث في متشابهاتي"
-            style="flex:1;min-width:140px;" placeholder="ابحث في متشابهاتي..." oninput="renderMyMutashabihat()" />
+            style="flex:1;min-width:140px;" placeholder="ابحث..." oninput="renderMyMutashabihat()" />
         </div>
 
         <div id="myMutList"></div>
@@ -1450,7 +1461,7 @@
               <div class="more-about-name">أتقن</div>
               <div class="more-about-tagline">رفيقك في رحلة إتقان القرآن</div>
               <button type="button" class="more-version-pill" id="aboutVersionPill" onclick="checkForAppUpdates()"
-                title="اضغط للتحقق من وجود تحديثات">الإصدار 1.0.0</button>
+                title="اضغط للتحقق من وجود تحديثات">الإصدار 1.0.2</button>
             </div>
           </div>
 
@@ -1530,8 +1541,8 @@
         <!-- Serene Quranic Footer Verse (Full Fatir 35:32 from local Quran dataset) -->
         <div class="more-footer-verse" id="moreFooterVerse" aria-label="آية كريمة من سورة فاطر">
           <div class="more-footer-verse-text" id="moreFooterVerseText" lang="ar"></div>
-          <div class="more-footer-verse-ref">سورة فاطر · ٣٢</div>
-          <div class="more-footer-version" id="moreFooterVersion">أتقن · الإصدار 1.0.0</div>
+          <div class="more-footer-verse-ref">سورة فاطر — ٣٢</div>
+          <div class="more-footer-version" id="moreFooterVersion">أتقن · الإصدار 1.0.2</div>
         </div>
       </div>
     </section>
@@ -2201,7 +2212,7 @@
             <div class="more-sheet-row" id="appUpdateRow">
               <div class="more-sheet-row-info">
                 <div class="more-sheet-row-title">إصدار التطبيق</div>
-                <span class="tag" id="appVersionBadge" dir="ltr">1.0.0</span>
+                <span class="tag" id="appVersionBadge" dir="ltr">1.0.2</span>
               </div>
               <button type="button" class="btn btn-outline btn-sm" id="checkUpdatesBtn"
                 onclick="checkForAppUpdates()">التحقق من وجود تحديثات</button>

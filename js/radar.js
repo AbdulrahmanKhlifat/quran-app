@@ -50,6 +50,7 @@ let radarDeps = {
   getMushafDrawerOpen: () => false,
   setReaderReturnOrigin: () => {},
   loadBundledMushaf: async () => null,
+  resolveAyahPage: (_ayahKey, fallbackPage) => fallbackPage,
   openPageReader: async () => {},
   renderReaderSheet: () => {},
   renderReaderMutBar: () => {},
@@ -588,14 +589,20 @@ export function saveRadarPairToMyMut(keyA, keyB, typeLabel = '') {
 
 export function jumpFromRadarDiff(targetPage, targetAyahKey, fromPage, fromAyahKey) {
   closeRadarDiffModal();
-  const originSurah = fromPage ? (getSurahsForPage(fromPage)[0]?.name || '') : '';
-  radarDeps.openPageReader(targetPage, targetAyahKey || null, 0);
-  if (isPageNumber(fromPage) && fromPage !== targetPage) {
+  const resolvedTarget = targetAyahKey
+    ? radarDeps.resolveAyahPage(targetAyahKey, Number(targetPage))
+    : Number(targetPage);
+  const resolvedFrom = fromAyahKey
+    ? radarDeps.resolveAyahPage(fromAyahKey, Number(fromPage))
+    : Number(fromPage);
+  const originSurah = resolvedFrom ? (getSurahsForPage(resolvedFrom)[0]?.name || '') : '';
+  radarDeps.openPageReader(resolvedTarget, targetAyahKey || null, 0);
+  if (isPageNumber(resolvedFrom) && resolvedFrom !== resolvedTarget) {
     radarDeps.setReaderReturnOrigin({
       type: 'page',
-      page: Number(fromPage),
+      page: Number(resolvedFrom),
       ayahKey: fromAyahKey || '',
-      label: originSurah ? `العودة إلى ${originSurah} · ص ${fromPage}` : `العودة إلى ص ${fromPage}`
+      label: originSurah ? `العودة إلى ${originSurah} · ص ${resolvedFrom}` : `العودة إلى ص ${resolvedFrom}`
     });
     radarDeps.syncReaderReturnBar();
   }

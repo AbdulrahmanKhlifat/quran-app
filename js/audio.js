@@ -719,7 +719,12 @@ export async function playSavedOfflineSurah(surahNumber, reciterId) {
 export function renderOfflineAudioManager() {
   const host = document.getElementById('offlineAudioManagerBody');
   const pill = document.getElementById('offlineAudioSummaryPill');
-  const entries = Object.values(state.offlineAudioMeta || {});
+  const reciterRe = /^[A-Za-z0-9_-]{2,64}$/;
+  const entries = Object.values(state.offlineAudioMeta || {}).filter(e =>
+    e && typeof e === 'object' && !Array.isArray(e) &&
+    typeof e.reciterId === 'string' && reciterRe.test(e.reciterId) &&
+    Number.isInteger(Number(e.surah)) && Number(e.surah) >= 1 && Number(e.surah) <= 114
+  );
   const totalBytes = entries.reduce((sum, e) => sum + (Number(e.sizeBytes) || 0), 0);
   const totalMb = (totalBytes / 1048576).toFixed(1);
   if (pill) {
@@ -738,7 +743,8 @@ export function renderOfflineAudioManager() {
     <div class="storage-meta">المحفوظ أوفلاين: <b>${entries.length}</b> سورة · الإجمالي: <b>${totalMb} م.ب</b></div>
     <div class="offline-audio-list">
       ${entries.map(e => {
-        const recName = getRecitersTable().find(r => r.id === e.reciterId)?.name || e.reciterId;
+        const safeReciter = e.reciterId;
+        const recName = getRecitersTable().find(r => r.id === safeReciter)?.name || safeReciter;
         const mb = Math.max(0.1, (Number(e.sizeBytes) || 0) / 1048576).toFixed(1);
         const sNum = Number(e.surah);
         const sName = getSurahName(sNum);
@@ -749,8 +755,8 @@ export function renderOfflineAudioManager() {
               <div class="offline-audio-sub">${escapeHtml(recName)}</div>
             </div>
             <div class="offline-audio-actions">
-              <button type="button" class="btn btn-primary btn-sm offline-audio-play-btn" onclick="playSavedOfflineSurah(${sNum}, '${escapeAttr(e.reciterId)}')" aria-label="تشغيل سورة ${escapeAttr(sName)} أوفلاين">▶ تشغيل</button>
-              <button type="button" class="btn btn-danger btn-sm" onclick="deleteOfflineSurahAudio('${escapeAttr(e.reciterId)}', ${sNum})" aria-label="حذف سورة ${escapeAttr(sName)} من التلاوات المحفوظة">حذف</button>
+              <button type="button" class="btn btn-primary btn-sm offline-audio-play-btn" onclick="playSavedOfflineSurah(${sNum}, '${escapeAttr(safeReciter)}')" aria-label="تشغيل سورة ${escapeAttr(sName)} أوفلاين">▶ تشغيل</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="deleteOfflineSurahAudio('${escapeAttr(safeReciter)}', ${sNum})" aria-label="حذف سورة ${escapeAttr(sName)} من التلاوات المحفوظة">حذف</button>
             </div>
           </div>
         `;

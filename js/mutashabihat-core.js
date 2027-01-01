@@ -35,6 +35,47 @@
     return raw;
   }
 
+  // Pure Uthmani rasm/orthographic equivalence rules for diff comparison:
+  // Identical spoken words in Hafs that differ ONLY in Quranic spelling (rasm) must NOT be flagged as hifz differences.
+  // Singular Uthmani Taa Maftuha (ت) nouns written with ة elsewhere (never matches plurals like جنات/كلمات or verbs).
+  const UTHMANI_TAA_MAFTUHA_RE = /^([وفبلك]{0,2}(?:ال)?)?(نعم|رحم|سن|شجر|امرأ|كلم|لعن|جن|فطر|بقي|قر|ابن|معصي)ت$/;
+
+  function normalizeGraphemeForDiff(word) {
+    return String(word || '')
+      .replace(STRIP_NON_ORTHO_DIACRITICS_RE, '')
+      .replace(/[\u06DE\u06E9\u06DD]/g, '')
+      // Preserve Hamza distinction (أ vs إ vs آ vs bare ا), while unifying Alif Wasla (ٱ -> ا)
+      .replace(/ٱ/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/ة/g, 'ه')
+      .replace(/ؤ/g, 'و')
+      .replace(/ئ/g, 'ي')
+      .replace(/(^|[^ايوهأإآ])\u0670/g, '$1ا')
+      .replace(/\u0670/g, '')
+      .replace(/\u06E6(?=[\u0621-\u064A])/g, 'ي')
+      .replace(/\u06E6/g, '')
+      .replace(/[^\u0621-\u064A]/g, '')
+      .trim();
+  }
+
+  function normalizeWordForDiff(word) {
+    let s = normalizeGraphemeForDiff(word);
+    // 1. Taa Maftuha vs Taa Marbuta (نعمة/نعمت, رحمة/رحمت, سنة/سنت, etc. — ة is already mapped to ه)
+    s = s.replace(UTHMANI_TAA_MAFTUHA_RE, '$1$2ه');
+    // 2. الملأ / الملؤا (ؤ -> و turns الملؤا into الملوا)
+    s = s.replace(/^([وفبلك]?ال)?مل(?:أ|وا)$/, '$1ملأ');
+    // 3. سعوا / سعو and وعتوا / وعتو (silent trailing alif al-fariqa omitted in Uthmani rasm)
+    s = s.replace(/^([وف]?)سعوا?$/, '$1سعو');
+    s = s.replace(/^([وف])عتوا?$/, '$1عتو');
+    // 4. يستأخرون (7:34) / يستـٔخرون (10:49, 16:61 — tatweel+hamza stripped to يستخرون)
+    s = s.replace(/^([وف]?)يستخرون$/, '$1يستأخرون');
+    // 5. Silent-alif rasm variants (ثمودا۟/ثمود, قواريرا۟/قوارير, يعفوا۟/يعفو)
+    s = s.replace(/^([وف]?)ثمودا$/, '$1ثمود');
+    s = s.replace(/^([وف]?)قواريرا$/, '$1قوارير');
+    s = s.replace(/^([وف]?)يعفوا$/, '$1يعفو');
+    return s;
+  }
+
   function normalizeWord(word) {
     return String(word || '')
       .replace(STRIP_NON_ORTHO_DIACRITICS_RE, '')
@@ -192,8 +233,8 @@
 
     const gA = splitArabicGraphemes(pA.core);
     const gB = splitArabicGraphemes(pB.core);
-    const nA = gA.map(c => normalizeWord(c));
-    const nB = gB.map(c => normalizeWord(c));
+    const nA = gA.map(c => normalizeGraphemeForDiff(c));
+    const nB = gB.map(c => normalizeGraphemeForDiff(c));
 
     const m = gA.length;
     const n = gB.length;
@@ -273,8 +314,8 @@
   function computeAyahDiff(inputA, inputB, opts = {}) {
     const rawA = Array.isArray(inputA) ? inputA : tokenizeAyah(inputA, opts.surahA, opts.ayahA).rawWords;
     const rawB = Array.isArray(inputB) ? inputB : tokenizeAyah(inputB, opts.surahB, opts.ayahB).rawWords;
-    const normA = rawA.map(normalizeWord);
-    const normB = rawB.map(normalizeWord);
+    const normA = rawA.map(normalizeWordForDiff);
+    const normB = rawB.map(normalizeWordForDiff);
     const simThreshold = typeof opts.simThreshold === 'number' ? opts.simThreshold : 0.60;
 
     const m = normA.length;
@@ -483,6 +524,7 @@
     TYPE_NAME_TO_CODE,
     stripLeadingBasmala,
     normalizeWord,
+    normalizeWordForDiff,
     normalizeSearchText,
     tokenizeAyah,
     splitArabicGraphemes,

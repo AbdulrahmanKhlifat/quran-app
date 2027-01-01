@@ -9198,3 +9198,10 @@ html.splash-skip .app-splash {
     min-height: 36px;
   }
 }
+
+/* Hide browser native search cancel icon so custom clear buttons never show a double × */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}

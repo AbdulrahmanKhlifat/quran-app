@@ -17,6 +17,7 @@ import {
 let searchDeps = {
   getBundledMushafPages: () => null,
   loadBundledMushaf: async () => null,
+  resolveAyahPage: (_ayahKey, fallbackPage) => fallbackPage,
   getMushafMode: () => 'surahs',
   isDesktopDrawerMode: () => false,
   isMushafDrawerOpen: () => false,
@@ -204,7 +205,8 @@ export function updateQuickJumpBar(rawQ) {
   if (ref) {
     const rec = findOfflineAyahByKey(ref.key);
     if (rec) {
-      bar.innerHTML = `<span>انتقال مباشر: <b>سورة ${escapeHtml(rec.surahName)} · آية ${rec.ayah}</b> (ص ${rec.page})</span><button type="button" class="btn btn-primary btn-sm" onclick="jumpToSearchAyah(${rec.page}, '${escapeAttr(rec.key)}')">فتح</button>`;
+      const targetP = searchDeps.resolveAyahPage(rec.key, rec.page);
+      bar.innerHTML = `<span>انتقال مباشر: <b>سورة ${escapeHtml(rec.surahName)} · آية ${rec.ayah}</b> (ص ${targetP})</span><button type="button" class="btn btn-primary btn-sm" onclick="jumpToSearchAyah(${targetP}, '${escapeAttr(rec.key)}')">فتح</button>`;
       bar.classList.add('show');
       return;
     }
@@ -322,15 +324,18 @@ export async function renderDrawerAyahSearch(rawQ) {
   const rem = matches.length - visible.length;
 
   const listHtml = visible.length
-    ? visible.map(rec => `
-        <button type="button" class="drawer-ayah-result" onclick="jumpToSearchAyah(${rec.page}, '${escapeAttr(rec.key)}')">
+    ? visible.map(rec => {
+        const displayP = searchDeps.resolveAyahPage(rec.key, rec.page);
+        return `
+        <button type="button" class="drawer-ayah-result" onclick="jumpToSearchAyah(${displayP}, '${escapeAttr(rec.key)}')">
           <div class="drawer-ayah-res-head">
             <span class="drawer-ayah-res-ref">سورة ${escapeHtml(rec.surahName)} · آية ${rec.ayah}</span>
-            <span class="drawer-ayah-res-page">ص ${rec.page}</span>
+            <span class="drawer-ayah-res-page">ص ${displayP}</span>
           </div>
           <div class="drawer-ayah-res-text">${adaptUthmanicHafsGlyphsHtml(highlightMatchedAyahWords(rec.text, tokens, rec.surah, rec.ayah))}</div>
         </button>
-      `).join('')
+      `;
+      }).join('')
     : `<div class="empty-state" style="padding:14px 8px;">${scope === 'memorized' ? 'لا توجد آيات مطابقة ضمن محفوظك — جرّب «المصحف كاملاً».' : 'لا توجد آيات مطابقة لهذا البحث.'}</div>`;
 
   host.innerHTML = `
@@ -350,5 +355,6 @@ export async function renderDrawerAyahSearch(rawQ) {
 
 export async function jumpToSearchAyah(pageNum, ayahKey) {
   if (!searchDeps.isDesktopDrawerMode() && searchDeps.isMushafDrawerOpen()) searchDeps.closeMushafDrawer();
-  await searchDeps.openPageReader(pageNum, ayahKey || null, 0);
+  const targetP = ayahKey ? searchDeps.resolveAyahPage(ayahKey, Number(pageNum)) : Number(pageNum);
+  await searchDeps.openPageReader(targetP, ayahKey || null, 0);
 }

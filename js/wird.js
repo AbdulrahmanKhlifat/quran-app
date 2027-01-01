@@ -1715,6 +1715,8 @@ export function startReadingWirdSession() {
   const sum = getReadingWirdSummary(rw, todayStr());
   readingSession = {
     active: true,
+    justStarted: true,
+    lastVisitedPage: sum.currentPage,
     startPage: sum.currentPage,
     targetEnd: sum.todayEnd,
     targetCount: sum.todayGoal,
@@ -1739,11 +1741,25 @@ export function finishReadingWirdKhatmahFromMushaf() {
   wirdDeps.showToast('تقبل الله! أتممت ختمة كاملة ما شاء الله', () => restartReadingKhatmah(), 6000);
 }
 
-export function onReadingSessionPageVisited(newPage) {
+export function onReadingSessionPageVisited(newPage, opts = {}) {
   if (!readingSession.active || !isPageNumber(Number(newPage))) return;
+  const p = Number(newPage);
+  const prevPage = Number(opts.prevPage ?? readingSession.lastVisitedPage ?? readingSession.startPage) || p;
+
+  // Strictly credit only sequential ±1 page turns inside an active session; unrelated jumps end the session safely
+  if (p === prevPage) {
+    syncReadingWirdSessionBar();
+    return;
+  }
+  if (opts.isSequentialTurn === false || Math.abs(p - prevPage) !== 1) {
+    endReadingWirdSession(false);
+    return;
+  }
+
+  readingSession.lastVisitedPage = p;
   const rw = ensureReadingWirdState();
   if (!rw.enabled) return;
-  const res = recordReadingWirdPageProgress(rw, Number(newPage));
+  const res = recordReadingWirdPageProgress(rw, p);
   if (res.advancedBy > 0) {
     saveState(false);
     const sum = getReadingWirdSummary(rw, todayStr());
@@ -1771,10 +1787,31 @@ export function endReadingWirdSession(showMsg = false) {
 // ========================
 export let kahfSession = {
   active: false,
+  justStarted: false,
   celebrated: false,
   lastVisitedPage: KAHF_START_PAGE
 };
 let _lastKahfUndoSnapshot = null;
+let _lastKahfWindowState = null;
+let _kahfVisibilityBound = false;
+
+export function bindKahfVisibilityListener() {
+  if (_kahfVisibilityBound || typeof document === 'undefined') return;
+  _kahfVisibilityBound = true;
+  const syncWindow = () => {
+    const now = new Date();
+    const curSig = `${isKahfFridayWindow(now) ? '1' : '0'}|${getKahfFridayWeekKey(now)}`;
+    if (_lastKahfWindowState !== null && _lastKahfWindowState !== curSig) {
+      dirtyTabs.review = true;
+      if (_activeWirdSubTab === 'reading') renderReadingWird();
+    }
+    _lastKahfWindowState = curSig;
+  };
+  syncWindow();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') syncWindow();
+  });
+}
 
 export function isKahfFridayWindow(dateObj = new Date()) {
   const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
@@ -1906,6 +1943,8 @@ export function syncKahfSessionBar() {
     const step = curP - KAHF_START_PAGE + 1;
     lbl.textContent = `سورة الكهف: ص ${curP} (${step} / ${KAHF_TOTAL_PAGES})`;
   }
+  const doneBtn = document.getElementById('kahfSessionCompleteBtn');
+  if (doneBtn) doneBtn.hidden = Boolean(kf.completed);
   bar.style.display = 'flex';
 }
 
@@ -1914,14 +1953,11 @@ export function startKahfSession(reopenFromStart = false) {
   if (wirdSession.active) endWirdSession(false);
   if (readingSession.active) endReadingWirdSession(false);
 
+  // «إعادة فتح» opens p.293 for rereading WITHOUT silently erasing kf.completed = true
   const targetPage = reopenFromStart ? KAHF_START_PAGE : kf.lastPage;
-  if (reopenFromStart) {
-    kf.lastPage = KAHF_START_PAGE;
-    kf.completed = false;
-    saveState(false);
-  }
   kahfSession = {
     active: true,
+    justStarted: true,
     celebrated: Boolean(kf.completed),
     lastVisitedPage: targetPage
   };
@@ -1933,14 +1969,25 @@ export function startKahfSession(reopenFromStart = false) {
   wirdDeps.fitMushafToViewport(true);
 }
 
-export function onKahfSessionPageVisited(newPage) {
+export function onKahfSessionPageVisited(newPage, opts = {}) {
   if (!kahfSession.active) return;
   const p = Number(newPage);
-  const prevPage = Number(kahfSession.lastVisitedPage) || KAHF_START_PAGE;
+  const prevPage = Number(opts.prevPage ?? kahfSession.lastVisitedPage) || KAHF_START_PAGE;
 
-  // Turning past page 304 -> 305 completes Surah Al-Kahf cleanly with Undo (single toast, no duplicates)
+  if (p === prevPage) {
+    syncKahfSessionBar();
+    return;
+  }
+
+  // Strictly require sequential ±1 turn inside an active Kahf session; unrelated jumps never complete or credit Kahf
+  if (opts.isSequentialTurn === false || Math.abs(p - prevPage) !== 1) {
+    endKahfSession(false);
+    return;
+  }
+
+  // Turning sequentially past page 304 -> 305 completes Surah Al-Kahf cleanly with Undo (single toast, no duplicates)
   if (prevPage === KAHF_END_PAGE && p === KAHF_END_PAGE + 1) {
-    completeKahfFriday({ prevLastPage: KAHF_END_PAGE });
+    completeKahfFriday({ prevLastPage: KAHF_END_PAGE, from304To305: true });
     return;
   }
 
@@ -1951,8 +1998,10 @@ export function onKahfSessionPageVisited(newPage) {
 
   kahfSession.lastVisitedPage = p;
   const kf = ensureKahfState(new Date());
-  const res = recordKahfPageVisit(kf, p, new Date(), { fromPage: prevPage });
-  if (res.updated) saveState(false);
+  if (!kf.completed) {
+    const res = recordKahfPageVisit(kf, p, new Date(), { fromPage: prevPage });
+    if (res.updated) saveState(false);
+  }
   syncKahfSessionBar();
 }
 
@@ -1971,9 +2020,22 @@ export function undoKahfCompletion() {
   renderReadingWird();
 
   const curReaderPage = Number(wirdDeps.getReaderPage());
-  if (snap?.wasSessionActive && curReaderPage >= KAHF_START_PAGE && curReaderPage <= KAHF_END_PAGE) {
+  if (snap?.from304To305) {
+    // Navigate cleanly back to p.304 and resume #kahfSessionBar after undoing 304 -> 305 completion
     kahfSession = {
       active: true,
+      justStarted: true,
+      celebrated: false,
+      lastVisitedPage: KAHF_END_PAGE
+    };
+    wirdDeps.openPageReader(KAHF_END_PAGE, null, -1);
+    syncKahfSessionBar();
+    wirdDeps.syncMobileFloatingHud();
+    wirdDeps.fitMushafToViewport(true);
+  } else if (snap?.wasSessionActive && curReaderPage >= KAHF_START_PAGE && curReaderPage <= KAHF_END_PAGE) {
+    kahfSession = {
+      active: true,
+      justStarted: false,
       celebrated: false,
       lastVisitedPage: curReaderPage
     };
@@ -2006,7 +2068,8 @@ export function completeKahfFriday(opts = {}) {
   _lastKahfUndoSnapshot = {
     weekKey: kf.weekKey || getKahfFridayWeekKey(now),
     lastPage: prevLastPage,
-    wasSessionActive: Boolean(kahfSession.active)
+    wasSessionActive: Boolean(kahfSession.active),
+    from304To305: Boolean(opts.from304To305)
   };
 
   kf.weekKey = getKahfFridayWeekKey(now);

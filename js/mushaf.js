@@ -148,6 +148,10 @@ export let bundledMushafLinesPromise = null;
 export let qcfV2Pages = null;
 export let qcfV2Promise = null;
 export const loadedQcfPageFonts = new Set();
+let _qcfAyahToPageMap = null;
+let _qcfAyahMapSource = null;
+let _uthmaniAyahToPageMap = null;
+let _uthmaniAyahMapSource = null;
 const loadingQcfPageFonts = new Map();
 export const hydratedPageCache = new Map();
 
@@ -901,6 +905,8 @@ export async function loadBundledQcf() {
         throw new Error('Invalid QCF V2 layout data');
       }
       qcfV2Pages = pages;
+      _qcfAyahToPageMap = buildQcfAyahToPageMap(pages);
+      _qcfAyahMapSource = pages;
       return qcfV2Pages;
     } catch {
       qcfV2Promise = null;
@@ -908,6 +914,90 @@ export async function loadBundledQcf() {
     }
   })();
   return qcfV2Promise;
+}
+
+export function buildQcfAyahToPageMap(pages) {
+  const map = new Map();
+  if (!pages || typeof pages !== 'object') return map;
+  for (let p = 1; p <= 604; p++) {
+    const lines = pages[String(p)];
+    if (!Array.isArray(lines)) continue;
+    for (let li = 0; li < lines.length; li++) {
+      const ln = lines[li];
+      if (!Array.isArray(ln) || (ln[0] !== 'a' && ln[0] !== 'c') || !Array.isArray(ln[1])) continue;
+      for (let si = 0; si < ln[1].length; si++) {
+        const k = ln[1][si]?.[0];
+        if (typeof k === 'string' && !map.has(k)) map.set(k, p);
+      }
+    }
+  }
+  return map;
+}
+
+function getQcfAyahToPageMap(pages = qcfV2Pages) {
+  if (!pages || typeof pages !== 'object') return null;
+  if (pages === _qcfAyahMapSource && _qcfAyahToPageMap) return _qcfAyahToPageMap;
+  const built = buildQcfAyahToPageMap(pages);
+  if (pages === qcfV2Pages) {
+    _qcfAyahToPageMap = built;
+    _qcfAyahMapSource = pages;
+  }
+  return built;
+}
+
+function getUthmaniAyahToPageMap(pages = bundledMushafPages) {
+  if (!pages || typeof pages !== 'object') return null;
+  if (pages === _uthmaniAyahMapSource && _uthmaniAyahToPageMap) return _uthmaniAyahToPageMap;
+  const built = new Map();
+  for (let p = 1; p <= 604; p++) {
+    const tuples = pages[String(p)];
+    if (!Array.isArray(tuples)) continue;
+    for (let i = 0; i < tuples.length; i++) {
+      const t = tuples[i];
+      if (Array.isArray(t) && t.length >= 2) {
+        const k = `${t[0]}:${t[1]}`;
+        if (!built.has(k)) built.set(k, p);
+      }
+    }
+  }
+  if (pages === bundledMushafPages) {
+    _uthmaniAyahToPageMap = built;
+    _uthmaniAyahMapSource = pages;
+  }
+  return built;
+}
+
+/**
+ * Resolves the exact Mushaf page containing `ayahKey` ("surah:ayah") for the active layout:
+ * - QCF V2 (1441H) page map when QCF layout is active (resolving all 56 1-page boundary shifts like 5:90 -> p.122, 94:5 -> p.597).
+ * - Uthmani page map when in Tajweed or Uthmani fallback mode.
+ */
+export function resolveAyahPage(ayahKey, fallbackPage = null, opts = {}) {
+  const key = String(ayahKey || '').trim();
+  const fb = isPageNumber(Number(fallbackPage)) ? Number(fallbackPage) : null;
+  if (!/^\d{1,3}:\d{1,3}$/.test(key)) return fb;
+
+  const mode = opts.mode || (readerTajweedMode ? 'uthmani' : 'qcf');
+  const qcfMap = getQcfAyahToPageMap(opts.qcfPages || qcfV2Pages);
+  const uthMap = getUthmaniAyahToPageMap(opts.uthmaniPages || bundledMushafPages);
+
+  if (mode === 'qcf') {
+    if (qcfMap && qcfMap.has(key)) return qcfMap.get(key);
+    if (uthMap && uthMap.has(key)) return uthMap.get(key);
+    return fb;
+  }
+  if (uthMap && uthMap.has(key)) return uthMap.get(key);
+  if (qcfMap && qcfMap.has(key)) return qcfMap.get(key);
+  return fb;
+}
+
+export async function jumpToAyah(ayahKey, fallbackPage = null, opts = {}) {
+  const key = String(ayahKey || '').trim();
+  if (!readerTajweedMode && !qcfV2Pages && typeof fetch === 'function') {
+    await loadBundledQcf().catch(() => null);
+  }
+  const targetPage = resolveAyahPage(key, fallbackPage, opts) || 1;
+  return openPageReader(targetPage, key || null, 0, opts);
 }
 
 export function isQcfPageFontLoaded(pageNum) {
@@ -1650,7 +1740,7 @@ export function fitMushafToViewport(forceRecalc = false) {
   };
 
   const seedRem = estimateMushafFitRem(readerAyahs, vw, availableH);
-  const bestRem = seededBinarySearchFitSize(
+  let bestRem = seededBinarySearchFitSize(
     fitMinRem,
     MUSHAF_FIT_BOUNDS.maxRem,
     is15Line ? 0.02 : 0.04,
@@ -2170,14 +2260,53 @@ export function triggerAyahJumpHighlight(ayahKey, pageNum = readerPage) {
   }, AYAH_JUMP_HIGHLIGHT_MS + 60);
 }
 
-export async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
+export async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0, opts = {}) {
   clearAyahJumpHighlight();
   if (audioState && audioState.playing) stopAudioPlayback();
   if (listenerSession && listenerSession.active) resetListenerSessionState();
 
   const prevTab = getActiveTabName();
-  readerPage = Math.max(1, Math.min(604, Number(pageNum)));
+  const prevReaderPage = readerPage;
+  let resolvedPageNum = Math.max(1, Math.min(604, Number(pageNum) || 1));
+
+  // Unify ayah-to-page navigation: when jumping to a specific ayah, always land on the exact page
+  // containing that ayah in the active layout (QCF V2 1441H when active; Uthmani when in Tajweed/offline fallback).
+  if (highlightAyahKey && /^\d{1,3}:\d{1,3}$/.test(String(highlightAyahKey).trim())) {
+    const key = String(highlightAyahKey).trim();
+    if (!readerTajweedMode && !qcfV2Pages && typeof fetch === 'function') {
+      await loadBundledQcf().catch(() => null);
+    }
+    let activeMode = (!readerTajweedMode && qcfV2Pages) ? 'qcf' : 'uthmani';
+    let candidate = resolveAyahPage(key, resolvedPageNum, { mode: activeMode });
+    // If offline and the target QCF page font is not cached, fall back to the Uthmani page that will actually render
+    if (activeMode === 'qcf' && candidate && typeof navigator !== 'undefined' && navigator.onLine === false && !isQcfPageFontLoaded(candidate)) {
+      const hasCachedFont = await ensureQcfPageFont(candidate, true).catch(() => false);
+      if (!hasCachedFont) {
+        candidate = resolveAyahPage(key, resolvedPageNum, { mode: 'uthmani' });
+      }
+    }
+    if (isPageNumber(candidate)) resolvedPageNum = candidate;
+  }
+
+  readerPage = resolvedPageNum;
   const currentReqPage = readerPage;
+
+  // Guard active Reading/Kahf sessions against unrelated jumps (cross-tab, Search, Calls Radar, Tadabbur, Mutashabihat, Drawer)
+  const isSequentialInTabTurn = Boolean(opts && opts.inSessionTurn && prevTab === 'mushaf' && !highlightAyahKey);
+  if (readingSession && readingSession.active) {
+    if (readingSession.justStarted) {
+      readingSession.justStarted = false;
+    } else if (!isSequentialInTabTurn) {
+      endReadingWirdSession(false);
+    }
+  }
+  if (kahfSession && kahfSession.active) {
+    if (kahfSession.justStarted) {
+      kahfSession.justStarted = false;
+    } else if (!isSequentialInTabTurn) {
+      endKahfSession(false);
+    }
+  }
 
   if (prevTab !== 'mushaf') {
     readerReturnOrigin = buildReaderReturnOrigin(prevTab);
@@ -2247,8 +2376,12 @@ export async function openPageReader(pageNum, highlightAyahKey = null, slideDir 
 
   readerAyahs = ayahs;
   syncReaderHeader();
-  if (readingSession.active) onReadingSessionPageVisited(currentReqPage);
-  if (kahfSession.active) onKahfSessionPageVisited(currentReqPage);
+  if (readingSession.active && isSequentialInTabTurn) {
+    onReadingSessionPageVisited(currentReqPage, { prevPage: prevReaderPage, isSequentialTurn: true });
+  }
+  if (kahfSession.active && isSequentialInTabTurn) {
+    onKahfSessionPageVisited(currentReqPage, { prevPage: prevReaderPage, isSequentialTurn: true });
+  }
   if (audioState.barOpen) syncAudioRangeSelectors(false);
   if (readerTajweedMode) {
     loadTajweedForCurrentPage(true);
@@ -2297,7 +2430,7 @@ export function navigateReaderPage(delta) {
   const next = readerPage + delta;
   if (next < 1 || next > 604) return;
   haptic(8);
-  openPageReader(next, null, delta);
+  openPageReader(next, null, delta, { inSessionTurn: Math.abs(delta) === 1 });
 }
 
 export function formatHizbQuarter(hq) {

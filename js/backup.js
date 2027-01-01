@@ -28,6 +28,7 @@ import {
   statusArabic,
   defaultState,
   sanitizeBackup,
+  sanitizeOfflineAudioMeta,
   mergeBackup,
   exitDemoMode,
   dirtyTabs,
@@ -769,11 +770,23 @@ export function importBackup(input) {
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      const data = sanitizeBackup(JSON.parse(reader.result));
+      const rawParsed = JSON.parse(reader.result);
+      const data = sanitizeBackup(rawParsed);
       if (isDemoMode) exitDemoMode();
       const before = JSON.stringify(state);
       if (mode === 'replace') {
-        setState({ ...defaultState(), ...data, settings: { ...defaultState().settings, ...data.settings } });
+        const hasIncomingAudio = rawParsed && typeof rawParsed === 'object' &&
+          rawParsed.offlineAudioMeta && typeof rawParsed.offlineAudioMeta === 'object' &&
+          Object.keys(data.offlineAudioMeta || {}).length > 0;
+        const preservedAudio = hasIncomingAudio
+          ? data.offlineAudioMeta
+          : sanitizeOfflineAudioMeta(state.offlineAudioMeta);
+        setState({
+          ...defaultState(),
+          ...data,
+          offlineAudioMeta: preservedAudio,
+          settings: { ...defaultState().settings, ...data.settings }
+        });
       } else {
         mergeBackup(state, data);
       }

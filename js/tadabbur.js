@@ -22,6 +22,7 @@ import {
 let tadabburDeps = {
   getBundledMushafPages: () => null,
   loadBundledMushaf: async () => null,
+  resolveAyahPage: (_ayahKey, fallbackPage) => fallbackPage,
   openPageReader: async () => {},
   showToast: () => {},
   haptic: () => {},
@@ -427,7 +428,10 @@ export function openTadabburVerseInMushaf(page, ayahKey = null) {
   closeCallsRadarSheet();
   closeTadabburHistorySheet();
   closeLivingStepSheet();
-  tadabburDeps.openPageReader(Number(page), ayahKey || null);
+  const targetPage = ayahKey
+    ? tadabburDeps.resolveAyahPage(ayahKey, Number(page))
+    : Number(page);
+  tadabburDeps.openPageReader(Number(targetPage) || Number(page), ayahKey || null);
 }
 
 export function promoteMoodVerseToLiving() {
@@ -488,10 +492,11 @@ export async function renderTadabbur() {
     return `<button type="button" class="td-mood-chip${active ? ' active' : ''}" role="radio" aria-checked="${active ? 'true' : 'false'}" onclick="selectTadabburMood('${m.id}')">${escapeHtml(m.label)}</button>`;
   }).join('');
 
+  const mvPage = mv ? tadabburDeps.resolveAyahPage(mv.key, mv.page) : null;
   const moodSourcePill = mv
     ? (mv.isMemorized
-      ? `<span class="td-origin-pill is-mem"><span class="td-origin-dot" aria-hidden="true"></span>سورة ${escapeHtml(mv.surahName)} · ص ${mv.page} — من محفوظك</span>`
-      : `<span class="td-origin-pill">سورة ${escapeHtml(mv.surahName)} · ص ${mv.page} — من المصحف</span>`)
+      ? `<span class="td-origin-pill is-mem"><span class="td-origin-dot" aria-hidden="true"></span>سورة ${escapeHtml(mv.surahName)} · ص ${mvPage} — من محفوظك</span>`
+      : `<span class="td-origin-pill">سورة ${escapeHtml(mv.surahName)} · ص ${mvPage} — من المصحف</span>`)
     : '';
 
   const card1Html = `
@@ -537,6 +542,7 @@ export async function renderTadabbur() {
     const la = td.livingAyah;
     const lv = lookupBundledVerse(la.surah, la.ayah, pages);
     const sName = lv ? lv.surahName : getSurahName(la.surah);
+    const laPage = tadabburDeps.resolveAyahPage(`${la.surah}:${la.ayah}`, la.page);
     const showKeepAnotherDay = Boolean(la.startedDate && la.startedDate < todayStr());
     const contextPillsHtml = TADABBUR_CONTEXTS.map(ctx => {
       const sel = la.context === ctx;
@@ -546,7 +552,7 @@ export async function renderTadabbur() {
     card2Body = `
       <div class="td-verse-box">
         <div class="td-verse-meta">
-          <button type="button" class="td-origin-pill is-link" onclick="openTadabburVerseInMushaf(${la.page}, '${la.surah}:${la.ayah}')">سورة ${escapeHtml(sName)} · ص ${la.page}</button>
+          <button type="button" class="td-origin-pill is-link" onclick="openTadabburVerseInMushaf(${laPage}, '${la.surah}:${la.ayah}')">سورة ${escapeHtml(sName)} · ص ${laPage}</button>
         </div>
         <div class="td-verse-text">﴿ ${formatAyahSnippetHtml(lv ? lv.text : '')} ﴾</div>
       </div>
@@ -677,16 +683,17 @@ export function renderCallsRadarSheet() {
       <div class="td-calls-list">
         ${filtered.map(c => {
           const meta = CALL_CATEGORY_META[c.category] || CALL_CATEGORY_META.command;
+          const displayPage = tadabburDeps.resolveAyahPage(c.key, c.page);
           return `
             <div class="td-call-item">
               <div class="td-call-head">
-                <span class="td-call-ref">سورة ${escapeHtml(c.surahName)} (آية ${c.ayah}) · ص ${c.page}</span>
+                <span class="td-call-ref">سورة ${escapeHtml(c.surahName)} (آية ${c.ayah}) · ص ${displayPage}</span>
                 <span class="td-cat-pill ${meta.cls}">${meta.badgeLabel}</span>
               </div>
               <div class="td-call-text">${formatAyahSnippetHtml(c.text)}</div>
               <div class="td-card-actions">
-                <button type="button" class="btn btn-primary btn-sm" onclick="promoteCallToLiving(${c.surah}, ${c.ayah}, ${c.page})">✓ أعمل بها اليوم</button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="openTadabburVerseInMushaf(${c.page}, '${escapeAttr(c.key)}')">افتح في المصحف</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="promoteCallToLiving(${c.surah}, ${c.ayah}, ${displayPage})">✓ أعمل بها اليوم</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="openTadabburVerseInMushaf(${displayPage}, '${escapeAttr(c.key)}')">افتح في المصحف</button>
               </div>
             </div>
           `;
@@ -739,16 +746,17 @@ export function renderTadabburHistorySheet() {
         : `<div class="td-calls-list">${completed.map(h => {
           const v = lookupBundledVerse(h.surah, h.ayah);
           const sName = v ? v.surahName : getSurahName(h.surah);
+          const hPage = tadabburDeps.resolveAyahPage(`${h.surah}:${h.ayah}`, h.page);
           return `
             <div class="td-call-item">
               <div class="td-call-head">
-                <span class="td-call-ref">سورة ${escapeHtml(sName)} (آية ${h.ayah}) · ص ${h.page}</span>
+                <span class="td-call-ref">سورة ${escapeHtml(sName)} (آية ${h.ayah}) · ص ${hPage}</span>
                 <span class="td-origin-pill">${escapeHtml(h.completedDate || '')}</span>
               </div>
               ${v ? `<div class="td-call-text">${formatAyahSnippetHtml(v.text)}</div>` : ''}
               ${h.step ? `<div class="td-hist-step"><b>العمل:</b> ${escapeHtml(h.step)}${h.context ? ` · <span class="td-hist-ctx">${escapeHtml(h.context)}</span>` : ''}</div>` : ''}
               <div class="td-card-actions">
-                <button type="button" class="btn btn-outline btn-sm" onclick="openTadabburVerseInMushaf(${h.page}, '${h.surah}:${h.ayah}')">افتح في المصحف</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="openTadabburVerseInMushaf(${hPage}, '${h.surah}:${h.ayah}')">افتح في المصحف</button>
               </div>
             </div>
           `;
@@ -758,17 +766,18 @@ export function renderTadabburHistorySheet() {
         ? `<div class="empty-state">لا توجد وقفات تدبّرية محفوظة بعد. اضغط على أي آية في المصحف واختر «وقفة تدبّرية» لحفظ تأملك.</div>`
         : `<div class="td-calls-list">${reflections.slice().reverse().map(r => {
           const sName = r.surahName || getSurahName(r.surah);
+          const rPage = tadabburDeps.resolveAyahPage(r.key, r.page);
           return `
             <div class="td-call-item">
               <div class="td-call-head">
-                <span class="td-call-ref">سورة ${escapeHtml(sName)} (آية ${r.ayah}) · ص ${r.page}</span>
+                <span class="td-call-ref">سورة ${escapeHtml(sName)} (آية ${r.ayah}) · ص ${rPage}</span>
                 ${r.updatedAt ? `<span class="td-origin-pill">${escapeHtml(r.updatedAt)}</span>` : ''}
               </div>
               ${r.text ? `<div class="td-call-text">${formatAyahSnippetHtml(r.text)}</div>` : ''}
               <div class="td-hist-step">${escapeHtml(r.note)}</div>
               <div class="td-card-actions">
-                <button type="button" class="btn btn-primary btn-sm" onclick="setLivingAyah(${r.surah}, ${r.ayah}, ${r.page}, { step: '${escapeAttr(r.note.slice(0, 140))}' }); closeTadabburHistorySheet();">✓ أعمل بها اليوم</button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="openTadabburVerseInMushaf(${r.page}, '${escapeAttr(r.key)}')">افتح في المصحف</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="setLivingAyah(${r.surah}, ${r.ayah}, ${rPage}, { step: '${escapeAttr(r.note.slice(0, 140))}' }); closeTadabburHistorySheet();">✓ أعمل بها اليوم</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="openTadabburVerseInMushaf(${rPage}, '${escapeAttr(r.key)}')">افتح في المصحف</button>
               </div>
             </div>
           `;

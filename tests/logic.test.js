@@ -2170,9 +2170,9 @@ test('Tab 1 UX refinements: 3-second target Ayah jump highlight & pinned Tajweed
   assert.ok(/export function handleReaderAyahClick\([^)]*\)\s*\{[\s\S]{0,160}clearAyahJumpHighlight\(\);/.test(mushafSrc), 'Tapping an Ayah must cancel active jump highlight immediately');
 
   // 2. All verse-specific jump callers route through openPageReader with ayahKey
-  assert.ok(searchSrc.includes('await searchDeps.openPageReader(pageNum, ayahKey || null, 0);'), 'Search jump must route through openPageReader with ayahKey');
-  assert.ok(tadabburSrc.includes('tadabburDeps.openPageReader(Number(page), ayahKey || null);'), 'Tadabbur jump must route through openPageReader with ayahKey');
-  assert.ok(radarSrc.includes('radarDeps.openPageReader(targetPage, targetAyahKey || null, 0);'), 'Radar diff jump must route through openPageReader with ayahKey');
+  assert.ok(/await searchDeps\.openPageReader\([^,]+,\s*ayahKey \|\| null,\s*0\);/.test(searchSrc), 'Search jump must route through openPageReader with ayahKey');
+  assert.ok(/tadabburDeps\.openPageReader\([^,]+,\s*ayahKey \|\| null\);/.test(tadabburSrc), 'Tadabbur jump must route through openPageReader with ayahKey');
+  assert.ok(/radarDeps\.openPageReader\([^,]+,\s*targetAyahKey \|\| null,\s*0\);/.test(radarSrc), 'Radar diff jump must route through openPageReader with ayahKey');
 
   // 3. Zero-layout-shift highlight keyframes in Light & Dark modes
   assert.ok(cssSrc.includes('@keyframes ayahJumpHighlightLight'), 'Light mode jump highlight keyframes missing');
@@ -2269,7 +2269,7 @@ test('v84 refinements: Splash screen, Fatir 35:32 Tab 5 footer & Friday Surah Al
 
   // 5. Splash screen, Tab 5 Fatir 35:32 dataset hydration, and Kahf session bar markup/CSS present
   assert.ok(indexHtml.includes('id="appSplash"'), '#appSplash overlay missing');
-  assert.ok(indexHtml.includes('﴿ثُمَّ أَوْرَثْنَا الْكِتَابَ الَّذِينَ اصْطَفَيْنَا مِنْ عِبَادِنَا﴾'), 'Splash verse missing');
+  assert.ok(indexHtml.includes('﴿ثُمَّ أَوۡرَثۡنَا الۡكِتَابَ الَّذِينَ اصۡطَفَيۡنَا مِنۡ عِبَادِنَا﴾'), 'Splash verse missing (with Uthmanic U+06E1 sukun)');
   assert.ok(indexHtml.includes('id="moreFooterVerseText"') && indexHtml.includes('id="moreFooterVersion"'), 'Tab 5 Fatir 35:32 footer missing');
   assert.equal((indexHtml.match(/id="moreFooterVerse"/g) || []).length, 1, '#moreFooterVerse must appear exactly once (only inside Tab 5)');
   assert.ok(indexHtml.includes('id="kahfSessionBar"'), '#kahfSessionBar missing');
@@ -2413,4 +2413,347 @@ test('Friday Surah Al-Kahf completion & Undo flow: no premature 304 auto-complet
   assert.equal(res.afterPast304.lastPage, 304);
   assert.equal(res.afterPast304.sessionActive, false);
   assert.equal(res.afterPast304.lastToastHasUndo, true);
+});
+
+test('Release 1.0.1 QA fixes: Auto-Fit safety valve, jump isolation, update cache safety, offlineAudioMeta sanitization, backup merge & Kahf polish', () => {
+  const { run } = loadApp();
+  const root = path.join(__dirname, '..');
+  const mushafSrc = fs.readFileSync(path.join(root, 'js', 'mushaf.js'), 'utf8');
+  const uiSrc = fs.readFileSync(path.join(root, 'js', 'ui.js'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
+  const swSrc = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+
+  // 1. CRITICAL #1: bestRem is mutable (let) in the 15-line fallback branch and safety-valve branch does not throw TypeError
+  assert.ok(mushafSrc.includes('const seedRem = estimateMushafFitRem(readerAyahs, vw, availableH);\n  let bestRem = seededBinarySearchFitSize(') ||
+    mushafSrc.includes('const seedRem = estimateMushafFitRem(readerAyahs, vw, availableH);\r\n  let bestRem = seededBinarySearchFitSize('),
+    'fallback bestRem must be declared with let so safety valve assignment never throws TypeError');
+  const { run: runValve } = (() => {
+    const noopStub = new Proxy(function () {}, {
+      get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? function* () {} : k === 'length' ? 0 : k === 'value' ? '' : noopStub,
+      set: () => true, apply: () => noopStub, construct: () => noopStub
+    });
+    const els = {};
+    const customDoc = new Proxy(noopStub, {
+      get(t, k) {
+        if (k === 'getElementById') return (id) => els[id] || noopStub;
+        if (k === 'querySelector') return (sel) => sel === '.view-section.active' ? { id: 'tab-mushaf' } : noopStub;
+        return noopStub[k];
+      }
+    });
+    return loadApp({}, {
+      __valveEls: els,
+      document: customDoc,
+      innerWidth: 360,
+      innerHeight: 800,
+      matchMedia: () => ({ matches: false }),
+      getComputedStyle: () => ({ paddingTop: '0', paddingBottom: '0', marginTop: '0', marginBottom: '0', fontSize: '16px', display: 'block', visibility: 'visible' })
+    });
+  })();
+  const valveRes = runValve(`(() => {
+    let curFontRem = 1.2;
+    let curLh = 1.8;
+    let inFitting = false;
+    const fakeLine = {
+      classList: { contains: () => true, add: () => {}, remove: () => {}, toggle: () => {} },
+      style: { setProperty: () => {}, removeProperty: () => {}, wordSpacing: '', fontSize: '', lineHeight: '' },
+      scrollWidth: 300,
+      clientWidth: 340,
+      textContent: 'test',
+      getBoundingClientRect: () => ({
+        top: 100,
+        bottom: inFitting ? 680 : (curLh > 1.45 ? 999 : 680),
+        height: 40,
+        width: 300
+      })
+    };
+    const fakePage15 = { classList: { contains: (c) => c === 'mushaf-page-15' } };
+    const fakeSheet = {
+      classList: {
+        _set: new Set(['is-15line']),
+        add(c) { this._set.add(c); if (c === 'is-fitting') inFitting = true; },
+        remove(c) { this._set.delete(c); if (c === 'is-fitting') inFitting = false; },
+        contains(c) { return this._set.has(c); }
+      },
+      style: {
+        setProperty(k, v) {
+          if (k === '--reader-font') curFontRem = parseFloat(v);
+          if (k === '--reader-lh') curLh = parseFloat(v);
+        },
+        removeProperty() {}
+      },
+      scrollWidth: 340,
+      clientWidth: 340,
+      scrollHeight: 620,
+      lastElementChild: fakeLine,
+      querySelector(sel) {
+        if (sel === '.mushaf-page-qcf') return null;
+        if (sel === '.mushaf-page-15') return fakePage15;
+        if (sel === '.mushaf-page-15 > .mushaf-line:last-child') return fakeLine;
+        return null;
+      },
+      querySelectorAll(sel) {
+        if (sel.includes('.mushaf-line')) return [fakeLine];
+        return [];
+      },
+      getBoundingClientRect: () => ({ top: 80, bottom: 720, height: 640, width: 340 })
+    };
+    const fakeBody = {
+      children: [fakeSheet],
+      clientHeight: 740,
+      scrollHeight: 740,
+      style: { paddingTop: '0', paddingBottom: '0' },
+      getBoundingClientRect: () => ({ top: 60, bottom: 800, height: 740, width: 360 })
+    };
+    __valveEls.mushafSheet = fakeSheet;
+    __valveEls.readerBody = fakeBody;
+    __valveEls.mobileNav = { getBoundingClientRect: () => ({ top: 750, bottom: 800, height: 50 }) };
+    __valveEls.mushafRunPage = { getBoundingClientRect: () => ({ top: 740, bottom: 755, height: 15 }) };
+    refreshViewportMetricsCache();
+    state.settings.readerAutoFit = true;
+    readerPage = 578;
+    readerAyahs = [{ surah: 75, ayah: 20, text: 'كلا بل تحبون العاجلة' }];
+    const out = fitMushafToViewport(true);
+    return { ok: true, fontRem: out?.fontRem, lineHeight: out?.lineHeight, curLh };
+  })()`);
+  assert.equal(valveRes.ok, true, 'fitMushafToViewport safety valve must execute without throwing');
+  assert.ok(Number.isFinite(valveRes.fontRem) && valveRes.lineHeight < 2.0, 'safety valve must run and reduce lineHeight below 2.34 without TypeError: ' + JSON.stringify(valveRes));
+
+  // 2. CRITICAL #2: Unrelated / non-sequential jumps end Reading & Kahf sessions without crediting pages or completing Kahf
+  const jumpRes = run(`(() => {
+    const toasts = [];
+    const openedPages = [];
+    let curP = 26;
+    initWirdModule({
+      getReaderPage: () => curP,
+      openPageReader: (p) => { curP = p; openedPages.push(p); },
+      showToast: (msg, undoFn) => toasts.push({ msg, undoFn }),
+      syncMobileFloatingHud: () => {},
+      fitMushafToViewport: () => {},
+      switchTab: () => {},
+      haptic: () => {}
+    });
+
+    // Reading Wird: start at p.26, jump directly to p.200 (unrelated jump) -> session ends, 0 pages credited
+    state.readingWird = { ...defaultReadingWird(), enabled: true, currentPage: 26, pagesPerDay: 20, lastReadDate: todayStr(), todayStartPage: 26, todayPagesRead: 0 };
+    startReadingWirdSession();
+    onReadingSessionPageVisited(200, { prevPage: 26, isSequentialTurn: false });
+    const afterJumpRw = {
+      active: readingSession.active,
+      currentPage: state.readingWird.currentPage,
+      todayPagesRead: state.readingWird.todayPagesRead
+    };
+
+    // Reading Wird: sequential +1 turn from p.26 -> p.27 credits 1 page cleanly
+    startReadingWirdSession();
+    onReadingSessionPageVisited(27, { prevPage: 26, isSequentialTurn: true });
+    const afterSeqRw = {
+      active: readingSession.active,
+      currentPage: state.readingWird.currentPage,
+      todayPagesRead: state.readingWird.todayPagesRead
+    };
+
+    // Kahf: active at p.295, jump directly to p.305 -> ends session, does NOT complete Kahf
+    state.kahf = { weekKey: getKahfFridayWeekKey(new Date()), lastPage: 295, completed: false };
+    kahfSession.active = true;
+    kahfSession.lastVisitedPage = 295;
+    onKahfSessionPageVisited(305, { prevPage: 295, isSequentialTurn: false });
+    const afterJumpKahf = {
+      active: kahfSession.active,
+      completed: state.kahf.completed,
+      lastPage: state.kahf.lastPage
+    };
+
+    // Kahf "إعادة فتح" opens p.293 for rereading WITHOUT erasing completed = true
+    state.kahf = { weekKey: getKahfFridayWeekKey(new Date()), lastPage: 304, completed: true };
+    startKahfSession(true);
+    const afterReopenKahf = {
+      active: kahfSession.active,
+      completed: state.kahf.completed,
+      openedLast: openedPages[openedPages.length - 1]
+    };
+
+    // Kahf 304 -> 305 completion + Undo navigates back to p.304 and resumes #kahfSessionBar
+    state.kahf = { weekKey: getKahfFridayWeekKey(new Date()), lastPage: 304, completed: false };
+    kahfSession.active = true;
+    kahfSession.lastVisitedPage = 304;
+    toasts.length = 0;
+    onKahfSessionPageVisited(305, { prevPage: 304, isSequentialTurn: true });
+    const completedBeforeUndo = state.kahf.completed;
+    toasts[0].undoFn();
+    const afterUndo305 = {
+      completedBeforeUndo,
+      completed: state.kahf.completed,
+      lastPage: state.kahf.lastPage,
+      sessionActive: kahfSession.active,
+      navigatedBackTo: openedPages[openedPages.length - 1]
+    };
+
+    return { afterJumpRw, afterSeqRw, afterJumpKahf, afterReopenKahf, afterUndo305 };
+  })()`);
+
+  assert.equal(jumpRes.afterJumpRw.active, false);
+  assert.equal(jumpRes.afterJumpRw.currentPage, 26);
+  assert.equal(jumpRes.afterJumpRw.todayPagesRead, 0);
+  assert.equal(jumpRes.afterSeqRw.active, true);
+  assert.equal(jumpRes.afterSeqRw.currentPage, 27);
+  assert.equal(jumpRes.afterSeqRw.todayPagesRead, 1);
+  assert.equal(jumpRes.afterJumpKahf.active, false);
+  assert.equal(jumpRes.afterJumpKahf.completed, false);
+  assert.equal(jumpRes.afterJumpKahf.lastPage, 295);
+  assert.equal(jumpRes.afterReopenKahf.active, true);
+  assert.equal(jumpRes.afterReopenKahf.completed, true);
+  assert.equal(jumpRes.afterReopenKahf.openedLast, 293);
+  assert.equal(jumpRes.afterUndo305.completedBeforeUndo, true);
+  assert.equal(jumpRes.afterUndo305.completed, false);
+  assert.equal(jumpRes.afterUndo305.lastPage, 304);
+  assert.equal(jumpRes.afterUndo305.sessionActive, true);
+  assert.equal(jumpRes.afterUndo305.navigatedBackTo, 304);
+
+  // 3. CRITICAL #3: checkForAppUpdates must never delete app-shell caches from the page
+  assert.ok(!uiSrc.includes('clearAppShellCachesOnly'), 'clearAppShellCachesOnly must be removed from js/ui.js');
+  assert.ok(!uiSrc.includes('caches.delete('), 'js/ui.js must never call caches.delete() from the page');
+
+  // 4. MEDIUM #4 & #5: offlineAudioMeta sanitization (null/XSS) + mergeBackup preservation
+  const backupRes = run(`(() => {
+    const sanAudio = sanitizeOfflineAudioMeta({
+      a: null,
+      b: 'string',
+      badXss: { reciterId: "yasser');alert(1)//", surah: 11, bytes: 1234 },
+      badSurah: { reciterId: 'yasser', surah: 999, bytes: 1234 },
+      good: { reciterId: 'yasser', surah: 11, bytes: 33300000, savedAt: 1700000000000 }
+    });
+
+    const cur = defaultState();
+    cur.pages[5] = { status: 'mastered', note: 'ملاحظة محلية مهمة', lastReviewed: '2026-12-01' };
+    cur.mutashabihat = [{ id: 'm1', p1: 10, p2: 20, note: 'تشابه موسى', streak: 1, masteryStatus: 'review', lastTested: '2026-12-01' }];
+    cur.offlineAudioMeta = { 'yasser:11': { reciterId: 'yasser', surah: 11, bytes: 1000, savedAt: 1 } };
+
+    const inc = sanitizeBackup({
+      pages: { 5: { status: 'mastered', note: '', lastReviewed: '2026-12-10' } },
+      mutashabihat: [{ id: 'm2', p1: 10, p2: 20, note: 'تشابه موسى', streak: 4, masteryStatus: 'solid', lastTested: '2026-12-15' }],
+      settings: { dailyTarget: 15, staleDays: 21, theme: 'dark' },
+      khatmahPlan: { startDate: '2026-12-01', targetDate: '2099-01-15', scope: 'memorized', totalPages: 60, reviewedPages: [5] },
+      reviewDeferrals: { 5: '2099-01-01' },
+      reviewSpreadPlan: { days: 5, pagesPerDay: 4, totalPages: 20, scope: 'due', startDate: '2026-12-01', endDate: '2099-01-01' },
+      readingRibbon: { page: 88, ayahKey: '4:60', updatedAt: '2026-12-10' },
+      readingWird: { enabled: false, mode: 'pages', pagesPerDay: 10, currentPage: 120, completedKhatmahs: 1 }
+    });
+    mergeBackup(cur, inc);
+    return { sanAudio, merged: cur };
+  })()`);
+
+  assert.deepEqual(Object.keys(backupRes.sanAudio), ['yasser:11']);
+  assert.equal(backupRes.sanAudio['yasser:11'].reciterId, 'yasser');
+  assert.equal(backupRes.merged.pages[5].note, 'ملاحظة محلية مهمة', 'Merge must never wipe non-empty local page note with empty incoming note');
+  assert.equal(backupRes.merged.mutashabihat.length, 1);
+  assert.equal(backupRes.merged.mutashabihat[0].streak, 4, 'Merge must preserve higher Mutashabihat streak');
+  assert.equal(backupRes.merged.mutashabihat[0].masteryStatus, 'solid', 'Merge must preserve higher Mutashabihat mastery');
+  assert.equal(backupRes.merged.settings.dailyTarget, 15, 'Merge into fresh install preserves incoming non-default settings');
+  assert.equal(backupRes.merged.settings.theme, 'dark');
+  assert.equal(backupRes.merged.khatmahPlan?.targetDate, '2099-01-15', 'Merge preserves khatmahPlan');
+  assert.equal(backupRes.merged.reviewDeferrals?.[5], '2099-01-01', 'Merge preserves reviewDeferrals');
+  assert.equal(backupRes.merged.reviewSpreadPlan?.days, 5, 'Merge preserves reviewSpreadPlan');
+  assert.equal(backupRes.merged.readingRibbon?.page, 88, 'Merge preserves readingRibbon');
+  assert.equal(backupRes.merged.readingWird?.currentPage, 120, 'Merge preserves paused readingWird progress');
+  assert.ok(backupRes.merged.offlineAudioMeta['yasser:11'], 'Merge preserves local offlineAudioMeta');
+
+  // 5. MEDIUM #6 & MINOR #8/#9 & Version 1.0.1 checks
+  assert.ok(indexHtml.includes('3500') && indexHtml.includes("document.getElementById('appSplash')"), 'Splash fail-safe inline timeout missing');
+  assert.ok(!indexHtml.includes('سورة فاطر · ٣٢'), 'Middle dot in سورة فاطر · ٣٢ must be replaced with —');
+  assert.equal((indexHtml.match(/سورة فاطر — ٣٢/g) || []).length, 2, 'Both #appSplash and #moreFooterVerse must use سورة فاطر — ٣٢');
+  assert.ok(indexHtml.includes('id="mutSearch"') && indexHtml.includes('placeholder="ابحث..."'), '#mutSearch placeholder must be shortened for 360px');
+  assert.ok(cssSrc.includes('::-webkit-search-cancel-button'), 'Native search cancel button must be hidden in CSS');
+  assert.ok(swSrc.includes("const APP_VERSION = '1.0.2';"), 'sw.js APP_VERSION must be 1.0.2');
+  assert.ok(indexHtml.includes('الإصدار 1.0.2') && indexHtml.includes('id="appVersionBadge" dir="ltr">1.0.2<'), 'index.html version badges must be 1.0.2');
+});
+
+test('Release 1.0.2 data/diff integrity: Hamza distinction, Uthmani rasm equivalence & unified QCF V2 ayah-to-page navigation', () => {
+  const { run } = loadApp();
+  const root = path.join(__dirname, '..');
+  const uthPages = JSON.parse(fs.readFileSync(path.join(root, 'data', 'mushaf-uthmani-604.json'), 'utf8')).pages;
+  const qcfPages = JSON.parse(fs.readFileSync(path.join(root, 'data', 'mushaf-qcf-v2-604.json'), 'utf8')).pages;
+  const core = require(path.join(root, 'js', 'mutashabihat-core.js'));
+
+  const byKey = new Map();
+  for (const arr of Object.values(uthPages)) {
+    for (const [s, a, txt] of arr) byKey.set(`${s}:${a}`, txt);
+  }
+
+  // 1. Hamza distinction in Mutashabihat diff: 9:63 vs 72:23 highlights فَأَنَّ vs فَإِنَّ as a difference
+  const diff9_72 = core.computeAyahDiff(byKey.get('9:63'), byKey.get('72:23'), { surahA: 9, ayahA: 63, surahB: 72, ayahB: 23 });
+  const faannaOp = diff9_72.ops.find(o => o.rawA && o.rawA.includes('فَأَنَّ'));
+  assert.ok(faannaOp, '9:63 vs 72:23 diff must include فَأَنَّ');
+  assert.equal(faannaOp.op, 'sub', 'فَأَنَّ (9:63) vs فَإِنَّ (72:23) must be highlighted as a difference, not eq');
+  assert.equal(faannaOp.rawB, 'فَإِنَّ');
+  assert.ok(faannaOp.letterDiff && faannaOp.letterDiff.a.some(sp => sp.diff && sp.text.includes('أ')), 'letterDiff must highlight أ in فَأَنَّ');
+  assert.ok(faannaOp.letterDiff && faannaOp.letterDiff.b.some(sp => sp.diff && sp.text.includes('إ')), 'letterDiff must highlight إ in فَإِنَّ');
+
+  // Also verify أَلَّا vs إِلَّا is flagged as a difference, while loose search normalization still unifies أ/إ/آ -> ا
+  const diffAlla = core.computeAyahDiff('أَلَّا تَعْبُدُوٓا۟', 'إِلَّا تَعْبُدُوٓا۟');
+  assert.equal(diffAlla.ops[0].op, 'sub', 'أَلَّا vs إِلَّا must be flagged as a difference');
+  assert.equal(core.normalizeSearchText('فَأَنَّ'), core.normalizeSearchText('فَإِنَّ'), 'Search normalization must remain loose (أ/إ/آ -> ا)');
+  assert.equal(core.normalizeSearchText('أَلَّا'), core.normalizeSearchText('إِلَّا'), 'Search normalization must remain loose for ألا/إلا');
+
+  // 2. Pure Uthmani rasm/orthographic variants must NOT be falsely flagged as wording differences
+  const diff2_5 = core.computeAyahDiff(byKey.get('2:231'), byKey.get('5:7'), { surahA: 2, ayahA: 231, surahB: 5, ayahB: 7 });
+  const nimatOp = diff2_5.ops.find(o => (o.rawA || '').includes('نِعْمَت') && (o.rawB || '').includes('نِعْمَة'));
+  assert.ok(nimatOp, '2:231 vs 5:7 must align نِعْمَتَ with نِعْمَةَ');
+  assert.equal(nimatOp.op, 'eq', 'نِعْمَتَ (2:231) vs نِعْمَةَ (5:7) must match as eq (pure Uthmani rasm variant)');
+
+  const rasmPairs = [
+    ['رَحْمَتَ', 'رَحْمَةَ'],
+    ['سُنَّتَ', 'سُنَّةَ'],
+    ['لِسُنَّتِ', 'لِسُنَّةِ'],
+    ['ٱلْمَلَأُ', 'ٱلْمَلَؤُا۟'],
+    ['سَعَوْا۟', 'سَعَوْ'],
+    ['يَسْتَأْخِرُونَ', 'يَسْتَـْٔخِرُونَ']
+  ];
+  for (const [a, b] of rasmPairs) {
+    const d = core.computeAyahDiff(a, b);
+    assert.equal(d.ops.length, 1);
+    assert.equal(d.ops[0].op, 'eq', `Uthmani rasm pair ${a} vs ${b} must not be flagged as a diff`);
+  }
+  // Ensure singular vs plural is NOT falsely conflated (جَنَّة vs جَنَّٰت)
+  assert.equal(core.computeAyahDiff('جَنَّةً', 'جَنَّٰتٍ').ops[0].op, 'sub', 'جَنَّة vs جَنَّٰت must remain distinct');
+
+  // 3. Unified Ayah-to-Page navigation map: 5:90 -> p.122 and 94:5 -> p.597 in QCF V2 mode
+  const navRes = run(`(() => {
+    const qcfData = ${JSON.stringify(qcfPages)};
+    const uthData = ${JSON.stringify(uthPages)};
+    qcfV2Pages = qcfData;
+    bundledMushafPages = uthData;
+    readerTajweedMode = false;
+    const p5_90_qcf = resolveAyahPage('5:90', 123);
+    const p94_5_qcf = resolveAyahPage('94:5', 596);
+    const p94_6_qcf = resolveAyahPage('94:6', 596);
+    const p94_7_qcf = resolveAyahPage('94:7', 596);
+
+    // In Tajweed / Uthmani fallback mode, resolves to Uthmani pages
+    readerTajweedMode = true;
+    const p5_90_uth = resolveAyahPage('5:90', 122);
+    const p94_5_uth = resolveAyahPage('94:5', 597);
+    readerTajweedMode = false;
+
+    // Verify all 6,236 ayahs resolve to a QCF V2 page that genuinely contains them
+    let checked = 0;
+    let mismatches = 0;
+    const map = buildQcfAyahToPageMap(qcfData);
+    for (const [k, p] of map.entries()) {
+      checked++;
+      const lines = qcfData[String(p)] || [];
+      const present = lines.some(ln => (ln[0] === 'a' || ln[0] === 'c') && ln[1].some(seg => seg[0] === k));
+      if (!present) mismatches++;
+    }
+    return { p5_90_qcf, p94_5_qcf, p94_6_qcf, p94_7_qcf, p5_90_uth, p94_5_uth, checked, mismatches };
+  })()`);
+
+  assert.equal(navRes.p5_90_qcf, 122, '5:90 must resolve to QCF V2 page 122');
+  assert.equal(navRes.p94_5_qcf, 597, '94:5 must resolve to QCF V2 page 597');
+  assert.equal(navRes.p94_6_qcf, 597, '94:6 must resolve to QCF V2 page 597');
+  assert.equal(navRes.p94_7_qcf, 597, '94:7 must resolve to QCF V2 page 597');
+  assert.equal(navRes.p5_90_uth, 123, '5:90 must resolve to Uthmani page 123 in fallback/Tajweed mode');
+  assert.equal(navRes.p94_5_uth, 596, '94:5 must resolve to Uthmani page 596 in fallback/Tajweed mode');
+  assert.equal(navRes.checked, 6236, 'All 6,236 ayahs must be indexed in QCF V2 map');
+  assert.equal(navRes.mismatches, 0, 'Every resolved QCF V2 page must actually contain its target ayah');
 });

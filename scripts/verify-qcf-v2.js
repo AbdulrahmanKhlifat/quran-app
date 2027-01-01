@@ -11,13 +11,18 @@ const QCF_PATH = path.join(ROOT, 'data', 'mushaf-qcf-v2-604.json');
 const mushaf = JSON.parse(fs.readFileSync(MUSHAF_PATH, 'utf8'));
 const qcf = JSON.parse(fs.readFileSync(QCF_PATH, 'utf8'));
 
-// Canonical global order of all 6,236 ayahs in local mushaf-uthmani-604.json
+// Canonical global order & page map of all 6,236 ayahs in local mushaf-uthmani-604.json
 const canonicalKeys = [];
+const uthmaniPageByKey = new Map();
 for (let p = 1; p <= 604; p++) {
   for (const [s, a] of (mushaf.pages?.[String(p)] || [])) {
-    canonicalKeys.push(`${s}:${a}`);
+    const k = `${s}:${a}`;
+    canonicalKeys.push(k);
+    if (!uthmaniPageByKey.has(k)) uthmaniPageByKey.set(k, p);
   }
 }
+
+const qcfPageByKey = new Map();
 
 let passedPages = 0;
 let totalWordGlyphs = 0;
@@ -79,6 +84,7 @@ for (let p = 1; p <= 604; p++) {
           pageErrors.push(`Page ${p} L${lineNum}: invalid ayahKey "${ayahKey}"`);
           continue;
         }
+        if (!qcfPageByKey.has(ayahKey)) qcfPageByKey.set(ayahKey, p);
         if (!Array.isArray(glyphs) || glyphs.some(g => typeof g !== 'string' || !g.length)) {
           pageErrors.push(`Page ${p} L${lineNum} (${ayahKey}): invalid wordGlyphsArray`);
         } else {
@@ -130,6 +136,29 @@ if (globalAyahOrder.length !== canonicalKeys.length) {
 if (surahHeadersSeen.size !== 114) errors.push(`Expected 114 Surah headers, found ${surahHeadersSeen.size}`);
 if (basmalasSeen.size !== 112) errors.push(`Expected 112 Basmala lines, found ${basmalasSeen.size}`);
 
+// Page-agreement / boundary-mapping audit between QCF V2 (1441H) and Uthmani (Tanzil) page maps
+let exactPageMatches = 0;
+let onePageBoundaryShifts = 0;
+const largePageDrifts = [];
+for (const k of canonicalKeys) {
+  const qp = qcfPageByKey.get(k);
+  const up = uthmaniPageByKey.get(k);
+  if (!Number.isInteger(qp) || qp < 1 || qp > 604) {
+    errors.push(`Page map: ${k} missing valid QCF V2 page (${qp})`);
+  } else if (!Number.isInteger(up) || up < 1 || up > 604) {
+    errors.push(`Page map: ${k} missing valid Uthmani page (${up})`);
+  } else if (qp === up) {
+    exactPageMatches++;
+  } else if (Math.abs(qp - up) === 1) {
+    onePageBoundaryShifts++;
+  } else {
+    largePageDrifts.push(`${k} (QCF p.${qp} vs Uthmani p.${up})`);
+    errors.push(`Page map drift > 1 page: ${k} (QCF p.${qp} vs Uthmani p.${up})`);
+  }
+}
+if (qcfPageByKey.get('5:90') !== 122) errors.push(`Expected 5:90 on QCF V2 p.122, got p.${qcfPageByKey.get('5:90')}`);
+if (qcfPageByKey.get('94:5') !== 597) errors.push(`Expected 94:5 on QCF V2 p.597, got p.${qcfPageByKey.get('94:5')}`);
+
 const jsonBytes = fs.statSync(QCF_PATH).size;
 console.log('=======================================================');
 console.log('  KFGQPC QCF V2 (1441H) VERIFICATION REPORT');
@@ -140,6 +169,8 @@ console.log(`Ayahs Verified  : ${globalAyahOrder.length} / 6236`);
 console.log(`Word Glyphs     : ${totalWordGlyphs}`);
 console.log(`Surah Headers   : ${surahHeadersSeen.size} / 114`);
 console.log(`Basmala Lines   : ${basmalasSeen.size} / 112`);
+console.log(`Page Agreement  : ${exactPageMatches} exact · ${onePageBoundaryShifts} ±1-page 1441H shifts · ${largePageDrifts.length} >1-page drifts`);
+console.log(`Key Spot Checks : 5:90 -> QCF p.${qcfPageByKey.get('5:90')} (Uthmani p.${uthmaniPageByKey.get('5:90')}) · 94:5 -> QCF p.${qcfPageByKey.get('94:5')} (Uthmani p.${uthmaniPageByKey.get('94:5')})`);
 console.log(`Total Errors    : ${errors.length}`);
 
 if (errors.length) {

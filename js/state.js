@@ -8,7 +8,7 @@ export const QURAN_CACHE_KEY = 'miqyas_quran_page_cache_v2';
 export const TAJWEED_CACHE_KEY = 'miqyas_tajweed_cache_v2';
 export const LAST_PAGE_KEY = 'miqyas_last_page_v1';
 export const HINTS_STORAGE_KEY = 'atqin_hints_v1';
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.0.2';
 export const APP_CACHE_PREFIX = 'atqin-app-';
 export const LEGACY_CACHE_PREFIX = 'atqin-cache-';
 export const STATIC_MEDIA_CACHE = 'atqin-media-v1';
@@ -405,6 +405,28 @@ export function repairOldContent(st) {
   });
 }
 
+export function sanitizeOfflineAudioMeta(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  const isDay = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+  const reciterRe = /^[A-Za-z0-9_-]{2,64}$/;
+  Object.values(raw).forEach((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return;
+    const reciterId = typeof entry.reciterId === 'string' ? entry.reciterId.trim() : '';
+    const surah = Number(entry.surah);
+    if (!reciterRe.test(reciterId) || !Number.isInteger(surah) || surah < 1 || surah > 114) return;
+    const sizeBytes = Math.max(0, Math.floor(Number(entry.sizeBytes) || 0));
+    const key = `${reciterId}:${surah}`;
+    out[key] = {
+      reciterId,
+      surah,
+      sizeBytes,
+      downloadedAt: isDay(entry.downloadedAt) ? entry.downloadedAt : ''
+    };
+  });
+  return out;
+}
+
 export function loadState() {
   let raw = null;
   try {
@@ -427,7 +449,7 @@ export function loadState() {
       kahf: sanitizeKahfState(parsed.kahf),
       tadabbur: sanitizeTadabburState(parsed.tadabbur),
       readingRibbon: (parsed.readingRibbon && typeof parsed.readingRibbon === 'object') ? parsed.readingRibbon : null,
-      offlineAudioMeta: (parsed.offlineAudioMeta && typeof parsed.offlineAudioMeta === 'object') ? parsed.offlineAudioMeta : {}
+      offlineAudioMeta: sanitizeOfflineAudioMeta(parsed.offlineAudioMeta)
     };
     repairOldContent(loaded);
     return loaded;
@@ -525,7 +547,7 @@ export function sanitizeBackup(data) {
   } else {
     out.readingRibbon = null;
   }
-  out.offlineAudioMeta = isObj(data.offlineAudioMeta) ? data.offlineAudioMeta : {};
+  out.offlineAudioMeta = sanitizeOfflineAudioMeta(data.offlineAudioMeta);
   const defaults = defaultState().settings;
   Object.keys(defaults).forEach(k => {
     if (isObj(data.settings) && typeof data.settings[k] === typeof defaults[k]) out.settings[k] = data.settings[k];
@@ -536,21 +558,107 @@ export function sanitizeBackup(data) {
 
 // Phone + computer: for each page and bookmark the most recently touched copy wins
 export function mergeBackup(cur, inc) {
-  Object.entries(inc.pages).forEach(([p, d]) => {
-    if (!cur.pages[p] || d.lastReviewed > (cur.pages[p].lastReviewed || '')) cur.pages[p] = d;
+  const defaults = defaultState();
+
+  // 1. Pages: newer review wins, but NEVER overwrite a non-empty local note with an empty incoming note
+  Object.entries(inc.pages || {}).forEach(([p, d]) => {
+    const existing = cur.pages[p];
+    if (!existing) {
+      cur.pages[p] = d;
+    } else if ((d.lastReviewed || '') > (existing.lastReviewed || '')) {
+      cur.pages[p] = {
+        ...d,
+        note: (d.note && d.note.trim()) ? d.note : (existing.note || '')
+      };
+    } else if ((!existing.note || !existing.note.trim()) && d.note && d.note.trim()) {
+      cur.pages[p] = { ...existing, note: d.note };
+    }
   });
-  Object.entries(inc.ayahBookmarks).forEach(([k, b]) => {
-    if (!cur.ayahBookmarks[k] || b.updatedAt > (cur.ayahBookmarks[k].updatedAt || '')) cur.ayahBookmarks[k] = b;
+
+  // 2. Bookmarks & daily log
+  Object.entries(inc.ayahBookmarks || {}).forEach(([k, b]) => {
+    if (!cur.ayahBookmarks[k] || (b.updatedAt || '') > (cur.ayahBookmarks[k].updatedAt || '')) {
+      cur.ayahBookmarks[k] = b;
+    }
   });
-  Object.entries(inc.dailyLog).forEach(([k, list]) => {
+  Object.entries(inc.dailyLog || {}).forEach(([k, list]) => {
     cur.dailyLog[k] = [...new Set([...(cur.dailyLog[k] || []), ...list])];
   });
-  inc.mutashabihat.forEach(m => {
-    if (!cur.mutashabihat.some(x => x.p1 === m.p1 && x.p2 === m.p2 && normalizeAr(x.note) === normalizeAr(m.note))) cur.mutashabihat.push(m);
+
+  // 3. Mutashabihat: preserve/merge newer mastery, streak, lastTested & ayah keys on existing pairs
+  (inc.mutashabihat || []).forEach(m => {
+    const match = cur.mutashabihat.find(x => x.p1 === m.p1 && x.p2 === m.p2 && normalizeAr(x.note) === normalizeAr(m.note));
+    if (!match) {
+      cur.mutashabihat.push(m);
+    } else {
+      if ((m.lastTested || '') > (match.lastTested || '')) {
+        if (m.masteryStatus) match.masteryStatus = m.masteryStatus;
+        if (m.lastTested) match.lastTested = m.lastTested;
+      } else if (!match.masteryStatus && m.masteryStatus) {
+        match.masteryStatus = m.masteryStatus;
+      }
+      if (Number.isInteger(m.streak) && m.streak > (Number(match.streak) || 0)) {
+        match.streak = m.streak;
+      }
+      if (!match.ayah1Key && m.ayah1Key) match.ayah1Key = m.ayah1Key;
+      if (!match.ayah2Key && m.ayah2Key) match.ayah2Key = m.ayah2Key;
+    }
   });
-  if (inc.readingWird?.enabled && (!cur.readingWird?.enabled || (inc.readingWird.lastReadDate || '') > (cur.readingWird.lastReadDate || ''))) {
-    cur.readingWird = sanitizeReadingWird(inc.readingWird);
+
+  // 4. Settings: preserve non-default incoming settings when current setting is still at default
+  if (inc.settings && typeof inc.settings === 'object') {
+    if (!cur.settings || typeof cur.settings !== 'object') cur.settings = { ...defaults.settings };
+    Object.keys(defaults.settings).forEach(k => {
+      const defVal = defaults.settings[k];
+      if (inc.settings[k] !== undefined && typeof inc.settings[k] === typeof defVal &&
+          cur.settings[k] === defVal && inc.settings[k] !== defVal) {
+        cur.settings[k] = inc.settings[k];
+      }
+    });
   }
+
+  // 5. Khatmah plan, review deferrals, spread plan & reading ribbon
+  if (inc.khatmahPlan && typeof inc.khatmahPlan === 'object') {
+    if (!cur.khatmahPlan) {
+      cur.khatmahPlan = {
+        ...inc.khatmahPlan,
+        reviewedPages: [...new Set(inc.khatmahPlan.reviewedPages || [])]
+      };
+    } else if (cur.khatmahPlan.startDate === inc.khatmahPlan.startDate && cur.khatmahPlan.targetDate === inc.khatmahPlan.targetDate) {
+      cur.khatmahPlan.reviewedPages = [...new Set([...(cur.khatmahPlan.reviewedPages || []), ...(inc.khatmahPlan.reviewedPages || [])])];
+    } else if ((inc.khatmahPlan.startDate || '') > (cur.khatmahPlan.startDate || '')) {
+      cur.khatmahPlan = {
+        ...inc.khatmahPlan,
+        reviewedPages: [...new Set(inc.khatmahPlan.reviewedPages || [])]
+      };
+    }
+  }
+  if (inc.reviewDeferrals && typeof inc.reviewDeferrals === 'object') {
+    const mergedDef = { ...(cur.reviewDeferrals || {}) };
+    Object.entries(inc.reviewDeferrals).forEach(([p, dt]) => {
+      if (!mergedDef[p] || dt > mergedDef[p]) mergedDef[p] = dt;
+    });
+    cur.reviewDeferrals = pruneExpiredDeferrals(mergedDef, todayStr());
+  }
+  if (inc.reviewSpreadPlan && (!cur.reviewSpreadPlan || (inc.reviewSpreadPlan.createdDate || '') > (cur.reviewSpreadPlan.createdDate || ''))) {
+    cur.reviewSpreadPlan = sanitizeReviewSpreadPlan(inc.reviewSpreadPlan, todayStr());
+  }
+  if (inc.readingRibbon && (!cur.readingRibbon || (inc.readingRibbon.updatedAt || '') > (cur.readingRibbon.updatedAt || ''))) {
+    cur.readingRibbon = inc.readingRibbon;
+  }
+
+  // 6. Reading Wird: preserve active OR paused readingWird progress when merging into a fresh/default install
+  if (inc.readingWird) {
+    const incRw = sanitizeReadingWird(inc.readingWird);
+    const curRw = sanitizeReadingWird(cur.readingWird);
+    const incHasProgress = Boolean(incRw.enabled || incRw.currentPage > 1 || incRw.completedKhatmahs > 0 || incRw.lastReadDate);
+    const curHasProgress = Boolean(curRw.enabled || curRw.currentPage > 1 || curRw.completedKhatmahs > 0 || curRw.lastReadDate);
+    if (incHasProgress && (!curHasProgress || (incRw.lastReadDate || '') > (curRw.lastReadDate || ''))) {
+      cur.readingWird = incRw;
+    }
+  }
+
+  // 7. Friday Al-Kahf independent bookmark
   if (inc.kahf && inc.kahf.weekKey) {
     const curK = sanitizeKahfState(cur.kahf);
     const incK = sanitizeKahfState(inc.kahf);
@@ -564,6 +672,8 @@ export function mergeBackup(cur, inc) {
       };
     }
   }
+
+  // 8. Tadabbur & Action
   if (inc.tadabbur) {
     if (!cur.tadabbur || typeof cur.tadabbur !== 'object') cur.tadabbur = defaultTadabburState();
     if (inc.tadabbur.livingAyah && (!cur.tadabbur.livingAyah || (inc.tadabbur.livingAyah.startedDate || '') > (cur.tadabbur.livingAyah.startedDate || ''))) {
@@ -580,6 +690,12 @@ export function mergeBackup(cur, inc) {
     });
     cur.tadabbur.completedHistory = curHist.slice(0, 300);
   }
+
+  // 9. Preserve device's offlineAudioMeta & merge any valid incoming entries
+  cur.offlineAudioMeta = {
+    ...sanitizeOfflineAudioMeta(inc.offlineAudioMeta),
+    ...sanitizeOfflineAudioMeta(cur.offlineAudioMeta)
+  };
 }
 
 // --- Live shared state & dirty-tab tracking ---

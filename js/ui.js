@@ -8,8 +8,6 @@ import {
   setState,
   isDemoMode,
   APP_VERSION,
-  APP_CACHE_PREFIX,
-  LEGACY_CACHE_PREFIX,
   HINTS_STORAGE_KEY,
   appStateVersion,
   dirtyTabs,
@@ -1629,14 +1627,6 @@ function requestSwUpdateCheck(force = false) {
   }
 }
 
-async function clearAppShellCachesOnly() {
-  if (typeof caches === 'undefined') return 0;
-  const keys = await caches.keys();
-  const targets = keys.filter((k) => k.startsWith(APP_CACHE_PREFIX) || k.startsWith(LEGACY_CACHE_PREFIX));
-  await Promise.all(targets.map((k) => caches.delete(k)));
-  return targets.length;
-}
-
 export async function checkForAppUpdates() {
   const btn = document.getElementById('checkUpdatesBtn');
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -1698,7 +1688,8 @@ export async function checkForAppUpdates() {
     } catch { }
 
     if (serverVersion && serverVersion !== APP_VERSION) {
-      await clearAppShellCachesOnly();
+      // Never delete app-shell caches from the page (preserves offline usability if reload fails mid-flight).
+      // The new Service Worker's activate handler will evict stale atqin-app-* caches cleanly once installed.
       showToast(`يتوفر إصدار جديد (${serverVersion}) — جاري التحديث...`);
       setTimeout(() => {
         _swReloading = true;

@@ -59,7 +59,7 @@ import {
 } from './quiz.js';
 
 import {
-  applyBacklogSpread, applySpreadFromSheet, buildReviewQueue, cancelKhatmahEdit, clearReviewDeferrals,
+  applyBacklogSpread, applySpreadFromSheet, bindKahfVisibilityListener, buildReviewQueue, cancelKhatmahEdit, clearReviewDeferrals,
   closeReadingWirdSettings, closeReviewSettingsSheet, completeKahfFriday, completeTodayReadingWird, editKhatmahPlan,
   endKahfSession, endKhatmahPlan, endReadingWirdSession, endWirdSession, finishReadingWirdKhatmahFromMushaf,
   getTodayReviewSummary, initWirdModule, jumpToWirdIndex, loadMoreReviewQueue, navigateWirdOrMushaf,
@@ -101,7 +101,7 @@ import {
   closeReaderMutSheet, closeReaderSheets, closeReaderToolsSheet, closeTafsirModal, continueLastRead, copyReaderAyah,
   downloadAllQcfFonts, fetchQuranPage, finishListenerSession,
   finishMultiPageListenerSession, fitMushafToViewport, getListenerCounts, handleReaderAyahClick,
-  initMushafModule, isMushafDrawerVisible, jumpToReadingRibbon, listenerSession, loadBundledMushaf,
+  initMushafModule, isMushafDrawerVisible, jumpToAyah, jumpToReadingRibbon, listenerSession, loadBundledMushaf,
   loadMutComparePage, markBookmarkFixed, mushafDrawerOpen, mushafFocusMode, mushafMode,
   navigateListenerPage, navigateReaderPage, onMobileLocationPillClick, onMutLinkSearchInput,
   openDrawerAndFocusSearch, openListenerSummary, openMushafDrawer, openPageReader,
@@ -109,7 +109,7 @@ import {
   pickTajweedSubtype, prewarmAyahEditor, readerAyahs, readerMaskMode, readerMobileTray,
   readerMutSheetOpen, readerPage, readerSelectedKey, readerToolsOpen, rehideReaderAyah, removeBookmark,
   removeCurrentAyahBookmark, renderMushaf, renderQcfFontManager, renderReaderMutBar,
-  renderReaderSheet, resetMushafAutoFit, returnFromMushafReader, saveCurrentAyahBookmark,
+  renderReaderSheet, resetMushafAutoFit, resolveAyahPage, returnFromMushafReader, saveCurrentAyahBookmark,
   selectDrawerUnit, selectReaderAyah, setBmFilter, setFilter, setListenerPageRating,
   setMushafFocusMode, setMushafMode, setReaderMobileTray, setReaderPageStatus,
   setReaderReturnOrigin, showTafsir, startListenerMode, syncMobileFloatingHud, syncMushafDrawerA11y,
@@ -262,6 +262,7 @@ initTajweedModule({
 initSearchModule({
   getBundledMushafPages: () => bundledMushafPages,
   loadBundledMushaf,
+  resolveAyahPage,
   getMushafMode: () => mushafMode,
   isDesktopDrawerMode,
   isMushafDrawerOpen: () => mushafDrawerOpen,
@@ -299,6 +300,7 @@ initRadarModule({
   getMushafDrawerOpen: () => mushafDrawerOpen,
   setReaderReturnOrigin,
   loadBundledMushaf,
+  resolveAyahPage,
   openPageReader,
   renderReaderSheet,
   renderReaderMutBar,
@@ -377,6 +379,7 @@ initMushafModule({
 initTadabburModule({
   getBundledMushafPages: () => bundledMushafPages,
   loadBundledMushaf,
+  resolveAyahPage,
   openPageReader,
   showToast,
   haptic,
@@ -415,7 +418,7 @@ if (typeof window !== 'undefined') {
     expandAudioFromMini, exportBackup, finishListenerSession, finishMultiPageListenerSession, finishReadingWirdKhatmahFromMushaf,
     flagBridgeOpeningAyah, gradeCleanupAyah, gradeEndingsQuiz, gradeMutQuiz, gradeQuiz,
     graduateCleanupAyah, handlePageTileClick, handleReaderAyahClick, importBackup, inspireLivingAyahFromMushaf,
-    jumpFromRadarDiff, jumpToPage, jumpToReadingRibbon, jumpToSearchAyah, jumpToWirdIndex, keepLivingAyahAnotherDay,
+    jumpFromRadarDiff, jumpToAyah, jumpToPage, jumpToReadingRibbon, jumpToSearchAyah, jumpToWirdIndex, keepLivingAyahAnotherDay,
     loadAyahQuizQuestion, loadBridgeQuestion, loadMoreDrawerAyahSearch, loadMoreRadarTab,
     loadMoreReviewQueue, loadMutComparePage, loadPageTurnQuestion, loadPassageQuizQuestion,
     markBookmarkFixed, markSinglePageReviewed, markUnitAllMastered, markUnitReviewedToday,
@@ -501,6 +504,7 @@ safeBootStep('syncAppVersionUI', syncAppVersionUI);
 safeBootStep('syncMushafDrawerA11y', syncMushafDrawerA11y);
 safeBootStep('syncMobileFloatingHud', syncMobileFloatingHud);
 safeBootStep('syncRadarUI', syncRadarUI);
+safeBootStep('bindKahfVisibilityListener', bindKahfVisibilityListener);
 safeBootStep('renderAll', renderAll);
 if (typeof fetch === 'function') {
   safeBootStep('openPageReader', () => {
