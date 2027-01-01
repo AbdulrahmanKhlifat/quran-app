@@ -1438,7 +1438,7 @@ export function fitMushafToViewport(forceRecalc = false) {
   const mutBarEl = document.getElementById('readerMutBar');
   const mutVisible = Boolean(mutBarEl && mutBarEl.childElementCount && mutBarEl.offsetHeight > 0);
   const flags = [
-    isQcf ? 'qcf-v2-wf4' : (is15Line ? '15l-v6' : 'flow'),
+    isQcf ? 'qcf-v2-wf4' : (is15Line ? '15l-v7' : 'flow'),
     tajweedHtmlOn ? 'tj-on' : (tajweedBarOn ? 'tj-load' : ''),
     radarOn ? 'rd' : '',
     listenerSession.active ? 'lst' : '',
@@ -1645,15 +1645,16 @@ export function fitMushafToViewport(forceRecalc = false) {
   sheet.style.removeProperty('--qcf-content-w');
   sheet.style.removeProperty('--qcf-page-h');
 
-  const fitMinRem = is15Line ? 0.72 : MUSHAF_FIT_BOUNDS.minRem;
+  const fitMinRem = is15Line ? 0.62 : MUSHAF_FIT_BOUNDS.minRem;
   const CONDENSE_SCALES = [0.96, 0.92, 0.89, 0.86, 0.82];
   const maxScaledLines = ayahLines ? Math.max(2, Math.ceil(ayahLines.length * 0.55)) : 0;
+  const allPage15Lines = is15Line ? sheet.querySelectorAll('.mushaf-page-15 > .mushaf-line') : null;
 
   let lastAcceptedAdjustments = [];
 
   const isLineWrappedOrOverflowing = (lnEl, maxSingleLineH) => {
     const r = lnEl.getBoundingClientRect();
-    if (r.height > maxSingleLineH || lnEl.scrollWidth > lnEl.clientWidth + 1) return true;
+    if (r.height > maxSingleLineH || lnEl.scrollWidth > lnEl.clientWidth + 0.5) return true;
     // Extra WebKit safety: Range line rects catch single-word wraps even when tight line-height keeps height close
     if (typeof document !== 'undefined' && typeof document.createRange === 'function') {
       try {
@@ -1728,6 +1729,14 @@ export function fitMushafToViewport(forceRecalc = false) {
         adjustments.push({ idx: i, ws: '-0.06em', scale: chosenScale });
       }
     }
+    // Check any non-ayah lines (Surah banner / Basmala) inside .mushaf-page-15 for 0px horizontal overflow
+    if (allPage15Lines && allPage15Lines.length) {
+      for (let i = 0; i < allPage15Lines.length; i++) {
+        const lnEl = allPage15Lines[i];
+        if (lnEl.classList && lnEl.classList.contains('is-ayah-line')) continue;
+        if (lnEl.scrollWidth > lnEl.clientWidth + 0.5) return false;
+      }
+    }
 
     // 2. Check vertical fit inside safe viewport zone (0px vertical scroll, zero page-number collision)
     const sheetH = sheet.scrollHeight;
@@ -1772,14 +1781,28 @@ export function fitMushafToViewport(forceRecalc = false) {
     sheet.style.setProperty('--reader-lh', String(bestLh));
     applyLineCondensations(ayahLines, finalAdjustments, bestRem, bestLh);
 
-    // Post-fit safety valve: ensure Line 15 never encroaches on #mushafRunPage on iOS Safari
+    // Post-fit safety valve: ensure 0px horizontal overflow across ALL 15 lines AND Line 15 stays strictly above #mushafRunPage
+    const hasAnyHorizontalOverflow = () => {
+      const lines = allPage15Lines && allPage15Lines.length ? allPage15Lines : ayahLines;
+      if (!lines || !lines.length) return false;
+      for (let i = 0; i < lines.length; i++) {
+        if (lines[i].scrollWidth > lines[i].clientWidth + 0.5) return true;
+      }
+      return false;
+    };
     const lastLn = sheet.querySelector('.mushaf-page-15 > .mushaf-line:last-child');
-    if (lastLn && lastLn.getBoundingClientRect().bottom > safeBottomLimit) {
+    if (hasAnyHorizontalOverflow() || (lastLn && lastLn.getBoundingClientRect().bottom > safeBottomLimit)) {
       let safeRem = bestRem;
       let safeLh = bestLh;
-      for (let step = 0; step < 6 && lastLn.getBoundingClientRect().bottom > safeBottomLimit; step++) {
+      for (let step = 0; step < 10 && hasAnyHorizontalOverflow() && safeRem > 0.54; step++) {
+        safeRem = Math.max(0.54, Math.round((safeRem - 0.03) * 100) / 100);
+        sheet.style.setProperty('--reader-font', safeRem.toFixed(2) + 'rem');
+        sheet.style.setProperty('--reader-lh', String(safeLh));
+        applyLineCondensations(ayahLines, finalAdjustments, safeRem, safeLh);
+      }
+      for (let step = 0; step < 6 && lastLn && lastLn.getBoundingClientRect().bottom > safeBottomLimit; step++) {
         if (safeLh > 1.38) safeLh = Math.max(1.34, Math.round((safeLh - 0.12) * 100) / 100);
-        else safeRem = Math.max(0.68, Math.round((safeRem - 0.04) * 100) / 100);
+        else safeRem = Math.max(0.56, Math.round((safeRem - 0.04) * 100) / 100);
         sheet.style.setProperty('--reader-font', safeRem.toFixed(2) + 'rem');
         sheet.style.setProperty('--reader-lh', String(safeLh));
         applyLineCondensations(ayahLines, finalAdjustments, safeRem, safeLh);
@@ -3548,6 +3571,18 @@ export function renderReaderSheet() {
     sheet.innerHTML = build15LineSheetHtml(pageLines, ayahMeta);
     fitMushafToViewport();
     applyActiveAyahJumpHighlightToDom(false);
+    // If UthmanicHafs wasn't loaded yet (e.g. first offline fallback page after QCF V2), re-fit immediately once it loads
+    if (typeof document !== 'undefined' && document.fonts && typeof document.fonts.check === 'function' && typeof document.fonts.load === 'function') {
+      if (!document.fonts.check("1em 'KFGQPC Uthmanic Script HAFS'")) {
+        const targetP = readerPage;
+        document.fonts.load("1em 'KFGQPC Uthmanic Script HAFS'").then(() => {
+          mushafFitCache.clear();
+          if (readerPage === targetP && getActiveTabName() === 'mushaf') {
+            fitMushafToViewport(true);
+          }
+        }).catch(() => {});
+      }
+    }
     return;
   }
 
@@ -4454,15 +4489,24 @@ let _drawerResizeBound = false;
 export function bindDrawerAndViewportListeners() {
   if (_drawerResizeBound || typeof document === 'undefined') return;
   _drawerResizeBound = true;
-  // Re-fit Mushaf once bundled web fonts (KFGQPC Uthmanic Script HAFS / Amiri) finish swapping in,
-  // preventing stale pre-font-load cache measurements that caused line wraps on iOS Safari
+  // Re-fit Mushaf whenever bundled web fonts (KFGQPC Uthmanic Script HAFS / Amiri) finish swapping in,
+  // including lazy-loaded offline fallback fonts triggered after initial boot
+  const onFontsSettled = () => {
+    mushafFitCache.clear();
+    if (readerPage && getActiveTabName() === 'mushaf') {
+      fitMushafToViewport(true);
+    }
+  };
   if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
-    document.fonts.ready.then(() => {
-      mushafFitCache.clear();
-      if (readerPage && getActiveTabName() === 'mushaf') {
-        fitMushafToViewport(true);
-      }
-    }).catch(() => {});
+    document.fonts.ready.then(onFontsSettled).catch(() => {});
+  }
+  if (document.fonts && typeof document.fonts.addEventListener === 'function') {
+    document.fonts.addEventListener('loadingdone', (ev) => {
+      const faces = ev?.fontfaces;
+      if (!faces || !faces.length) return;
+      const hasHafsOrAmiri = faces.some(f => /Uthmanic|Amiri/i.test(String(f?.family || '')));
+      if (hasHafsOrAmiri) onFontsSettled();
+    });
   }
   const drawer = document.getElementById('mushafDrawer');
   if (drawer && typeof drawer.addEventListener === 'function') {
@@ -4517,12 +4561,6 @@ export function bindDrawerAndViewportListeners() {
   if (typeof document.addEventListener === 'function') {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') flushPendingNavSave();
-    });
-  }
-  if (document.fonts && typeof document.fonts.ready?.then === 'function') {
-    document.fonts.ready.then(() => {
-      mushafFitCache.clear();
-      fitMushafToViewport(true);
     });
   }
 }

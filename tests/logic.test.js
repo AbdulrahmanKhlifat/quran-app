@@ -2664,8 +2664,8 @@ test('Release 1.0.1 QA fixes: Auto-Fit safety valve, jump isolation, update cach
   assert.equal((indexHtml.match(/سورة فاطر — ٣٢/g) || []).length, 2, 'Both #appSplash and #moreFooterVerse must use سورة فاطر — ٣٢');
   assert.ok(indexHtml.includes('id="mutSearch"') && indexHtml.includes('placeholder="ابحث..."'), '#mutSearch placeholder must be shortened for 360px');
   assert.ok(cssSrc.includes('::-webkit-search-cancel-button'), 'Native search cancel button must be hidden in CSS');
-  assert.ok(swSrc.includes("const APP_VERSION = '1.0.2';"), 'sw.js APP_VERSION must be 1.0.2');
-  assert.ok(indexHtml.includes('الإصدار 1.0.2') && indexHtml.includes('id="appVersionBadge" dir="ltr">1.0.2<'), 'index.html version badges must be 1.0.2');
+  assert.ok(swSrc.includes("const APP_VERSION = '1.0.3';"), 'sw.js APP_VERSION must be 1.0.3');
+  assert.ok(indexHtml.includes('الإصدار 1.0.3') && indexHtml.includes('id="appVersionBadge" dir="ltr">1.0.3<'), 'index.html version badges must be 1.0.3');
 });
 
 test('Release 1.0.2 data/diff integrity: Hamza distinction, Uthmani rasm equivalence & unified QCF V2 ayah-to-page navigation', () => {
@@ -2756,4 +2756,19 @@ test('Release 1.0.2 data/diff integrity: Hamza distinction, Uthmani rasm equival
   assert.equal(navRes.p94_5_uth, 596, '94:5 must resolve to Uthmani page 596 in fallback/Tajweed mode');
   assert.equal(navRes.checked, 6236, 'All 6,236 ayahs must be indexed in QCF V2 map');
   assert.equal(navRes.mismatches, 0, 'Every resolved QCF V2 page must actually contain its target ayah');
+});
+
+test('Release 1.0.3 offline 15-line UthmanicHafs fallback: strict nowrap, tightened Auto-Fit & font-swap re-fit', () => {
+  const root = path.join(__dirname, '..');
+  const cssSrc = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
+  const mushafSrc = fs.readFileSync(path.join(root, 'js', 'mushaf.js'), 'utf8');
+
+  assert.ok(cssSrc.includes('.mushaf-page-15 > .mushaf-line {\n  white-space: nowrap;\n  flex-wrap: nowrap;') ||
+    cssSrc.includes('.mushaf-page-15 > .mushaf-line {\r\n  white-space: nowrap;\r\n  flex-wrap: nowrap;'),
+    '.mushaf-page-15 > .mushaf-line must enforce white-space: nowrap and flex-wrap: nowrap');
+  assert.ok(/\.mushaf-line\.is-ayah-line\s*\{[^}]*white-space:\s*nowrap;/.test(cssSrc), '.mushaf-line.is-ayah-line must enforce white-space: nowrap');
+  assert.ok(mushafSrc.includes('const fitMinRem = is15Line ? 0.62 :'), '15-line Auto-Fit must allow shrinking down to 0.62rem');
+  assert.ok(mushafSrc.includes('lnEl.scrollWidth > lnEl.clientWidth + 0.5'), '15-line Auto-Fit must use 0.5px horizontal overflow tolerance');
+  assert.ok(mushafSrc.includes("document.fonts.addEventListener('loadingdone'"), 'Mushaf must re-fit when UthmanicHafs finishes loading after initial paint');
+  assert.ok(mushafSrc.includes("document.fonts.load(\"1em 'KFGQPC Uthmanic Script HAFS'\")"), '15-line fallback must explicitly trigger re-fit if UthmanicHafs loads asynchronously');
 });

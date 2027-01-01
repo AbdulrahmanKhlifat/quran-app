@@ -1507,11 +1507,15 @@ svg { display: block; flex-shrink: 0; }
   width: 100%;
   min-width: 0;
 }
+.mushaf-page-15 > .mushaf-line {
+  white-space: nowrap;
+  flex-wrap: nowrap;
+}
 .mushaf-line.is-ayah-line {
   text-align: justify;
   text-align-last: justify;
   text-justify: inter-word;
-  white-space: normal;
+  white-space: nowrap;
   overflow-wrap: normal;
   word-break: normal;
 }
