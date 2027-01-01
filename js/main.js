@@ -4,7 +4,7 @@
 // ========================
 
 import {
-  dirtyTabs, enterDemoMode, exitDemoMode, getLastReadPage, initStateModule,
+  adaptUthmanicHafsGlyphsHtml, dirtyTabs, enterDemoMode, escapeHtml, exitDemoMode, getLastReadPage, initStateModule,
   initStoragePersistenceGuard, markTabsDirty, purgeOldCaches, resolveInitialMushafPage, state
 } from './state.js';
 
@@ -60,15 +60,15 @@ import {
 
 import {
   applyBacklogSpread, applySpreadFromSheet, buildReviewQueue, cancelKhatmahEdit, clearReviewDeferrals,
-  closeReadingWirdSettings, closeReviewSettingsSheet, completeTodayReadingWird, editKhatmahPlan,
-  endKhatmahPlan, endReadingWirdSession, endWirdSession, finishReadingWirdKhatmahFromMushaf,
+  closeReadingWirdSettings, closeReviewSettingsSheet, completeKahfFriday, completeTodayReadingWird, editKhatmahPlan,
+  endKahfSession, endKhatmahPlan, endReadingWirdSession, endWirdSession, finishReadingWirdKhatmahFromMushaf,
   getTodayReviewSummary, initWirdModule, jumpToWirdIndex, loadMoreReviewQueue, navigateWirdOrMushaf,
   onReadingWirdPaceInput, onReadingWirdStartInput, onSpreadDaysInputChange, openReadingWirdSettings,
   openReviewSettingsSheet, pauseReadingWird, quickReviewGrade, recordKhatmahPageReview,
   renderReadingWird, renderReview, restartReadingKhatmah, returnToCurrentWirdPage, saveKhatmahPlan,
   saveReadingWirdConfig, setKhatmahQuickDays, setKhatmahScope, setReadingWirdDraftMode,
   setReadingWirdDraftPace, setSpreadDraftDays, setSpreadDraftScope, setWirdSubTab,
-  startReadingWirdSession, startWirdSession, syncKhatmahToDailyTarget, syncReadingWirdStartFromRibbon,
+  startKahfSession, startReadingWirdSession, startWirdSession, syncKhatmahToDailyTarget, syncReadingWirdStartFromRibbon,
   toggleReviewRowExpand, updateKhatmahPreview, updateSettings
 } from './wird.js';
 
@@ -196,6 +196,7 @@ initUiModule({
   renderMutLibrary,
   renderMyMutashabihat,
   refreshReportPreview,
+  hydrateMoreFooterVerse,
   renderOfflineAudioManager: () => {
     renderOfflineAudioManager();
     renderQcfFontManager();
@@ -407,10 +408,10 @@ if (typeof window !== 'undefined') {
     closeDailyQuoteModal, closeFullMapModal, closeGuideModal, closeInstallHelp, closeListenerSummary, closeLivingStepSheet,
     closeMobileReaderTray, closeMoreSheet, closeMushafDrawer, closeQuickFill, closeRadarDiffModal, closeReaderMutSheet, closeReaderSheets,
     closeReaderToolsSheet, closeReadingWirdSettings, closeReviewSettingsSheet, closeShareCardModal, closeTadabburHistorySheet, closeTafsirModal, closeTajweedExplain,
-    closeUnitModal, commitPreviewMutashabihat, completeLivingAyah, completeTodayReadingWird, continueLastRead, copyAnalysisReport, copyAppLink,
+    closeUnitModal, commitPreviewMutashabihat, completeKahfFriday, completeLivingAyah, completeTodayReadingWird, continueLastRead, copyAnalysisReport, copyAppLink,
     copyReaderAyah, cycleAudioSpeed, cycleDailyQuote, cycleRadarScope, cycleTadabburMoodVerse, deleteMut,
     deleteOfflineSurahAudio, dismissHint, dismissOnboardingBanner, downloadAllQcfFonts,
-    downloadCurrentSurahAudio, downloadShareCard, editKhatmahPlan, endKhatmahPlan, endReadingWirdSession, endWirdSession, enterDemoMode, exitDemoMode,
+    downloadCurrentSurahAudio, downloadShareCard, editKhatmahPlan, endKahfSession, endKhatmahPlan, endReadingWirdSession, endWirdSession, enterDemoMode, exitDemoMode,
     expandAudioFromMini, exportBackup, finishListenerSession, finishMultiPageListenerSession, finishReadingWirdKhatmahFromMushaf,
     flagBridgeOpeningAyah, gradeCleanupAyah, gradeEndingsQuiz, gradeMutQuiz, gradeQuiz,
     graduateCleanupAyah, handlePageTileClick, handleReaderAyahClick, importBackup, inspireLivingAyahFromMushaf,
@@ -436,7 +437,7 @@ if (typeof window !== 'undefined') {
     setListenerPageRating, setLivingAyah, setMapFilter, setMushafMode, setMutSub, setQuickFillTab,
     setQuizIncludeRadar, setQuizMode, setQuizShowSurah, setRadarScope, setRadarTabType,
     setReaderPageStatus, setReadingWirdDraftMode, setReadingWirdDraftPace, setSinglePageStatus, setSpreadDraftDays, setSpreadDraftScope, setTadabburHistoryTab, setTajweedFilter, setUnitTool, setWirdSubTab, shareAchievementCard, shareApp,
-    showQuizHint, showTafsir, skipQuizQuestion, startErrorCleaningSession, startListenerMode,
+    showQuizHint, showTafsir, skipQuizQuestion, startErrorCleaningSession, startKahfSession, startListenerMode,
     startQuiz, startReadingWirdSession, startWirdSession, stepAudioAyah, stopAudioPlayback, switchQuizToPagesMode, switchTab,
     syncKhatmahToDailyTarget, syncReadingWirdStartFromRibbon, toggleAllPreview, toggleAudioBar, toggleAudioPlay,
     toggleDailyQuoteSetting, toggleFocusMode, toggleListenerSaveFlag, toggleMobileReaderTray,
@@ -447,10 +448,49 @@ if (typeof window !== 'undefined') {
   });
 }
 
+// Hydrate full Fatir 35:32 verse at bottom of Tab 5 («المزيد») directly from bundled local Quran dataset
+let _moreFooterVerseHydrated = false;
+async function hydrateMoreFooterVerse() {
+  const el = document.getElementById('moreFooterVerseText');
+  if (!el || _moreFooterVerseHydrated) return;
+  const pages = bundledMushafPages || (typeof fetch === 'function' ? await loadBundledMushaf().catch(() => null) : null);
+  const tuples = pages?.['438'];
+  if (!Array.isArray(tuples)) return;
+  const found = tuples.find(t => Number(t[0]) === 35 && Number(t[1]) === 32);
+  if (!found || !found[2]) return;
+  el.innerHTML = `﴿${adaptUthmanicHafsGlyphsHtml(escapeHtml(String(found[2]).trim()))}﴾`;
+  _moreFooterVerseHydrated = true;
+}
+
+// Calm cold-launch splash dismissal (once per session, respects prefers-reduced-motion)
+function scheduleAppSplashDismiss() {
+  const splash = document.getElementById('appSplash');
+  if (!splash) return false;
+  const alreadySkipped = document.documentElement?.classList?.contains('splash-skip');
+  try { sessionStorage.setItem('atqin_splash_shown', '1'); } catch {}
+  const reducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (alreadySkipped || reducedMotion) {
+    splash.hidden = true;
+    splash.style.display = 'none';
+    return false;
+  }
+  setTimeout(() => {
+    splash.classList.add('is-fading');
+    setTimeout(() => {
+      splash.hidden = true;
+      splash.style.display = 'none';
+    }, 360);
+  }, 900);
+  return true;
+}
+
 // Boot
 safeBootStep('purgeOldCaches', purgeOldCaches);
 document.body?.classList?.add('tab-mushaf-active');
 safeBootStep('applyTheme', applyTheme);
+const _splashShownOnBoot = (() => {
+  try { return scheduleAppSplashDismiss(); } catch { return false; }
+})();
 safeBootStep('syncFeedbackVisibility', syncFeedbackVisibility);
 safeBootStep('initQuickFillSelects', initQuickFillSelects);
 safeBootStep('initReciterSelect', initReciterSelect);
@@ -477,7 +517,7 @@ if (typeof fetch === 'function') {
       switchTab(reqTab, true);
     }
   });
-  setTimeout(() => safeBootStep('dailyQuote', maybeShowDailyQuoteOnBoot), 450);
+  setTimeout(() => safeBootStep('dailyQuote', maybeShowDailyQuoteOnBoot), _splashShownOnBoot ? 1400 : 450);
 }
 
 // Non-blocking background hydration of bundled 604-page Mushaf, Drawer pre-warm & Radar after initial paint
@@ -494,6 +534,7 @@ if (typeof fetch === 'function') {
   const warm = () => {
     if (typeof fetch !== 'function') return;
     loadBundledMushaf().then(() => {
+      safeBootStep('hydrateMoreFooterVerse', hydrateMoreFooterVerse);
       if (state.settings.radarLayerEnabled) {
         loadMutashabihatRadar().then(() => {
           if (radarGraphData && readerPage) renderReaderSheet();

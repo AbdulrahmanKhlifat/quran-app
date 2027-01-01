@@ -552,6 +552,7 @@ export function switchTab(tab, skipScroll = false, preserveReturn = false) {
       uiDeps.renderOfflineAudioManager();
       dirtyTabs.backup = false;
     }
+    uiDeps.hydrateMoreFooterVerse?.();
   }
   if (!skipScroll && tab !== 'mushaf') {
     requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'instant' }));
@@ -1572,6 +1573,8 @@ export function syncAppVersionUI() {
   if (badge) badge.textContent = APP_VERSION;
   const aboutPill = document.getElementById('aboutVersionPill');
   if (aboutPill) aboutPill.textContent = `الإصدار ${APP_VERSION}`;
+  const footerVer = document.getElementById('moreFooterVersion');
+  if (footerVer) footerVer.textContent = `أتقن · الإصدار ${APP_VERSION}`;
 }
 
 export function applyPendingSwUpdate() {

@@ -7871,10 +7871,12 @@ body.reading-wird-active #mobileGradeTrayBtn {
   gap: 8px;
 }
 @media (max-width: 1023px) {
-  body.tab-mushaf-active.reading-wird-active:not(.mushaf-focus-mode):not(.listener-fullscreen) #readerBody {
+  body.tab-mushaf-active.reading-wird-active:not(.mushaf-focus-mode):not(.listener-fullscreen) #readerBody,
+  body.tab-mushaf-active.kahf-session-active:not(.mushaf-focus-mode):not(.listener-fullscreen) #readerBody {
     padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px));
   }
-  body.tab-mushaf-active.reading-wird-active:not(.listener-fullscreen) .reading-wird-session-bar {
+  body.tab-mushaf-active.reading-wird-active:not(.listener-fullscreen) .reading-wird-session-bar,
+  body.tab-mushaf-active.kahf-session-active:not(.listener-fullscreen) .kahf-session-bar {
     position: fixed;
     left: 50%;
     transform: translateX(-50%);
@@ -7886,11 +7888,232 @@ body.reading-wird-active #mobileGradeTrayBtn {
     transition: opacity 200ms ease, transform 200ms ease;
   }
   body.tab-mushaf-active.reading-wird-active.mushaf-focus-mode:not(.listener-fullscreen) .reading-wird-session-bar,
-  body.mobile-sheet-open .reading-wird-session-bar {
+  body.tab-mushaf-active.kahf-session-active.mushaf-focus-mode:not(.listener-fullscreen) .kahf-session-bar,
+  body.mobile-sheet-open .reading-wird-session-bar,
+  body.mobile-sheet-open .kahf-session-bar {
     opacity: 0 !important;
     pointer-events: none !important;
     transform: translateX(-50%) translateY(140%);
   }
+}
+
+/* =========================================================
+   CALM COLD-LAUNCH SPLASH, TAB 5 FATIR 35:32 FOOTER & FRIDAY AL-KAHF CARD
+   ========================================================= */
+html.splash-skip .app-splash {
+  display: none !important;
+}
+.app-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 24px calc(28px + env(safe-area-inset-bottom, 0px));
+  background: #FAF9F6;
+  color: #163329;
+  opacity: 1;
+  transition: opacity 350ms ease;
+}
+[data-theme="dark"] .app-splash {
+  background: #071A15;
+  color: #E8F2ED;
+}
+.app-splash.is-fading {
+  opacity: 0;
+  pointer-events: none;
+}
+.app-splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 340px;
+  gap: 10px;
+}
+.app-splash-logo {
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+  box-shadow: 0 10px 28px rgba(15, 42, 32, 0.14);
+}
+[data-theme="dark"] .app-splash-logo {
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+}
+.app-splash-wordmark {
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--primary, #124835);
+  margin-top: 2px;
+}
+[data-theme="dark"] .app-splash-wordmark {
+  color: #E9F4EE;
+}
+.app-splash-verse {
+  margin-top: 14px;
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', serif;
+  font-size: 1.32rem;
+  line-height: 2.05;
+  color: #21362E;
+}
+[data-theme="dark"] .app-splash-verse {
+  color: #D7E7DF;
+}
+.app-splash-ref {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #6B7C75;
+}
+[data-theme="dark"] .app-splash-ref {
+  color: #84A196;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-splash {
+    transition: none;
+  }
+}
+
+/* Serene Full Fatir 35:32 Footer at bottom of Tab 5 («المزيد») */
+.more-footer-verse {
+  margin: 22px auto 6px;
+  padding: 18px 16px 10px;
+  max-width: 520px;
+  text-align: center;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.more-footer-verse-text {
+  font-family: 'KFGQPC Uthmanic Script HAFS', 'Amiri', serif;
+  font-size: 1.16rem;
+  line-height: 2.08;
+  color: var(--text-soft, #344740);
+  opacity: 0.9;
+}
+[data-theme="dark"] .more-footer-verse-text {
+  color: #C7DBD1;
+}
+.more-footer-verse-ref {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.more-footer-version {
+  margin-top: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  opacity: 0.78;
+}
+
+/* Friday-Only Surah Al-Kahf Card inside Tab 2 («ورد القراءة») */
+.kahf-friday-card {
+  margin-bottom: 12px;
+  padding: 14px 15px;
+  border-radius: 18px;
+  border: 1px solid var(--primary-border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+[data-theme="dark"] .kahf-friday-card {
+  background: var(--surface);
+  border-color: rgba(75, 208, 154, 0.24);
+}
+.kahf-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.kahf-card-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.kahf-card-title {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.45;
+}
+.kahf-card-meta {
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.kahf-progress-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.kahf-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 220ms ease;
+}
+.kahf-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kahf-read-btn {
+  flex: 1 1 auto;
+  min-height: 38px;
+}
+.kahf-complete-btn {
+  flex-shrink: 0;
+  min-height: 38px;
+}
+.kahf-done-badge {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--primary-border);
+  background: var(--primary-soft);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+[data-theme="dark"] .kahf-done-badge {
+  color: #6FE3B2;
+  background: rgba(20, 92, 67, 0.24);
+  border-color: rgba(75, 208, 154, 0.26);
+}
+.kahf-done-text {
+  min-width: 0;
+}
+.kahf-reopen-btn {
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: inherit;
+  opacity: 0.85;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  touch-action: manipulation;
+}
+.kahf-reopen-btn:hover {
+  opacity: 1;
 }
 
 /* =========================================================

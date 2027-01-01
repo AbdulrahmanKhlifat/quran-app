@@ -8,7 +8,7 @@ export const QURAN_CACHE_KEY = 'miqyas_quran_page_cache_v2';
 export const TAJWEED_CACHE_KEY = 'miqyas_tajweed_cache_v2';
 export const LAST_PAGE_KEY = 'miqyas_last_page_v1';
 export const HINTS_STORAGE_KEY = 'atqin_hints_v1';
-export const APP_VERSION = 'v83';
+export const APP_VERSION = 'v84';
 export const APP_CACHE_PREFIX = 'atqin-app-';
 export const LEGACY_CACHE_PREFIX = 'atqin-cache-';
 export const STATIC_MEDIA_CACHE = 'atqin-media-v1';
@@ -312,6 +312,29 @@ export function sanitizeTadabburState(raw) {
   return { livingAyah, completedHistory, lastMoodId, moodCursor };
 }
 
+export const KAHF_START_PAGE = 293;
+export const KAHF_END_PAGE = 304;
+export const KAHF_TOTAL_PAGES = 12;
+
+export function defaultKahfState() {
+  return {
+    weekKey: null,
+    lastPage: KAHF_START_PAGE,
+    completed: false
+  };
+}
+
+export function sanitizeKahfState(raw) {
+  const def = defaultKahfState();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return def;
+  const isDay = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+  return {
+    weekKey: isDay(raw.weekKey) ? raw.weekKey : null,
+    lastPage: clampSettingInt(raw.lastPage, KAHF_START_PAGE, KAHF_END_PAGE, KAHF_START_PAGE),
+    completed: Boolean(raw.completed)
+  };
+}
+
 // --- Default state, load, repair, backup sanitize & merge ---
 export function defaultState() {
   return {
@@ -341,6 +364,7 @@ export function defaultState() {
     reviewSpreadPlan: null,
     khatmahPlan: null,
     readingWird: defaultReadingWird(),
+    kahf: defaultKahfState(),
     tadabbur: defaultTadabburState(),
     readingRibbon: null,
     offlineAudioMeta: {}
@@ -379,6 +403,7 @@ export function loadState() {
       reviewSpreadPlan: sanitizeReviewSpreadPlan(parsed.reviewSpreadPlan, todayStr()),
       khatmahPlan: (parsed.khatmahPlan && typeof parsed.khatmahPlan === 'object') ? parsed.khatmahPlan : null,
       readingWird: sanitizeReadingWird(parsed.readingWird),
+      kahf: sanitizeKahfState(parsed.kahf),
       tadabbur: sanitizeTadabburState(parsed.tadabbur),
       readingRibbon: (parsed.readingRibbon && typeof parsed.readingRibbon === 'object') ? parsed.readingRibbon : null,
       offlineAudioMeta: (parsed.offlineAudioMeta && typeof parsed.offlineAudioMeta === 'object') ? parsed.offlineAudioMeta : {}
@@ -452,6 +477,7 @@ export function sanitizeBackup(data) {
   out.reviewDeferrals = pruneExpiredDeferrals(data.reviewDeferrals, todayStr());
   out.reviewSpreadPlan = sanitizeReviewSpreadPlan(data.reviewSpreadPlan, todayStr());
   out.readingWird = sanitizeReadingWird(data.readingWird);
+  out.kahf = sanitizeKahfState(data.kahf);
   out.tadabbur = sanitizeTadabburState(data.tadabbur);
   if (isObj(data.khatmahPlan) && isDay(data.khatmahPlan.startDate) && isDay(data.khatmahPlan.targetDate)) {
     out.khatmahPlan = {
@@ -503,6 +529,19 @@ export function mergeBackup(cur, inc) {
   });
   if (inc.readingWird?.enabled && (!cur.readingWird?.enabled || (inc.readingWird.lastReadDate || '') > (cur.readingWird.lastReadDate || ''))) {
     cur.readingWird = sanitizeReadingWird(inc.readingWird);
+  }
+  if (inc.kahf && inc.kahf.weekKey) {
+    const curK = sanitizeKahfState(cur.kahf);
+    const incK = sanitizeKahfState(inc.kahf);
+    if (!curK.weekKey || incK.weekKey > curK.weekKey) {
+      cur.kahf = incK;
+    } else if (incK.weekKey === curK.weekKey) {
+      cur.kahf = {
+        weekKey: curK.weekKey,
+        lastPage: Math.max(curK.lastPage, incK.lastPage),
+        completed: Boolean(curK.completed || incK.completed)
+      };
+    }
   }
   if (inc.tadabbur) {
     if (!cur.tadabbur || typeof cur.tadabbur !== 'object') cur.tadabbur = defaultTadabburState();

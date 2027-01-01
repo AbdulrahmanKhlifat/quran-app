@@ -2183,3 +2183,86 @@ test('Tab 1 UX refinements: 3-second target Ayah jump highlight & pinned Tajweed
   assert.ok(tajweedSrc.includes("const toolsBtn = document.getElementById('toolsTajweedBtn');"), 'syncTajweedUI must sync #toolsTajweedBtn');
   assert.ok(cssSrc.includes('.tajweed-close-btn') && cssSrc.includes('touch-action: manipulation;'), 'Tajweed close button styles missing');
 });
+
+test('v84 refinements: Splash screen, Fatir 35:32 Tab 5 footer & Friday Surah Al-Kahf independent bookmark', () => {
+  const { run } = loadApp();
+  const root = path.join(__dirname, '..');
+  const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
+  const mainSrc = fs.readFileSync(path.join(root, 'js', 'main.js'), 'utf8');
+
+  // 1. Friday visibility helper returns true on Friday (and Thu >= 18:00) and false on Sat–Wed & Thu morning
+  const dayChecks = run(`(() => ({
+    friMorning: isKahfFridayWindow(new Date(2027, 0, 1, 9, 0)),   // Fri 2027-01-01
+    friNight:   isKahfFridayWindow(new Date(2027, 0, 1, 23, 30)), // Fri 2027-01-01
+    thuEvening: isKahfFridayWindow(new Date(2026, 11, 31, 18, 30)), // Thu 18:30
+    thuMorning: isKahfFridayWindow(new Date(2026, 11, 31, 11, 0)),  // Thu 11:00
+    sat:        isKahfFridayWindow(new Date(2027, 0, 2, 12, 0)),  // Sat
+    sun:        isKahfFridayWindow(new Date(2027, 0, 3, 12, 0)),  // Sun
+    mon:        isKahfFridayWindow(new Date(2027, 0, 4, 12, 0)),  // Mon
+    tue:        isKahfFridayWindow(new Date(2027, 0, 5, 12, 0)),  // Tue
+    wed:        isKahfFridayWindow(new Date(2027, 0, 6, 12, 0)),  // Wed
+    thuKey:     getKahfFridayWeekKey(new Date(2026, 11, 31, 19, 0)),
+    friKey:     getKahfFridayWeekKey(new Date(2027, 0, 1, 14, 0))
+  }))()`);
+  assert.equal(dayChecks.friMorning, true);
+  assert.equal(dayChecks.friNight, true);
+  assert.equal(dayChecks.thuEvening, true);
+  assert.equal(dayChecks.thuMorning, false);
+  assert.equal(dayChecks.sat, false);
+  assert.equal(dayChecks.sun, false);
+  assert.equal(dayChecks.mon, false);
+  assert.equal(dayChecks.tue, false);
+  assert.equal(dayChecks.wed, false);
+  assert.equal(dayChecks.thuKey, '2027-01-01');
+  assert.equal(dayChecks.friKey, '2027-01-01');
+
+  // 2. New Friday weekKey resets kahf.lastPage -> 293 and kahf.completed -> false
+  const resetRes = run(`(() => {
+    state.kahf = { weekKey: '2027-01-01', lastPage: 300, completed: true };
+    const nextFri = new Date(2027, 0, 8, 10, 0); // Next Friday 2027-01-08
+    const kf = ensureKahfState(nextFri);
+    return { weekKey: kf.weekKey, lastPage: kf.lastPage, completed: kf.completed };
+  })()`);
+  assert.equal(resetRes.weekKey, '2027-01-08');
+  assert.equal(resetRes.lastPage, 293);
+  assert.equal(resetRes.completed, false);
+
+  // 3. Updating kahf.lastPage between 293..304 never mutates state.readingWird.currentPage
+  const indepRes = run(`(() => {
+    state.readingWird = { ...defaultReadingWird(), enabled: true, currentPage: 87, pagesPerDay: 20 };
+    state.kahf = { weekKey: '2027-01-01', lastPage: 293, completed: false };
+    const fri = new Date(2027, 0, 1, 13, 0);
+    recordKahfPageVisit(state.kahf, 297, fri);
+    const mid = { kahfPage: state.kahf.lastPage, kahfDone: state.kahf.completed, rwPage: state.readingWird.currentPage };
+    const fin = recordKahfPageVisit(state.kahf, 304, fri);
+    return { mid, endPage: state.kahf.lastPage, endDone: state.kahf.completed, justCompleted: fin.justCompleted, rwPageAfter: state.readingWird.currentPage };
+  })()`);
+  assert.equal(indepRes.mid.kahfPage, 297);
+  assert.equal(indepRes.mid.kahfDone, false);
+  assert.equal(indepRes.mid.rwPage, 87);
+  assert.equal(indepRes.endPage, 304);
+  assert.equal(indepRes.endDone, true);
+  assert.equal(indepRes.justCompleted, true);
+  assert.equal(indepRes.rwPageAfter, 87);
+
+  // 4. Legacy JSON backup without kahf imports cleanly with safe defaults
+  const legacyKahf = run(`(() => {
+    const san = sanitizeBackup({
+      pages: { 1: { status: 'mastered', note: '', lastReviewed: '2026-12-01' } },
+      readingWird: { enabled: true, mode: 'pages', pagesPerDay: 10, currentPage: 55 }
+    });
+    return { kahf: san.kahf, rwPage: san.readingWird.currentPage };
+  })()`);
+  assert.deepEqual(legacyKahf.kahf, { weekKey: null, lastPage: 293, completed: false });
+  assert.equal(legacyKahf.rwPage, 55);
+
+  // 5. Splash screen, Tab 5 Fatir 35:32 dataset hydration, and Kahf session bar markup/CSS present
+  assert.ok(indexHtml.includes('id="appSplash"'), '#appSplash overlay missing');
+  assert.ok(indexHtml.includes('﴿ثُمَّ أَوْرَثْنَا الْكِتَابَ الَّذِينَ اصْطَفَيْنَا مِنْ عِبَادِنَا﴾'), 'Splash verse missing');
+  assert.ok(indexHtml.includes('id="moreFooterVerseText"') && indexHtml.includes('id="moreFooterVersion"'), 'Tab 5 Fatir 35:32 footer missing');
+  assert.equal((indexHtml.match(/id="moreFooterVerse"/g) || []).length, 1, '#moreFooterVerse must appear exactly once (only inside Tab 5)');
+  assert.ok(indexHtml.includes('id="kahfSessionBar"'), '#kahfSessionBar missing');
+  assert.ok(mainSrc.includes('async function hydrateMoreFooterVerse()') && mainSrc.includes("pages?.['438']"), 'Fatir 35:32 must hydrate from bundled Quran dataset p.438');
+  assert.ok(cssSrc.includes('.app-splash') && cssSrc.includes('#071A15') && cssSrc.includes('#FAF9F6'), 'Splash Light/Dark theme tokens missing');
+});

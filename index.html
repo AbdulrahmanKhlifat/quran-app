@@ -39,9 +39,34 @@
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icon.png" />
   <link rel="apple-touch-icon" href="assets/icon.png" />
   <link rel="stylesheet" href="css/styles.css" />
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('miqyas_hifz_v3');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          var th = parsed && parsed.settings && parsed.settings.theme === 'dark' ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-theme', th);
+        }
+        if (sessionStorage.getItem('atqin_splash_shown') === '1') {
+          document.documentElement.classList.add('splash-skip');
+        }
+      } catch (e) {}
+    })();
+  </script>
 </head>
 
 <body>
+  <!-- Calm Cold-Launch Splash Overlay (once per session) -->
+  <div class="app-splash" id="appSplash" role="presentation" aria-hidden="true">
+    <div class="app-splash-inner">
+      <img src="assets/icon.png" alt="" class="app-splash-logo" width="68" height="68" decoding="sync" />
+      <div class="app-splash-wordmark">أتقن</div>
+      <div class="app-splash-verse" lang="ar">﴿ثُمَّ أَوْرَثْنَا الْكِتَابَ الَّذِينَ اصْطَفَيْنَا مِنْ عِبَادِنَا﴾</div>
+      <div class="app-splash-ref">سورة فاطر · ٣٢</div>
+    </div>
+  </div>
+
   <a class="skip-link" href="#mainContent">تخطّي إلى المحتوى الرئيسي</a>
 
   <!-- Demo Mode Active Strip -->
@@ -776,6 +801,16 @@
             </div>
           </div>
 
+          <!-- Slim Friday Surah Al-Kahf Pill Bar (independent of daily Reading Wird) -->
+          <div class="reading-wird-session-bar kahf-session-bar" id="kahfSessionBar" style="display:none;" role="region"
+            aria-label="جلسة سورة الكهف">
+            <span class="rw-session-label" id="kahfSessionLabel">سورة الكهف: ص 293 (1 / 12)</span>
+            <div class="rw-session-actions">
+              <button type="button" class="btn btn-primary btn-sm" onclick="completeKahfFriday()">✓ أتممتها</button>
+              <button type="button" class="wird-link-btn" onclick="endKahfSession(true)">إنهاء</button>
+            </div>
+          </div>
+
           <!-- Minimal Multi-Page Bottom Navigation (shown only in Listener Mode) -->
           <div class="listener-bottom-nav" id="listenerBottomNav" style="display:none;">
             <button type="button" class="btn btn-outline btn-sm" id="listenerPrevBtn" onclick="navigateListenerPage(-1)"
@@ -1410,7 +1445,7 @@
               <div class="more-about-name">أتقن</div>
               <div class="more-about-tagline">رفيقك في رحلة إتقان القرآن</div>
               <button type="button" class="more-version-pill" id="aboutVersionPill" onclick="checkForAppUpdates()"
-                title="اضغط للتحقق من وجود تحديثات">الإصدار v83</button>
+                title="اضغط للتحقق من وجود تحديثات">الإصدار v84</button>
             </div>
           </div>
 
@@ -1485,6 +1520,13 @@
               <span>Facebook</span>
             </a>
           </div>
+        </div>
+
+        <!-- Serene Quranic Footer Verse (Full Fatir 35:32 from local Quran dataset) -->
+        <div class="more-footer-verse" id="moreFooterVerse" aria-label="آية كريمة من سورة فاطر">
+          <div class="more-footer-verse-text" id="moreFooterVerseText" lang="ar"></div>
+          <div class="more-footer-verse-ref">سورة فاطر · ٣٢</div>
+          <div class="more-footer-version" id="moreFooterVersion">أتقن · الإصدار v84</div>
         </div>
       </div>
     </section>
@@ -2144,7 +2186,7 @@
             <div class="more-sheet-row" id="appUpdateRow">
               <div class="more-sheet-row-info">
                 <div class="more-sheet-row-title">إصدار التطبيق</div>
-                <span class="tag" id="appVersionBadge" dir="ltr">v83</span>
+                <span class="tag" id="appVersionBadge" dir="ltr">v84</span>
               </div>
               <button type="button" class="btn btn-outline btn-sm" id="checkUpdatesBtn"
                 onclick="checkForAppUpdates()">التحقق من وجود تحديثات</button>

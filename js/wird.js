@@ -16,6 +16,10 @@ import {
   sanitizeReadingWird,
   sanitizeReviewSpreadPlan,
   defaultReadingWird,
+  KAHF_START_PAGE,
+  KAHF_END_PAGE,
+  KAHF_TOTAL_PAGES,
+  defaultKahfState,
   getSurahsForPage,
   getSurahName,
   pageLabel,
@@ -523,6 +527,7 @@ export function syncWirdSessionBar() {
 
 export function startWirdSession(startPage = null) {
   if (readingSession.active) endReadingWirdSession(false);
+  if (kahfSession.active) endKahfSession(false);
   const summary = getTodayReviewSummary();
   if (!summary.queue.length && !isPageNumber(Number(startPage))) {
     return wirdDeps.showToast('لا توجد صفحات مستحقة للورد الآن');
@@ -1574,11 +1579,13 @@ export function renderReadingWird() {
   const host = document.getElementById('wirdPanelReading');
   if (!host) return;
   const rw = ensureReadingWirdState();
+  const kahfHtml = buildKahfCardHtml(new Date());
 
   if (!rw.enabled) {
     _rwDraftMode = _rwDraftMode || rw.mode || 'pages';
     _rwDraftStartPage = isPageNumber(_rwDraftStartPage) ? _rwDraftStartPage : (rw.currentPage || 1);
     host.innerHTML = `
+      ${kahfHtml}
       <div class="card rw-setup-card">
         <div class="rw-setup-head">
           <h3>ابدأ ورد التلاوة اليومي</h3>
@@ -1618,6 +1625,7 @@ export function renderReadingWird() {
   ` : '';
 
   host.innerHTML = `
+    ${kahfHtml}
     ${celebrateHtml}
     <div class="card wird-hero-card rw-hero-card">
       <div class="wird-hero-top">
@@ -1702,6 +1710,7 @@ export function startReadingWirdSession() {
   const rw = ensureReadingWirdState();
   if (!rw.enabled) return;
   if (wirdSession.active) endWirdSession(false);
+  if (kahfSession.active) endKahfSession(false);
 
   const sum = getReadingWirdSummary(rw, todayStr());
   readingSession = {
@@ -1755,4 +1764,200 @@ export function endReadingWirdSession(showMsg = false) {
   wirdDeps.fitMushafToViewport(true);
   if (_activeWirdSubTab === 'reading') renderReadingWird();
   if (showMsg) wirdDeps.showToast('تم إنهاء جلسة ورد القراءة');
+}
+
+// ========================
+// 9. FRIDAY-ONLY SURAH AL-KAHF CARD & INDEPENDENT BOOKMARK (p.293–304)
+// ========================
+export let kahfSession = {
+  active: false,
+  celebrated: false
+};
+
+export function isKahfFridayWindow(dateObj = new Date()) {
+  const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+  if (Number.isNaN(d.getTime())) return false;
+  const day = d.getDay(); // 0=Sun .. 4=Thu, 5=Fri, 6=Sat
+  if (day === 5) return true;
+  if (day === 4 && d.getHours() >= 18) return true;
+  return false;
+}
+
+export function getKahfFridayWeekKey(dateObj = new Date()) {
+  const d = dateObj instanceof Date ? new Date(dateObj.getTime()) : new Date(dateObj);
+  if (Number.isNaN(d.getTime())) return todayStr();
+  if (d.getDay() === 4 && d.getHours() >= 18) {
+    d.setDate(d.getDate() + 1);
+  }
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function ensureKahfState(dateObj = new Date()) {
+  if (!state.kahf || typeof state.kahf !== 'object') {
+    state.kahf = defaultKahfState();
+  }
+  const kf = state.kahf;
+  const targetWeek = getKahfFridayWeekKey(dateObj);
+  if (isKahfFridayWindow(dateObj) && kf.weekKey !== targetWeek) {
+    kf.weekKey = targetWeek;
+    kf.lastPage = KAHF_START_PAGE;
+    kf.completed = false;
+  }
+  kf.lastPage = clampSettingInt(kf.lastPage, KAHF_START_PAGE, KAHF_END_PAGE, KAHF_START_PAGE);
+  kf.completed = Boolean(kf.completed);
+  return kf;
+}
+
+export function recordKahfPageVisit(kf, pageNum, dateObj = new Date()) {
+  const p = Number(pageNum);
+  if (!kf || !Number.isInteger(p) || p < KAHF_START_PAGE || p > KAHF_END_PAGE) {
+    return { updated: false, justCompleted: false };
+  }
+  const targetWeek = getKahfFridayWeekKey(dateObj);
+  if (kf.weekKey !== targetWeek) {
+    kf.weekKey = targetWeek;
+    kf.lastPage = KAHF_START_PAGE;
+    kf.completed = false;
+  }
+  const prevPage = kf.lastPage;
+  const prevDone = kf.completed;
+  kf.lastPage = p;
+  if (p >= KAHF_END_PAGE) {
+    kf.completed = true;
+  }
+  return {
+    updated: kf.lastPage !== prevPage || kf.completed !== prevDone,
+    justCompleted: !prevDone && kf.completed
+  };
+}
+
+export function buildKahfCardHtml(dateObj = new Date()) {
+  if (!isKahfFridayWindow(dateObj)) return '';
+  const kf = ensureKahfState(dateObj);
+
+  if (kf.completed) {
+    return `
+      <div class="kahf-done-badge" id="kahfFridayCard" role="region" aria-label="سورة الكهف يوم الجمعة">
+        <span class="kahf-done-text">✓ أتممت سورة الكهف لهذه الجمعة</span>
+        <button type="button" class="kahf-reopen-btn" id="kahfReopenBtn" onclick="startKahfSession(true)">إعادة فتح</button>
+      </div>
+    `;
+  }
+
+  const started = kf.lastPage > KAHF_START_PAGE;
+  const pagesRead = started ? (kf.lastPage - KAHF_START_PAGE + 1) : 0;
+  const pct = started ? Math.min(100, Math.round((pagesRead / KAHF_TOTAL_PAGES) * 100)) : 0;
+  const progressLabel = started ? `${pagesRead} / ${KAHF_TOTAL_PAGES} صفحة` : `${KAHF_TOTAL_PAGES} صفحة`;
+  const primaryLabel = started ? `أكمل من ص ${kf.lastPage}` : 'اقرأ سورة الكهف';
+
+  return `
+    <div class="card kahf-friday-card" id="kahfFridayCard" role="region" aria-label="سورة الكهف يوم الجمعة">
+      <div class="kahf-card-head">
+        <div class="kahf-card-title-wrap">
+          <div class="kahf-card-title">سورة الكهف — نورٌ ما بين الجمعتين</div>
+          <div class="kahf-card-meta">ص ${KAHF_START_PAGE} – ${KAHF_END_PAGE} · ${progressLabel}</div>
+        </div>
+      </div>
+      ${started ? `
+        <div class="kahf-progress-track" aria-hidden="true">
+          <div class="kahf-progress-fill" style="width:${pct}%"></div>
+        </div>
+      ` : ''}
+      <div class="kahf-card-actions">
+        <button type="button" class="btn btn-primary btn-sm kahf-read-btn" id="kahfStartBtn" onclick="startKahfSession(false)">
+          ${primaryLabel}
+        </button>
+        <button type="button" class="btn btn-outline btn-sm kahf-complete-btn" id="kahfCompleteBtn" onclick="completeKahfFriday()">
+          ✓ أتممتها
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+export function syncKahfSessionBar() {
+  const bar = document.getElementById('kahfSessionBar');
+  document.body?.classList?.toggle('kahf-session-active', Boolean(kahfSession.active));
+  if (!bar) return;
+
+  if (!kahfSession.active) {
+    bar.style.display = 'none';
+    return;
+  }
+
+  const kf = ensureKahfState(new Date());
+  const curP = clampSettingInt(wirdDeps.getReaderPage() || kf.lastPage, KAHF_START_PAGE, KAHF_END_PAGE, kf.lastPage);
+  const lbl = document.getElementById('kahfSessionLabel');
+  if (lbl) {
+    const step = curP - KAHF_START_PAGE + 1;
+    lbl.textContent = `سورة الكهف: ص ${curP} (${step} / ${KAHF_TOTAL_PAGES})`;
+  }
+  bar.style.display = 'flex';
+}
+
+export function startKahfSession(reopenFromStart = false) {
+  const kf = ensureKahfState(new Date());
+  if (wirdSession.active) endWirdSession(false);
+  if (readingSession.active) endReadingWirdSession(false);
+
+  const targetPage = reopenFromStart ? KAHF_START_PAGE : kf.lastPage;
+  if (reopenFromStart) {
+    kf.lastPage = KAHF_START_PAGE;
+    kf.completed = false;
+    saveState(false);
+  }
+  kahfSession = {
+    active: true,
+    celebrated: Boolean(kf.completed)
+  };
+  wirdDeps.haptic(10);
+  syncKahfSessionBar();
+  wirdDeps.openPageReader(targetPage, null, 0);
+  syncKahfSessionBar();
+  wirdDeps.syncMobileFloatingHud();
+  wirdDeps.fitMushafToViewport(true);
+}
+
+export function onKahfSessionPageVisited(newPage) {
+  if (!kahfSession.active) return;
+  const p = Number(newPage);
+  if (!Number.isInteger(p) || p < KAHF_START_PAGE || p > KAHF_END_PAGE) {
+    endKahfSession(false);
+    return;
+  }
+  const kf = ensureKahfState(new Date());
+  const res = recordKahfPageVisit(kf, p, new Date());
+  if (res.updated) saveState(false);
+  if (res.justCompleted && !kahfSession.celebrated) {
+    kahfSession.celebrated = true;
+    wirdDeps.haptic(12);
+    wirdDeps.showToast('تقبل الله! أتممت سورة الكهف لهذه الجمعة ✓');
+  }
+  syncKahfSessionBar();
+}
+
+export function completeKahfFriday() {
+  const kf = ensureKahfState(new Date());
+  const before = JSON.stringify(state);
+  kf.weekKey = getKahfFridayWeekKey(new Date());
+  kf.lastPage = KAHF_END_PAGE;
+  kf.completed = true;
+  if (kahfSession.active) endKahfSession(false);
+  saveState();
+  renderReadingWird();
+  wirdDeps.haptic(12);
+  wirdDeps.toastWithUndo('تقبل الله! أتممت سورة الكهف لهذه الجمعة ✓', before);
+}
+
+export function endKahfSession(showMsg = false) {
+  if (!kahfSession.active) return;
+  kahfSession.active = false;
+  syncKahfSessionBar();
+  wirdDeps.syncMobileFloatingHud();
+  wirdDeps.fitMushafToViewport(true);
+  if (_activeWirdSubTab === 'reading') renderReadingWird();
+  if (showMsg) wirdDeps.showToast('تم حفظ موضعك في سورة الكهف');
 }

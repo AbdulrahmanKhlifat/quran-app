@@ -102,11 +102,15 @@ import {
 import {
   wirdSession,
   readingSession,
+  kahfSession,
   findNextUncompletedWirdIndex,
   syncWirdSessionBar,
   syncReadingWirdSessionBar,
+  syncKahfSessionBar,
   onReadingSessionPageVisited,
-  endReadingWirdSession
+  onKahfSessionPageVisited,
+  endReadingWirdSession,
+  endKahfSession
 } from './wird.js';
 
 import {
@@ -241,7 +245,7 @@ export function syncReaderReturnBar() {
   const chip = document.getElementById('readerReturnChip');
   if (!bar || !chip) return;
   const prevDisplay = bar.style.display;
-  if (readerReturnOrigin && getActiveTabName() === 'mushaf' && !(wirdSession && wirdSession.active) && !(readingSession && readingSession.active)) {
+  if (readerReturnOrigin && getActiveTabName() === 'mushaf' && !(wirdSession && wirdSession.active) && !(readingSession && readingSession.active) && !(kahfSession && kahfSession.active)) {
     chip.textContent = `← ${readerReturnOrigin.label}`;
     bar.style.display = 'flex';
   } else {
@@ -1292,6 +1296,7 @@ export function fitMushafToViewport(forceRecalc = false) {
     radarOn ? 'rd' : '',
     listenerSession.active ? 'lst' : '',
     readingSession.active ? 'rw' : '',
+    kahfSession.active ? 'kf' : '',
     mutVisible ? (readerMutExpanded ? 'mutX' : 'mut') : '',
     isDemoMode ? 'demo' : '',
     mushafFocusMode ? 'hudHidden' : 'hudShown'
@@ -1366,7 +1371,9 @@ export function fitMushafToViewport(forceRecalc = false) {
       safeBottomLimit = runFootRect.top - 6;
     }
   } else {
-    const rwBarEl = readingSession.active ? document.getElementById('readingWirdSessionBar') : null;
+    const rwBarEl = readingSession.active
+      ? document.getElementById('readingWirdSessionBar')
+      : (kahfSession.active ? document.getElementById('kahfSessionBar') : null);
     const rwBarRect = (rwBarEl && rwBarEl.style.display !== 'none') ? rwBarEl.getBoundingClientRect() : null;
     if (rwBarRect && rwBarRect.height > 0 && rwBarRect.top > 100) {
       safeBottomLimit = Math.min(safeBottomLimit, rwBarRect.top - 4);
@@ -2147,6 +2154,7 @@ export async function openPageReader(pageNum, highlightAyahKey = null, slideDir 
   readerAyahs = ayahs;
   syncReaderHeader();
   if (readingSession.active) onReadingSessionPageVisited(currentReqPage);
+  if (kahfSession.active) onKahfSessionPageVisited(currentReqPage);
   if (audioState.barOpen) syncAudioRangeSelectors(false);
   if (readerTajweedMode) {
     loadTajweedForCurrentPage(true);
@@ -2250,6 +2258,7 @@ export function syncReaderHeader() {
   if (nb) nb.disabled = readerPage >= 604;
   syncWirdSessionBar();
   syncReadingWirdSessionBar();
+  syncKahfSessionBar();
   syncMobileFloatingHud();
 }
 
@@ -2495,6 +2504,7 @@ export function startListenerMode() {
   if (readerToolsOpen) closeReaderToolsSheet();
   if (readerMobileTray) closeMobileReaderTray();
   if (readingSession.active) endReadingWirdSession(false);
+  if (kahfSession.active) endKahfSession(false);
   listenerSession = createListenerSessionState(readerPage);
   document.getElementById('mushafReaderWorkspace')?.classList.add('listener-active');
   document.body?.classList?.add('listener-fullscreen');
