@@ -2237,12 +2237,17 @@ test('v84 refinements: Splash screen, Fatir 35:32 Tab 5 footer & Friday Surah Al
     const fri = new Date(2027, 0, 1, 13, 0);
     recordKahfPageVisit(state.kahf, 297, fri);
     const mid = { kahfPage: state.kahf.lastPage, kahfDone: state.kahf.completed, rwPage: state.readingWird.currentPage };
-    const fin = recordKahfPageVisit(state.kahf, 304, fri);
-    return { mid, endPage: state.kahf.lastPage, endDone: state.kahf.completed, justCompleted: fin.justCompleted, rwPageAfter: state.readingWird.currentPage };
+    const on304 = recordKahfPageVisit(state.kahf, 304, fri);
+    const at304 = { kahfPage: state.kahf.lastPage, kahfDone: state.kahf.completed, justCompleted: on304.justCompleted };
+    const past304 = recordKahfPageVisit(state.kahf, 305, fri, { fromPage: 304 });
+    return { mid, at304, endPage: state.kahf.lastPage, endDone: state.kahf.completed, justCompleted: past304.justCompleted, rwPageAfter: state.readingWird.currentPage };
   })()`);
   assert.equal(indepRes.mid.kahfPage, 297);
   assert.equal(indepRes.mid.kahfDone, false);
   assert.equal(indepRes.mid.rwPage, 87);
+  assert.equal(indepRes.at304.kahfPage, 304);
+  assert.equal(indepRes.at304.kahfDone, false);
+  assert.equal(indepRes.at304.justCompleted, false);
   assert.equal(indepRes.endPage, 304);
   assert.equal(indepRes.endDone, true);
   assert.equal(indepRes.justCompleted, true);
@@ -2313,4 +2318,96 @@ test('iOS WebKit Mushaf fixes: CoreText tanween, QCF V2 ArrayBuffer/TTF loader, 
   assert.ok(mushafSrc.includes('document.fonts.ready.then('), 'Mushaf must re-fit after bundled web fonts finish swapping in');
   assert.ok(mushafSrc.includes('isLineWrappedOrOverflowing('), '15-line Auto-Fit must use Range-backed wrap detection');
   assert.ok(swSrc.includes('woff2\\/p\\d+\\.woff2|ttf\\/p\\d+\\.ttf') && swSrc.includes("fetch(url.href, { mode: 'cors', credentials: 'omit' })"), 'SW must cache both woff2 & ttf with clean CORS fetch');
+});
+
+test('Friday Surah Al-Kahf completion & Undo flow: no premature 304 auto-complete, no duplicate toast, strict Undo revert (v87)', () => {
+  const { run } = loadApp();
+
+  const res = run(`(() => {
+    const toasts = [];
+    let currentReaderP = 304;
+    initWirdModule({
+      getReaderPage: () => currentReaderP,
+      showToast: (msg, undoFn) => { toasts.push({ msg, hasUndo: typeof undoFn === 'function', undoFn }); },
+      syncMobileFloatingHud: () => {},
+      fitMushafToViewport: () => {},
+      haptic: () => {}
+    });
+
+    // 1. Landing on p.304 updates kahf.lastPage = 304 while keeping kahf.completed === false
+    state.kahf = { weekKey: getKahfFridayWeekKey(new Date()), lastPage: 303, completed: false };
+    kahfSession.active = true;
+    kahfSession.celebrated = false;
+    kahfSession.lastVisitedPage = 303;
+    onKahfSessionPageVisited(304);
+    const afterLanding304 = {
+      lastPage: state.kahf.lastPage,
+      completed: state.kahf.completed,
+      sessionActive: kahfSession.active,
+      toastCount: toasts.length
+    };
+
+    // 2. Explicit completion sets completed = true and fires ONE toast with Undo; second call is a no-op
+    const firstComplete = completeKahfFriday();
+    const afterComplete = {
+      firstComplete,
+      completed: state.kahf.completed,
+      lastPage: state.kahf.lastPage,
+      sessionActive: kahfSession.active,
+      toastCount: toasts.length,
+      hasUndo: toasts[0]?.hasUndo === true,
+      savedCompleted: JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')?.kahf?.completed
+    };
+    const secondComplete = completeKahfFriday();
+    const toastCountAfterDuplicate = toasts.length;
+
+    // 3. Invoking Undo strictly reverts kahf.completed = false, restores lastPage = 304, persists it & restores session bar
+    toasts[0].undoFn();
+    const persistedAfterUndo = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')?.kahf || null;
+    const afterUndo = {
+      completed: state.kahf.completed,
+      lastPage: state.kahf.lastPage,
+      sessionActive: kahfSession.active,
+      persistedCompleted: persistedAfterUndo?.completed,
+      persistedLastPage: persistedAfterUndo?.lastPage
+    };
+
+    // 4. Turning PAST p.304 -> p.305 completes once with Undo
+    currentReaderP = 305;
+    onKahfSessionPageVisited(305);
+    const afterPast304 = {
+      completed: state.kahf.completed,
+      lastPage: state.kahf.lastPage,
+      sessionActive: kahfSession.active,
+      lastToastHasUndo: toasts[toasts.length - 1]?.hasUndo === true
+    };
+
+    return { afterLanding304, afterComplete, secondComplete, toastCountAfterDuplicate, afterUndo, afterPast304 };
+  })()`);
+
+  assert.equal(res.afterLanding304.lastPage, 304);
+  assert.equal(res.afterLanding304.completed, false);
+  assert.equal(res.afterLanding304.sessionActive, true);
+  assert.equal(res.afterLanding304.toastCount, 0);
+
+  assert.equal(res.afterComplete.firstComplete, true);
+  assert.equal(res.afterComplete.completed, true);
+  assert.equal(res.afterComplete.lastPage, 304);
+  assert.equal(res.afterComplete.sessionActive, false);
+  assert.equal(res.afterComplete.toastCount, 1);
+  assert.equal(res.afterComplete.hasUndo, true);
+  assert.equal(res.afterComplete.savedCompleted, true);
+  assert.equal(res.secondComplete, false);
+  assert.equal(res.toastCountAfterDuplicate, 1);
+
+  assert.equal(res.afterUndo.completed, false);
+  assert.equal(res.afterUndo.lastPage, 304);
+  assert.equal(res.afterUndo.sessionActive, true);
+  assert.equal(res.afterUndo.persistedCompleted, false);
+  assert.equal(res.afterUndo.persistedLastPage, 304);
+
+  assert.equal(res.afterPast304.completed, true);
+  assert.equal(res.afterPast304.lastPage, 304);
+  assert.equal(res.afterPast304.sessionActive, false);
+  assert.equal(res.afterPast304.lastToastHasUndo, true);
 });
