@@ -1747,11 +1747,14 @@ test('PWA auto-update architecture: separated caches, network-first app shell, S
   const stateSrc = fs.readFileSync(path.join(root, 'js/state.js'), 'utf8');
   const htmlSrc = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
-  // 1. Version stays synced between sw.js, js/state.js, and index.html badge
+  // 1. Version stays synced between sw.js, js/state.js, and index.html badge (Semantic Versioning)
   const swVer = swSrc.match(/const APP_VERSION = '([^']+)'/)?.[1];
   const stVer = stateSrc.match(/export const APP_VERSION = '([^']+)'/)?.[1];
   assert.ok(swVer && swVer === stVer, `sw.js (${swVer}) and js/state.js (${stVer}) APP_VERSION must match`);
+  assert.ok(/^\d+\.\d+\.\d+$/.test(swVer), `APP_VERSION (${swVer}) must follow Semantic Versioning (X.Y.Z)`);
+  assert.ok(stateSrc.includes("export const STORAGE_KEY = 'miqyas_hifz_v3';"), 'STORAGE_KEY must stay miqyas_hifz_v3 to preserve user data');
   assert.ok(htmlSrc.includes(`id="appVersionBadge"`), 'index.html missing #appVersionBadge');
+  assert.ok(htmlSrc.includes(`أتقن · الإصدار ${swVer}`), 'index.html footer version badge must match APP_VERSION');
   assert.ok(htmlSrc.includes('onclick="checkForAppUpdates()"'), 'index.html missing checkForAppUpdates button');
 
   // 2. sw.js separates APP_CACHE, STATIC_MEDIA_CACHE, AUDIO_OFFLINE_CACHE, and QCF_FONT_CACHE

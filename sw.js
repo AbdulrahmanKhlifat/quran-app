@@ -1,4 +1,4 @@
-const APP_VERSION = 'v87';
+const APP_VERSION = '1.0.0';
 const APP_CACHE = `atqin-app-${APP_VERSION}`;
 const STATIC_MEDIA_CACHE = 'atqin-media-v1';
 const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
