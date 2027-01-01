@@ -614,19 +614,7 @@ export async function jumpToReadingRibbon() {
   const r = state?.readingRibbon;
   if (!r || !isPageNumber(Number(r.page))) return;
   if (!isDesktopDrawerMode() && mushafDrawerOpen) closeMushafDrawer();
-  await openPageReader(r.page, null, 0);
-  requestAnimationFrame(() => {
-    const escapedKey = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(r.ayahKey) : r.ayahKey;
-    const els = document.querySelectorAll(`#mushafSheet .ayah-span[data-key="${escapedKey}"]`);
-    if (els.length) {
-      els[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
-      els.forEach(el => {
-        el.classList.remove('ribbon-pulse');
-        void el.offsetWidth;
-        el.classList.add('ribbon-pulse');
-      });
-    }
-  });
+  await openPageReader(r.page, r.ayahKey || null, 0);
 }
 
 export function buildDrawerRowInnerHtml(item, type, bmMap) {
@@ -2018,7 +2006,71 @@ export async function loadMutComparePage(pageNum, targetId, highlightKey = '') {
 
 let _slideAnimParity = false;
 
+const AYAH_JUMP_HIGHLIGHT_MS = 3000;
+let _ayahJumpHighlightKey = null;
+let _ayahJumpHighlightPage = null;
+let _ayahJumpHighlightStartedAt = 0;
+let _ayahJumpHighlightTimer = null;
+
+export function clearAyahJumpHighlight() {
+  if (_ayahJumpHighlightTimer) {
+    clearTimeout(_ayahJumpHighlightTimer);
+    _ayahJumpHighlightTimer = null;
+  }
+  _ayahJumpHighlightKey = null;
+  _ayahJumpHighlightPage = null;
+  _ayahJumpHighlightStartedAt = 0;
+  if (typeof document !== 'undefined') {
+    document.querySelectorAll('#mushafSheet .ayah-span.ayah-jump-highlight').forEach(el => {
+      el.classList.remove('ayah-jump-highlight');
+      el.style.removeProperty('--jump-hl-delay');
+    });
+  }
+}
+
+export function applyActiveAyahJumpHighlightToDom(scrollIfNeeded = false) {
+  if (!_ayahJumpHighlightKey || _ayahJumpHighlightPage !== readerPage) return false;
+  const elapsed = Date.now() - _ayahJumpHighlightStartedAt;
+  if (elapsed >= AYAH_JUMP_HIGHLIGHT_MS) {
+    clearAyahJumpHighlight();
+    return false;
+  }
+  if (typeof document === 'undefined') return false;
+  const escapedKey = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(_ayahJumpHighlightKey) : _ayahJumpHighlightKey;
+  const els = document.querySelectorAll(`#mushafSheet .ayah-span[data-key="${escapedKey}"]`);
+  if (!els.length) return false;
+  const delayCss = elapsed > 40 ? `-${elapsed}ms` : '0ms';
+  els.forEach(el => {
+    el.style.setProperty('--jump-hl-delay', delayCss);
+    el.classList.add('ayah-jump-highlight');
+  });
+  if (scrollIfNeeded) {
+    const body = document.getElementById('readerBody');
+    if (isDesktopDrawerMode() || (body && body.scrollHeight > body.clientHeight + 2)) {
+      els[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+  return true;
+}
+
+export function triggerAyahJumpHighlight(ayahKey, pageNum = readerPage) {
+  clearAyahJumpHighlight();
+  const key = String(ayahKey || '').trim();
+  if (!key) return;
+  _ayahJumpHighlightKey = key;
+  _ayahJumpHighlightPage = Number(pageNum) || readerPage;
+  _ayahJumpHighlightStartedAt = Date.now();
+  const applied = applyActiveAyahJumpHighlightToDom(true);
+  if (!applied && typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => applyActiveAyahJumpHighlightToDom(true));
+  }
+  _ayahJumpHighlightTimer = setTimeout(() => {
+    clearAyahJumpHighlight();
+  }, AYAH_JUMP_HIGHLIGHT_MS + 60);
+}
+
 export async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0) {
+  clearAyahJumpHighlight();
   if (audioState && audioState.playing) stopAudioPlayback();
   if (listenerSession && listenerSession.active) resetListenerSessionState();
 
@@ -2038,7 +2090,7 @@ export async function openPageReader(pageNum, highlightAyahKey = null, slideDir 
   }
 
   if (!isDemoMode) saveLastReadPage(readerPage);
-  readerSelectedKey = highlightAyahKey;
+  readerSelectedKey = null;
   setReaderActiveTjRule(null);
   readerMaskMode = false;
   readerRevealStage = Object.create(null);
@@ -2110,7 +2162,7 @@ export async function openPageReader(pageNum, highlightAyahKey = null, slideDir 
       : (_slideAnimParity ? 'slide-prev-a' : 'slide-prev-b');
     sheet.classList.add(cls);
   }
-  if (highlightAyahKey) selectReaderAyah(highlightAyahKey);
+  if (highlightAyahKey) triggerAyahJumpHighlight(highlightAyahKey, currentReqPage);
 
   // Lightweight pre-hydration of adjacent pages in memory (no DOM/reflow)
   if (currentReqPage < 604) {
@@ -2292,6 +2344,7 @@ export function closeReaderSheets() {
 
 
 export function toggleReaderMask() {
+  clearAyahJumpHighlight();
   readerMaskMode = !readerMaskMode;
   readerRevealStage = Object.create(null);
   if (readerMaskMode) closeTajweedExplain();
@@ -2426,6 +2479,7 @@ export function startListenerMode() {
     showToast('انتظر تحميل آيات الصفحة أولاً');
     return;
   }
+  clearAyahJumpHighlight();
   stopAudioPlayback();
   audioState.barOpen = false;
   readerMaskMode = false;
@@ -3228,6 +3282,7 @@ export function renderReaderSheet() {
         sheet.classList.toggle('has-opening-page', readerPage === 1 || readerPage === 2);
         sheet.innerHTML = buildQcfV2SheetHtml(qcfLines, ayahMetaByKey, readerPage);
         fitMushafToViewport();
+        applyActiveAyahJumpHighlightToDom(false);
         return;
       }
       // Font not yet loaded: render UthmanicHafs fallback immediately (zero tofu boxes!) and upgrade cleanly on load
@@ -3255,6 +3310,7 @@ export function renderReaderSheet() {
     sheet.classList.toggle('has-opening-page', readerPage === 1 || readerPage === 2);
     sheet.innerHTML = build15LineSheetHtml(pageLines, ayahMeta);
     fitMushafToViewport();
+    applyActiveAyahJumpHighlightToDom(false);
     return;
   }
 
@@ -3294,10 +3350,12 @@ export function renderReaderSheet() {
 
   sheet.innerHTML = html;
   fitMushafToViewport();
+  applyActiveAyahJumpHighlightToDom(false);
 }
 
 export function handleReaderAyahClick(key, ev, fromKeyboard = false) {
   if (!fromKeyboard && Date.now() < _readerSuppressClickUntil) return;
+  clearAyahJumpHighlight();
   if (listenerSession.active) {
     resetListenerCancelConfirm();
     const ayahObj = findReaderAyahObj(key);
@@ -3394,6 +3452,7 @@ function updateActiveAyahHighlight(nextKey) {
 }
 
 export function selectReaderAyah(key, forcedReason = null, forcedTjType = '') {
+  clearAyahJumpHighlight();
   closeTajweedExplain();
   if (readerToolsOpen) closeReaderToolsSheet();
   if (!isDesktopDrawerMode() && readerMobileTray) closeMobileReaderTray();

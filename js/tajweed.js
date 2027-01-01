@@ -276,6 +276,7 @@ export function toggleTajweedFilterValue(currentVal, clickedGroup) {
 
 export function syncTajweedUI() {
   const btn = document.getElementById('btnTajweedToggle');
+  const toolsBtn = document.getElementById('toolsTajweedBtn');
   const bar = document.getElementById('tajweedBar');
   const note = document.getElementById('tajweedStatusNote');
   const sheet = document.getElementById('mushafSheet');
@@ -284,7 +285,13 @@ export function syncTajweedUI() {
 
   if (btn) {
     btn.classList.toggle('btn-tajweed-on', readerTajweedMode);
+    btn.setAttribute('aria-pressed', readerTajweedMode ? 'true' : 'false');
     btn.textContent = readerTajweedLoading ? 'تجويد...' : 'تجويد';
+  }
+  if (toolsBtn) {
+    toolsBtn.classList.toggle('btn-tajweed-on', readerTajweedMode);
+    toolsBtn.setAttribute('aria-pressed', readerTajweedMode ? 'true' : 'false');
+    toolsBtn.textContent = readerTajweedLoading ? 'تجويد...' : 'تجويد';
   }
   if (bar) bar.style.display = (readerTajweedMode && !tjDeps.getReaderMaskMode()) ? 'block' : 'none';
   if (note) {
@@ -341,8 +348,7 @@ export function toggleTajweedMode() {
   }
   tjDeps.haptic(8);
   readerTajweedMode = !readerTajweedMode;
-  readerActiveTjRule = null;
-  document.getElementById('tajweedExplainContainer').innerHTML = '';
+  closeTajweedExplain();
   if (readerTajweedMode) {
     if (readerTajweedMap) {
       syncTajweedUI();
@@ -354,6 +360,7 @@ export function toggleTajweedMode() {
     syncTajweedUI();
     tjDeps.renderReaderSheet();
   }
+  tjDeps.syncMobileFloatingHud();
 }
 
 export function setTajweedFilter(group) {

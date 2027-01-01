@@ -350,21 +350,5 @@ export async function renderDrawerAyahSearch(rawQ) {
 
 export async function jumpToSearchAyah(pageNum, ayahKey) {
   if (!searchDeps.isDesktopDrawerMode() && searchDeps.isMushafDrawerOpen()) searchDeps.closeMushafDrawer();
-  await searchDeps.openPageReader(pageNum, null, 0);
-  const applyPulse = () => {
-    const escapedKey = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(ayahKey) : ayahKey;
-    const els = document.querySelectorAll(`#mushafSheet .ayah-span[data-key="${escapedKey}"]`);
-    if (!els.length) return;
-    const body = document.getElementById('readerBody');
-    if (searchDeps.isDesktopDrawerMode() || (body && body.scrollHeight > body.clientHeight + 2)) {
-      els[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-    els.forEach(el => {
-      el.classList.remove('search-hit-pulse', 'ayah-search-pulse');
-      void el.offsetWidth;
-      el.classList.add('search-hit-pulse', 'ayah-search-pulse');
-    });
-    setTimeout(() => els.forEach(el => el.classList.remove('search-hit-pulse', 'ayah-search-pulse')), 2400);
-  };
-  requestAnimationFrame(() => requestAnimationFrame(applyPulse));
+  await searchDeps.openPageReader(pageNum, ayahKey || null, 0);
 }

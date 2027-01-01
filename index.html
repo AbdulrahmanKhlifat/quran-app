@@ -499,17 +499,29 @@
                 <span>اختر حكماً أو أكثر لإبرازه، واضغط على أي حرف ملوّن لشرحه</span>
                 <span id="tajweedStatusNote" style="color:var(--primary);"></span>
               </div>
-              <div class="tajweed-pills" id="tajweedFilterPills">
-                <button type="button" class="tajweed-pill active" data-tjf="all" aria-pressed="true"
-                  onclick="setTajweedFilter('all')">الكل</button>
-                <button type="button" class="tajweed-pill" data-tjf="ghunnah" aria-pressed="false"
-                  onclick="setTajweedFilter('ghunnah')"><i class="tj-dot tj-dot-ghunnah"></i>الغنة والإدغام</button>
-                <button type="button" class="tajweed-pill" data-tjf="ikhafa" aria-pressed="false"
-                  onclick="setTajweedFilter('ikhafa')"><i class="tj-dot tj-dot-ikhafa"></i>الإخفاء والإقلاب</button>
-                <button type="button" class="tajweed-pill" data-tjf="qalqalah" aria-pressed="false"
-                  onclick="setTajweedFilter('qalqalah')"><i class="tj-dot tj-dot-qalqalah"></i>القلقلة</button>
-                <button type="button" class="tajweed-pill" data-tjf="madd" aria-pressed="false"
-                  onclick="setTajweedFilter('madd')"><i class="tj-dot tj-dot-madd"></i>المدود</button>
+              <div class="tajweed-bar-row">
+                <div class="tajweed-pills" id="tajweedFilterPills">
+                  <button type="button" class="tajweed-pill active" data-tjf="all" aria-pressed="true"
+                    onclick="setTajweedFilter('all')">الكل</button>
+                  <button type="button" class="tajweed-pill" data-tjf="ghunnah" aria-pressed="false"
+                    onclick="setTajweedFilter('ghunnah')"><i class="tj-dot tj-dot-ghunnah"></i>الغنة والإدغام</button>
+                  <button type="button" class="tajweed-pill" data-tjf="ikhafa" aria-pressed="false"
+                    onclick="setTajweedFilter('ikhafa')"><i class="tj-dot tj-dot-ikhafa"></i>الإخفاء والإقلاب</button>
+                  <button type="button" class="tajweed-pill" data-tjf="qalqalah" aria-pressed="false"
+                    onclick="setTajweedFilter('qalqalah')"><i class="tj-dot tj-dot-qalqalah"></i>القلقلة</button>
+                  <button type="button" class="tajweed-pill" data-tjf="madd" aria-pressed="false"
+                    onclick="setTajweedFilter('madd')"><i class="tj-dot tj-dot-madd"></i>المدود</button>
+                </div>
+                <div class="tajweed-close-slot">
+                  <button type="button" class="tajweed-close-btn" id="btnCloseTajweedBar"
+                    onclick="toggleTajweedMode()" aria-label="إغلاق وضع التجويد" title="إغلاق وضع التجويد">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+                      <line x1="18" y1="6" x2="6" y2="18" />
+                      <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1398,7 +1410,7 @@
               <div class="more-about-name">أتقن</div>
               <div class="more-about-tagline">رفيقك في رحلة إتقان القرآن</div>
               <button type="button" class="more-version-pill" id="aboutVersionPill" onclick="checkForAppUpdates()"
-                title="اضغط للتحقق من وجود تحديثات">الإصدار v82</button>
+                title="اضغط للتحقق من وجود تحديثات">الإصدار v83</button>
             </div>
           </div>
 
@@ -2132,7 +2144,7 @@
             <div class="more-sheet-row" id="appUpdateRow">
               <div class="more-sheet-row-info">
                 <div class="more-sheet-row-title">إصدار التطبيق</div>
-                <span class="tag" id="appVersionBadge" dir="ltr">v82</span>
+                <span class="tag" id="appVersionBadge" dir="ltr">v83</span>
               </div>
               <button type="button" class="btn btn-outline btn-sm" id="checkUpdatesBtn"
                 onclick="checkForAppUpdates()">التحقق من وجود تحديثات</button>

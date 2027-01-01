@@ -2146,3 +2146,40 @@ test('Tab 2 «التدبر والعمل» engine: strictly 89 divine calls class
   assert.equal(legacyRes.tdHistLen, 0);
   assert.equal(legacyRes.tdMood, 'anxiety');
 });
+
+test('Tab 1 UX refinements: 3-second target Ayah jump highlight & pinned Tajweed exit button (v83)', () => {
+  const root = path.join(__dirname, '..');
+  const mushafSrc = fs.readFileSync(path.join(root, 'js', 'mushaf.js'), 'utf8');
+  const searchSrc = fs.readFileSync(path.join(root, 'js', 'search.js'), 'utf8');
+  const tajweedSrc = fs.readFileSync(path.join(root, 'js', 'tajweed.js'), 'utf8');
+  const tadabburSrc = fs.readFileSync(path.join(root, 'js', 'tadabbur.js'), 'utf8');
+  const radarSrc = fs.readFileSync(path.join(root, 'js', 'radar.js'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
+
+  // 1. Unified 3s target Ayah jump highlight lifecycle in js/mushaf.js
+  assert.ok(mushafSrc.includes('const AYAH_JUMP_HIGHLIGHT_MS = 3000;'), '3-second jump highlight duration constant missing');
+  assert.ok(mushafSrc.includes('export function triggerAyahJumpHighlight('), 'triggerAyahJumpHighlight helper missing');
+  assert.ok(mushafSrc.includes('export function clearAyahJumpHighlight('), 'clearAyahJumpHighlight helper missing');
+  assert.ok(mushafSrc.includes('export function applyActiveAyahJumpHighlightToDom('), 'applyActiveAyahJumpHighlightToDom helper missing');
+  assert.ok(mushafSrc.includes('if (highlightAyahKey) triggerAyahJumpHighlight(highlightAyahKey, currentReqPage);'), 'openPageReader must trigger 3s highlight on verse jumps');
+  assert.ok((mushafSrc.match(/applyActiveAyahJumpHighlightToDom\(false\)/g) || []).length >= 3, 'renderReaderSheet must re-apply active jump highlight across QCF V2, 15-line, and flow branches');
+  assert.ok(/export function handleReaderAyahClick\([^)]*\)\s*\{[\s\S]{0,160}clearAyahJumpHighlight\(\);/.test(mushafSrc), 'Tapping an Ayah must cancel active jump highlight immediately');
+
+  // 2. All verse-specific jump callers route through openPageReader with ayahKey
+  assert.ok(searchSrc.includes('await searchDeps.openPageReader(pageNum, ayahKey || null, 0);'), 'Search jump must route through openPageReader with ayahKey');
+  assert.ok(tadabburSrc.includes('tadabburDeps.openPageReader(Number(page), ayahKey || null);'), 'Tadabbur jump must route through openPageReader with ayahKey');
+  assert.ok(radarSrc.includes('radarDeps.openPageReader(targetPage, targetAyahKey || null, 0);'), 'Radar diff jump must route through openPageReader with ayahKey');
+
+  // 3. Zero-layout-shift highlight keyframes in Light & Dark modes
+  assert.ok(cssSrc.includes('@keyframes ayahJumpHighlightLight'), 'Light mode jump highlight keyframes missing');
+  assert.ok(cssSrc.includes('@keyframes ayahJumpHighlightDark'), 'Dark mode jump highlight keyframes missing');
+  assert.ok(cssSrc.includes('.ayah-span.ayah-jump-highlight'), '.ayah-jump-highlight CSS rule missing');
+
+  // 4. Pinned one-tap Tajweed close button in #tajweedBar & synchronized controls
+  assert.ok(indexHtml.includes('id="btnCloseTajweedBar"'), 'Pinned Tajweed close button #btnCloseTajweedBar missing');
+  assert.ok(indexHtml.includes('aria-label="إغلاق وضع التجويد"'), 'Accessible aria-label missing on Tajweed close button');
+  assert.ok(indexHtml.includes('class="tajweed-bar-row"') && indexHtml.includes('class="tajweed-close-slot"'), 'Tajweed bar flex row and pinned close slot missing');
+  assert.ok(tajweedSrc.includes("const toolsBtn = document.getElementById('toolsTajweedBtn');"), 'syncTajweedUI must sync #toolsTajweedBtn');
+  assert.ok(cssSrc.includes('.tajweed-close-btn') && cssSrc.includes('touch-action: manipulation;'), 'Tajweed close button styles missing');
+});
