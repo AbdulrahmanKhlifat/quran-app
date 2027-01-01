@@ -8,7 +8,7 @@ export const QURAN_CACHE_KEY = 'miqyas_quran_page_cache_v2';
 export const TAJWEED_CACHE_KEY = 'miqyas_tajweed_cache_v2';
 export const LAST_PAGE_KEY = 'miqyas_last_page_v1';
 export const HINTS_STORAGE_KEY = 'atqin_hints_v1';
-export const APP_VERSION = 'v85';
+export const APP_VERSION = 'v86';
 export const APP_CACHE_PREFIX = 'atqin-app-';
 export const LEGACY_CACHE_PREFIX = 'atqin-cache-';
 export const STATIC_MEDIA_CACHE = 'atqin-media-v1';
@@ -60,17 +60,38 @@ export function escapeHtml(s) {
  *   to U+0640 + U+06E7 (ـۧ) so words remain connected like printed Madinah Mushaf, while leaving
  *   non-joining إِۦلَٰفِهِمْ (106:2) and word-final يَسْتَحْيِۦ (2:26) untouched.
  */
-export function adaptUthmanicHafsGlyphsHtml(htmlStr) {
-  return String(htmlStr || '')
+let _cachedAppleWebKit = null;
+
+/**
+ * Detects Apple WebKit / CoreText engines (all iOS/iPadOS browsers including Safari, CriOS, FxiOS,
+ * plus macOS Safari). CoreText has a known shaping-run bug with Arabic Extended-A open tanween
+ * codepoints (U+08F0, U+08F1, U+08F2) inside UthmanicHafs1Ver18.woff2.
+ */
+export function isAppleWebKitEngine(uaStr = null, platformStr = null, maxTouchPoints = null) {
+  const explicit = uaStr !== null || platformStr !== null || maxTouchPoints !== null;
+  if (!explicit && _cachedAppleWebKit !== null) return _cachedAppleWebKit;
+  const ua = uaStr !== null ? String(uaStr) : (typeof navigator !== 'undefined' ? String(navigator.userAgent || '') : '');
+  const plat = platformStr !== null ? String(platformStr) : (typeof navigator !== 'undefined' ? String(navigator.platform || '') : '');
+  const mtp = maxTouchPoints !== null ? Number(maxTouchPoints) : (typeof navigator !== 'undefined' ? Number(navigator.maxTouchPoints || 0) : 0);
+  const isIOS = /iP(ad|hone|od)/i.test(ua) || (/MacIntel/i.test(plat) && mtp > 1);
+  const isMacSafari = /Macintosh/i.test(ua) && /Safari/i.test(ua) && !/Chrome|Chromium|Edg|OPR|Firefox|Android/i.test(ua);
+  const result = Boolean(isIOS || isMacSafari);
+  if (!explicit) _cachedAppleWebKit = result;
+  return result;
+}
+
+export function adaptUthmanicHafsGlyphsHtml(htmlStr, forceStandardTanween = null) {
+  const useStdTanween = forceStandardTanween !== null ? Boolean(forceStandardTanween) : isAppleWebKitEngine();
+  const s = String(htmlStr || '')
     .replace(/\u0672/g, '\u0670')
     .replace(/\u0652/g, '\u06E1')
     .replace(/\u06DF/g, '\u0652')
     .replace(/\u06EB/g, '\u06EC')
-    .replace(/\u06E3/g, '\u06DC')
-    .replace(/\u064B\u06ED/g, '\u08F0')
-    .replace(/\u064C\u06ED/g, '\u08F1')
-    .replace(/\u064D\u06E2/g, '\u08F2')
-    .replace(/([\u0626\u0628\u062A-\u062E\u0633-\u063A\u0641-\u0647\u0649\u064A][\u064B-\u065F\u0670]*)\u06E6(?=[\u0621-\u064A])/g, '$1\u0640\u06E7');
+    .replace(/\u06E3/g, '\u06DC');
+  const tanweenFixed = useStdTanween
+    ? s.replace(/\u064B\u06ED/g, '\u064B').replace(/\u064C\u06ED/g, '\u064C').replace(/\u064D\u06E2/g, '\u064D')
+    : s.replace(/\u064B\u06ED/g, '\u08F0').replace(/\u064C\u06ED/g, '\u08F1').replace(/\u064D\u06E2/g, '\u08F2');
+  return tanweenFixed.replace(/([\u0626\u0628\u062A-\u062E\u0633-\u063A\u0641-\u0647\u0649\u064A][\u064B-\u065F\u0670]*)\u06E6(?=[\u0621-\u064A])/g, '$1\u0640\u06E7');
 }
 
 const RUB_EL_HIZB_SVG = '<span class="rub-el-hizb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="1"/><rect x="5" y="5" width="14" height="14" rx="1" transform="rotate(45 12 12)"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg></span>';

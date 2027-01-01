@@ -1,4 +1,4 @@
-const APP_VERSION = 'v85';
+const APP_VERSION = 'v86';
 const APP_CACHE = `atqin-app-${APP_VERSION}`;
 const STATIC_MEDIA_CACHE = 'atqin-media-v1';
 const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
@@ -154,15 +154,15 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // 1. Persistent Cache-First store for cross-origin KFGQPC QCF V2 (1441H) page fonts (p1..p604.woff2)
-  if (url.origin === QCF_V2_ORIGIN && /^\/fonts\/quran\/hafs\/v2\/woff2\/p\d+\.woff2$/i.test(url.pathname)) {
+  // 1. Persistent Cache-First store for cross-origin KFGQPC QCF V2 (1441H) page fonts (.woff2 and iOS .ttf fallback)
+  if (url.origin === QCF_V2_ORIGIN && /^\/fonts\/quran\/hafs\/v2\/(?:woff2\/p\d+\.woff2|ttf\/p\d+\.ttf)$/i.test(url.pathname)) {
     event.respondWith(
       caches.open(QCF_FONT_CACHE).then((cache) =>
-        cache.match(req, { ignoreSearch: true }).then((cached) => {
+        cache.match(url.href, { ignoreSearch: true }).then((cached) => {
           if (cached) return cached;
-          return fetch(req, { mode: 'cors' }).then((res) => {
-            if (res && res.status === 200) {
-              cache.put(req, res.clone());
+          return fetch(url.href, { mode: 'cors', credentials: 'omit' }).then((res) => {
+            if (res && res.status === 200 && res.type !== 'opaque') {
+              cache.put(url.href, res.clone());
             }
             return res;
           }).catch(() => Response.error());

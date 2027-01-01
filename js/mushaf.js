@@ -138,6 +138,9 @@ export const BUNDLED_MUSHAF_URL = './data/mushaf-uthmani-604.json';
 export const BUNDLED_MUSHAF_LINES_URL = './data/mushaf-lines-604.json';
 export const BUNDLED_QCF_V2_URL = './data/mushaf-qcf-v2-604.json';
 export const QCF_V2_FONT_CDN = 'https://verses.quran.foundation/fonts/quran/hafs/v2/woff2';
+export const QCF_V2_TTF_CDN = 'https://verses.quran.foundation/fonts/quran/hafs/v2/ttf';
+export const QCF_ACTIVE_FONTFACE_CAP = 28;
+const loadedQcfFontFaces = new Map();
 export let bundledMushafPages = null;
 export let bundledMushafPromise = null;
 export let bundledMushafLines = null;
@@ -912,6 +915,36 @@ export function isQcfPageFontLoaded(pageNum) {
   return isPageNumber(p) && loadedQcfPageFonts.has(p);
 }
 
+function registerQcfFontFace(pageNum, face) {
+  document.fonts.add(face);
+  loadedQcfPageFonts.add(pageNum);
+  loadedQcfFontFaces.delete(pageNum);
+  loadedQcfFontFaces.set(pageNum, face);
+
+  // Evict oldest distant page FontFace from document.fonts to prevent iOS WebKit memory pressure
+  // (the raw font file stays permanently cached on disk in atqin-qcf-v2-fonts-v1)
+  if (loadedQcfFontFaces.size > QCF_ACTIVE_FONTFACE_CAP) {
+    for (const [oldPage, oldFace] of loadedQcfFontFaces.entries()) {
+      if (loadedQcfFontFaces.size <= QCF_ACTIVE_FONTFACE_CAP) break;
+      if (readerPage && Math.abs(oldPage - readerPage) <= 2) continue;
+      try { document.fonts.delete(oldFace); } catch {}
+      loadedQcfFontFaces.delete(oldPage);
+      loadedQcfPageFonts.delete(oldPage);
+    }
+  }
+}
+
+async function loadQcfFontFromBuffer(family, url) {
+  if (typeof fetch !== 'function') return null;
+  const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
+  if (!res || !res.ok) return null;
+  const buf = await res.arrayBuffer();
+  if (!buf || buf.byteLength < 1024) return null;
+  const face = new FontFace(family, buf, { style: 'normal', weight: '400', display: 'swap' });
+  await face.load();
+  return face.status === 'loaded' ? face : null;
+}
+
 export async function ensureQcfPageFont(pageNum, prefetchNeighbors = true) {
   const p = Number(pageNum);
   if (!isPageNumber(p)) return false;
@@ -927,6 +960,12 @@ export async function ensureQcfPageFont(pageNum, prefetchNeighbors = true) {
   };
 
   if (loadedQcfPageFonts.has(p)) {
+    // Touch LRU order
+    const existing = loadedQcfFontFaces.get(p);
+    if (existing) {
+      loadedQcfFontFaces.delete(p);
+      loadedQcfFontFaces.set(p, existing);
+    }
     scheduleNeighbors();
     return true;
   }
@@ -937,12 +976,30 @@ export async function ensureQcfPageFont(pageNum, prefetchNeighbors = true) {
     return loadingQcfPageFonts.get(p);
   }
 
+  const family = `QCF_V2_P${p}`;
+  const woff2Url = `${QCF_V2_FONT_CDN}/p${p}.woff2`;
+  const ttfUrl = `${QCF_V2_TTF_CDN}/p${p}.ttf`;
+
   const prom = (async () => {
     try {
-      const face = new FontFace(`QCF_V2_P${p}`, `url('${QCF_V2_FONT_CDN}/p${p}.woff2') format('woff2')`);
-      await face.load();
-      document.fonts.add(face);
-      loadedQcfPageFonts.add(p);
+      // 1. Primary: fetch -> ArrayBuffer -> FontFace (bypasses iOS WebKit FontFace(url) + SW CORS quirks)
+      let face = await loadQcfFontFromBuffer(family, woff2Url).catch(() => null);
+      // 2. WebKit fallback: TrueType (.ttf) ArrayBuffer if any iOS WebKit version rejects a .woff2 decode
+      if (!face) {
+        face = await loadQcfFontFromBuffer(family, ttfUrl).catch(() => null);
+      }
+      // 3. Final fallback: URL descriptor with woff2 + truetype formats
+      if (!face) {
+        const urlFace = new FontFace(family, `url("${woff2Url}") format("woff2"), url("${ttfUrl}") format("truetype")`, {
+          style: 'normal',
+          weight: '400',
+          display: 'swap'
+        });
+        await urlFace.load();
+        if (urlFace.status === 'loaded') face = urlFace;
+      }
+      if (!face) return false;
+      registerQcfFontFace(p, face);
       scheduleNeighbors();
       return true;
     } catch {
@@ -1291,7 +1348,7 @@ export function fitMushafToViewport(forceRecalc = false) {
   const mutBarEl = document.getElementById('readerMutBar');
   const mutVisible = Boolean(mutBarEl && mutBarEl.childElementCount && mutBarEl.offsetHeight > 0);
   const flags = [
-    isQcf ? 'qcf-v2-wf3' : (is15Line ? '15l-v5' : 'flow'),
+    isQcf ? 'qcf-v2-wf4' : (is15Line ? '15l-v6' : 'flow'),
     tajweedHtmlOn ? 'tj-on' : (tajweedBarOn ? 'tj-load' : ''),
     radarOn ? 'rd' : '',
     listenerSession.active ? 'lst' : '',
@@ -1498,11 +1555,35 @@ export function fitMushafToViewport(forceRecalc = false) {
   sheet.style.removeProperty('--qcf-content-w');
   sheet.style.removeProperty('--qcf-page-h');
 
-  const fitMinRem = is15Line ? 0.82 : MUSHAF_FIT_BOUNDS.minRem;
-  const CONDENSE_SCALES = [0.96, 0.92, 0.89, 0.86];
-  const maxScaledLines = ayahLines ? Math.max(2, Math.ceil(ayahLines.length * 0.45)) : 0;
+  const fitMinRem = is15Line ? 0.72 : MUSHAF_FIT_BOUNDS.minRem;
+  const CONDENSE_SCALES = [0.96, 0.92, 0.89, 0.86, 0.82];
+  const maxScaledLines = ayahLines ? Math.max(2, Math.ceil(ayahLines.length * 0.55)) : 0;
 
   let lastAcceptedAdjustments = [];
+
+  const isLineWrappedOrOverflowing = (lnEl, maxSingleLineH) => {
+    const r = lnEl.getBoundingClientRect();
+    if (r.height > maxSingleLineH || lnEl.scrollWidth > lnEl.clientWidth + 1) return true;
+    // Extra WebKit safety: Range line rects catch single-word wraps even when tight line-height keeps height close
+    if (typeof document !== 'undefined' && typeof document.createRange === 'function') {
+      try {
+        const range = document.createRange();
+        range.selectNodeContents(lnEl);
+        const rects = range.getClientRects();
+        if (rects.length > 1) {
+          let firstTop = null;
+          const threshold = Math.max(6, maxSingleLineH * 0.42);
+          for (let k = 0; k < rects.length; k++) {
+            const rr = rects[k];
+            if (rr.width < 1 || rr.height < 1) continue;
+            if (firstTop === null) firstTop = rr.top;
+            else if (Math.abs(rr.top - firstTop) > threshold) return true;
+          }
+        }
+      } catch {}
+    }
+    return false;
+  };
 
   const fitsAt = (rem, customLh = null) => {
     const lh = customLh != null ? customLh : computeAutoFitLineHeight(rem);
@@ -1514,22 +1595,20 @@ export function fitMushafToViewport(forceRecalc = false) {
     const adjustments = [];
     if (ayahLines && ayahLines.length) {
       const linePx = rem * rootFontPx * lh;
-      const maxSingleLineH = linePx * 1.45;
+      const maxSingleLineH = linePx * 1.38;
       const fixedLhCss = `${(rem * lh).toFixed(3)}rem`;
       let scaledCount = 0;
 
       for (let i = 0; i < ayahLines.length; i++) {
         const lnEl = ayahLines[i];
-        const r0 = lnEl.getBoundingClientRect();
-        if (r0.height <= maxSingleLineH && lnEl.scrollWidth <= lnEl.clientWidth + 1) continue;
+        if (!isLineWrappedOrOverflowing(lnEl, maxSingleLineH)) continue;
 
         // Step A: gentle word-spacing condensation on this line only
         let lineFits = false;
         let chosenWs = '';
         for (const ws of ['-0.04em', '-0.08em']) {
           lnEl.style.wordSpacing = ws;
-          const rWs = lnEl.getBoundingClientRect();
-          if (rWs.height <= maxSingleLineH && lnEl.scrollWidth <= lnEl.clientWidth + 1) {
+          if (!isLineWrappedOrOverflowing(lnEl, maxSingleLineH)) {
             chosenWs = ws;
             lineFits = true;
             break;
@@ -1540,7 +1619,7 @@ export function fitMushafToViewport(forceRecalc = false) {
           continue;
         }
 
-        // Step B: gentle per-line font-size step-down (down to 0.86x) while preserving uniform line-height
+        // Step B: gentle per-line font-size step-down (down to 0.82x) while preserving uniform line-height
         if (scaledCount >= maxScaledLines) return false;
         lnEl.style.wordSpacing = '-0.06em';
         lnEl.style.lineHeight = fixedLhCss;
@@ -1548,8 +1627,7 @@ export function fitMushafToViewport(forceRecalc = false) {
         for (let si = 0; si < CONDENSE_SCALES.length; si++) {
           const sc = CONDENSE_SCALES[si];
           lnEl.style.fontSize = `${(rem * sc).toFixed(3)}rem`;
-          const rSc = lnEl.getBoundingClientRect();
-          if (rSc.height <= maxSingleLineH && lnEl.scrollWidth <= lnEl.clientWidth + 1) {
+          if (!isLineWrappedOrOverflowing(lnEl, maxSingleLineH)) {
             chosenScale = sc;
             lineFits = true;
             break;
@@ -1603,6 +1681,22 @@ export function fitMushafToViewport(forceRecalc = false) {
     sheet.style.setProperty('--reader-font', bestRem.toFixed(2) + 'rem');
     sheet.style.setProperty('--reader-lh', String(bestLh));
     applyLineCondensations(ayahLines, finalAdjustments, bestRem, bestLh);
+
+    // Post-fit safety valve: ensure Line 15 never encroaches on #mushafRunPage on iOS Safari
+    const lastLn = sheet.querySelector('.mushaf-page-15 > .mushaf-line:last-child');
+    if (lastLn && lastLn.getBoundingClientRect().bottom > safeBottomLimit) {
+      let safeRem = bestRem;
+      let safeLh = bestLh;
+      for (let step = 0; step < 6 && lastLn.getBoundingClientRect().bottom > safeBottomLimit; step++) {
+        if (safeLh > 1.38) safeLh = Math.max(1.34, Math.round((safeLh - 0.12) * 100) / 100);
+        else safeRem = Math.max(0.68, Math.round((safeRem - 0.04) * 100) / 100);
+        sheet.style.setProperty('--reader-font', safeRem.toFixed(2) + 'rem');
+        sheet.style.setProperty('--reader-lh', String(safeLh));
+        applyLineCondensations(ayahLines, finalAdjustments, safeRem, safeLh);
+      }
+      bestRem = safeRem;
+      bestLh = safeLh;
+    }
   }
 
   lastAutoFittedFontRem = bestRem;
@@ -4227,6 +4321,16 @@ let _drawerResizeBound = false;
 export function bindDrawerAndViewportListeners() {
   if (_drawerResizeBound || typeof document === 'undefined') return;
   _drawerResizeBound = true;
+  // Re-fit Mushaf once bundled web fonts (KFGQPC Uthmanic Script HAFS / Amiri) finish swapping in,
+  // preventing stale pre-font-load cache measurements that caused line wraps on iOS Safari
+  if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+    document.fonts.ready.then(() => {
+      mushafFitCache.clear();
+      if (readerPage && getActiveTabName() === 'mushaf') {
+        fitMushafToViewport(true);
+      }
+    }).catch(() => {});
+  }
   const drawer = document.getElementById('mushafDrawer');
   if (drawer && typeof drawer.addEventListener === 'function') {
     let sx = 0, sy = 0, active = false;

@@ -2268,3 +2268,49 @@ test('v84 refinements: Splash screen, Fatir 35:32 Tab 5 footer & Friday Surah Al
   assert.ok(mainSrc.includes('async function hydrateMoreFooterVerse()') && mainSrc.includes("pages?.['438']"), 'Fatir 35:32 must hydrate from bundled Quran dataset p.438');
   assert.ok(cssSrc.includes('.app-splash') && cssSrc.includes('#071A15') && cssSrc.includes('#FAF9F6'), 'Splash Light/Dark theme tokens missing');
 });
+
+test('iOS WebKit Mushaf fixes: CoreText tanween, QCF V2 ArrayBuffer/TTF loader, SW CORS & 15-line Auto-Fit (v86)', () => {
+  const { run } = loadApp();
+  const root = path.join(__dirname, '..');
+  const mushafSrc = fs.readFileSync(path.join(root, 'js', 'mushaf.js'), 'utf8');
+  const swSrc = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+
+  // 1. Apple WebKit detector accurately distinguishes iOS Safari / CriOS / iPadOS / macOS Safari vs Android/Desktop Chrome
+  const uaRes = run(`(() => ({
+    iosSafari: isAppleWebKitEngine('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', 'iPhone', 5),
+    iosChrome: isAppleWebKitEngine('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0.0.0 Mobile/15E148 Safari/604.1', 'iPhone', 5),
+    ipadDesktopUa: isAppleWebKitEngine('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', 'MacIntel', 5),
+    macSafari: isAppleWebKitEngine('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', 'MacIntel', 0),
+    androidChrome: isAppleWebKitEngine('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36', 'Linux armv81', 5),
+    winChrome: isAppleWebKitEngine('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', 'Win32', 0)
+  }))()`);
+  assert.equal(uaRes.iosSafari, true);
+  assert.equal(uaRes.iosChrome, true);
+  assert.equal(uaRes.ipadDesktopUa, true);
+  assert.equal(uaRes.macSafari, true);
+  assert.equal(uaRes.androidChrome, false);
+  assert.equal(uaRes.winChrome, false);
+
+  // 2. CoreText mode eliminates U+08F0/08F1/08F2 on كَصَيِّبٍۢ and قَدِيرٌۭ while preserving clean standard tanween
+  const tanweenRes = run(`(() => {
+    const kasayyib = 'كَصَيِّبٍۢ';
+    const qadeer = 'قَدِيرٌۭ';
+    const iosK = adaptUthmanicHafsGlyphsHtml(kasayyib, true);
+    const iosQ = adaptUthmanicHafsGlyphsHtml(qadeer, true);
+    const hbK = adaptUthmanicHafsGlyphsHtml(kasayyib, false);
+    const hbQ = adaptUthmanicHafsGlyphsHtml(qadeer, false);
+    return { iosK, iosQ, hbK, hbQ };
+  })()`);
+  assert.ok(!/[\u08F0-\u08F2\u06E2\u06ED]/.test(tanweenRes.iosK), 'iOS CoreText must not receive U+08F2 or stray U+06E2 on كَصَيِّبٍ');
+  assert.ok(tanweenRes.iosK.includes('\u064D'), 'iOS CoreText keeps clean standard kasratan on كَصَيِّبٍ');
+  assert.ok(!/[\u08F0-\u08F2\u06E2\u06ED]/.test(tanweenRes.iosQ), 'iOS CoreText must not receive U+08F1 or stray U+06ED on قَدِيرٌ');
+  assert.ok(tanweenRes.iosQ.includes('\u064C'), 'iOS CoreText keeps clean standard dammatan on قَدِيرٌ');
+  assert.ok(tanweenRes.hbK.includes('\u08F2') && tanweenRes.hbQ.includes('\u08F1'), 'HarfBuzz keeps open tanween glyphs');
+
+  // 3. QCF V2 loader uses ArrayBuffer + TTF fallback + document.fonts LRU eviction, and SW handles both woff2 & ttf
+  assert.ok(mushafSrc.includes('loadQcfFontFromBuffer(family, woff2Url)') && mushafSrc.includes('loadQcfFontFromBuffer(family, ttfUrl)'), 'QCF V2 must load via ArrayBuffer with TTF fallback');
+  assert.ok(mushafSrc.includes('QCF_ACTIVE_FONTFACE_CAP') && mushafSrc.includes('document.fonts.delete(oldFace)'), 'QCF V2 must evict oldest FontFace entries for iOS WebKit memory hygiene');
+  assert.ok(mushafSrc.includes('document.fonts.ready.then('), 'Mushaf must re-fit after bundled web fonts finish swapping in');
+  assert.ok(mushafSrc.includes('isLineWrappedOrOverflowing('), '15-line Auto-Fit must use Range-backed wrap detection');
+  assert.ok(swSrc.includes('woff2\\/p\\d+\\.woff2|ttf\\/p\\d+\\.ttf') && swSrc.includes("fetch(url.href, { mode: 'cors', credentials: 'omit' })"), 'SW must cache both woff2 & ttf with clean CORS fetch');
+});
