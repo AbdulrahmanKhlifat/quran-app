@@ -1421,6 +1421,21 @@ export function computeQcfPrefetchWindow(pageNum, direction = 1) {
   return out;
 }
 
+export async function hasCachedQcfPageFont(pageNum) {
+  const p = Number(pageNum);
+  if (!isPageNumber(p) || typeof caches === 'undefined') return false;
+  try {
+    if (typeof caches.has === 'function' && !(await caches.has(QCF_FONT_CACHE))) return false;
+    const cache = await caches.open(QCF_FONT_CACHE);
+    const woff2 = await cache.match(getQcfV2FontUrl(p, 'woff2'), { ignoreSearch: true });
+    if (isValidQcfFontResponse(woff2)) return true;
+    const ttf = await cache.match(getQcfV2FontUrl(p, 'ttf'), { ignoreSearch: true });
+    return isValidQcfFontResponse(ttf);
+  } catch {
+    return false;
+  }
+}
+
 export async function getCachedQcfPageSet() {
   const set = new Set();
   if (typeof caches === 'undefined') return set;
@@ -2049,7 +2064,7 @@ export function fitMushafToViewport(forceRecalc = false, targetSlotEl = null, ta
   const mutBarEl = document.getElementById('readerMutBar');
   const mutVisible = Boolean(mutBarEl && mutBarEl.childElementCount && mutBarEl.offsetHeight > 0);
   const flags = [
-    isQcf ? 'qcf-v2-wf5' : (is15Line ? '15l-v8' : 'flow'),
+    isQcf ? 'qcf-v2-wf5' : (is15Line ? '15l-v9' : 'flow'),
     tajweedHtmlOn ? 'tj-on' : (tajweedBarOn ? 'tj-load' : ''),
     radarOn ? 'rd' : '',
     listenerSession.active ? 'lst' : '',
@@ -2301,8 +2316,15 @@ export function fitMushafToViewport(forceRecalc = false, targetSlotEl = null, ta
     return false;
   };
 
+  const compute15LineFitLh = (rem) => {
+    const baseLh = computeAutoFitLineHeight(rem);
+    if (!is15Line) return baseLh;
+    const rowBudgetLh = Math.floor(((availableH / 15) / Math.max(8, rem * rootFontPx)) * 100) / 100;
+    return Math.max(1.46, Math.min(baseLh, rowBudgetLh));
+  };
+
   const fitsAt = (rem, customLh = null) => {
-    const lh = customLh != null ? customLh : computeAutoFitLineHeight(rem);
+    const lh = customLh != null ? customLh : compute15LineFitLh(rem);
     sheet.style.setProperty('--reader-font', rem.toFixed(2) + 'rem');
     sheet.style.setProperty('--reader-lh', String(lh));
     if (is15Line) applyLineCondensations(ayahLines, null, rem, lh);
@@ -2381,7 +2403,7 @@ export function fitMushafToViewport(forceRecalc = false, targetSlotEl = null, ta
     Math.max(fitMinRem, Math.min(MUSHAF_FIT_BOUNDS.maxRem, seedRem)),
     fitsAt
   );
-  let bestLh = computeAutoFitLineHeight(bestRem);
+  let bestLh = compute15LineFitLh(bestRem);
   // Finalize styles + exact adjustments for bestRem
   lastAcceptedAdjustments = [];
   const fittedAtBest = fitsAt(bestRem, bestLh);
@@ -4116,6 +4138,57 @@ function canUse15LineLayout(pageLines, ayahMeta) {
   return true;
 }
 
+let _qcfSlotUpgradeSeq = 0;
+
+function attachQcfUpgradeHook(slotEl, pageNum) {
+  const p = Number(pageNum);
+  if (!isPageNumber(p) || readerTajweedMode || !qcfV2Pages?.[String(p)] || isQcfPageFontLoaded(p)) return;
+  const targetSlot = slotEl || getMushafSlotEl('curr');
+  if (!targetSlot) return;
+
+  // Deduplicate in-flight upgrade hook for the same (slotEl, page)
+  const upgradeTag = `${p}:${_modeEpoch}`;
+  if (targetSlot.dataset && targetSlot.dataset.qcfUpgradePending === upgradeTag) return;
+  const mySeq = ++_qcfSlotUpgradeSeq;
+  if (targetSlot.dataset) {
+    targetSlot.dataset.qcfUpgradePending = upgradeTag;
+    targetSlot.dataset.qcfUpgradeSeq = String(mySeq);
+  }
+
+  const runUpgrade = async () => {
+    try {
+      const isOnline = (typeof navigator === 'undefined' || navigator.onLine !== false);
+      const isCached = isOnline ? false : await hasCachedQcfPageFont(p);
+      if (!isOnline && !isCached) return;
+
+      const isCurrNow = targetSlot.dataset?.slot === 'curr';
+      const loaded = await ensureQcfPageFont(p, isCurrNow).catch(() => false);
+      if (!loaded) return;
+
+      const applyUpgrade = () => {
+        if (readerTajweedMode) return;
+        if (!targetSlot || Number(targetSlot.dataset?.page) !== p) return;
+        if (targetSlot.dataset?.qcfUpgradeSeq && Number(targetSlot.dataset.qcfUpgradeSeq) !== mySeq) return;
+        const currAyahs = p === readerPage ? readerAyahs : getSyncQuranPage(p);
+        if (!currAyahs || !currAyahs.length) return;
+        renderPageIntoSlot(targetSlot, p, { ayahs: currAyahs });
+      };
+
+      if (_carouselDragging || _carouselAnimating) {
+        queueIdleDeferredWork(applyUpgrade);
+      } else {
+        applyUpgrade();
+      }
+    } finally {
+      if (targetSlot.dataset && Number(targetSlot.dataset.qcfUpgradeSeq) === mySeq) {
+        delete targetSlot.dataset.qcfUpgradePending;
+      }
+    }
+  };
+
+  runUpgrade();
+}
+
 export function renderPageIntoSlot(slotEl, pageNum, opts = {}) {
   const p = Number(pageNum);
   const sheet = getMushafSheetEl(slotEl || 'curr');
@@ -4214,33 +4287,26 @@ export function renderPageIntoSlot(slotEl, pageNum, opts = {}) {
         sheet.classList.toggle('has-opening-page', p === 1 || p === 2);
         sheet.innerHTML = buildQcfV2SheetHtml(qcfLines, ayahMetaByKey, p);
         fitMushafToViewport(Boolean(opts.forceFit), slotEl, p);
-        if (slotEl) slotEl.dataset.renderSig = sig;
+        if (slotEl) {
+          slotEl.dataset.renderSig = sig;
+          slotEl.dataset.renderer = 'qcf';
+          delete slotEl.dataset.qcfUpgradePending;
+        }
         if (isCurr) {
           applyActiveAyahJumpHighlightToDom(false);
           scheduleQcfSmartPrefetch(p);
         }
         return true;
       }
-      if (isCurr) {
-        const targetPage = p;
-        ensureQcfPageFont(targetPage, true).then((loaded) => {
-          if (loaded && readerPage === targetPage && !readerTajweedMode) {
-            if (_carouselDragging || _carouselAnimating) {
-              queueIdleDeferredWork(() => {
-                if (readerPage === targetPage && !readerTajweedMode) renderReaderSheet({ skipNeighborWarm: true });
-              });
-            } else {
-              renderReaderSheet({ skipNeighborWarm: true });
-            }
-          }
-        });
-      }
+      // Attach single generation-guarded upgrade hook for BOTH curr and prev/next slots so fallback ALWAYS upgrades once FontFace loads
+      attachQcfUpgradeHook(slotEl || getMushafSlotEl('curr'), p);
     }
-  } else if (isCurr && !readerTajweedMode && !qcfV2Pages && typeof fetch === 'function') {
+  } else if (!readerTajweedMode && !qcfV2Pages && typeof fetch === 'function') {
     const targetPage = p;
-    Promise.all([loadBundledQcf(), ensureQcfPageFont(targetPage, true)]).then(([pages, loaded]) => {
-      if (pages && loaded && readerPage === targetPage && !readerTajweedMode) {
-        renderReaderSheet();
+    const targetSlot = slotEl || getMushafSlotEl('curr');
+    loadBundledQcf().then((pages) => {
+      if (pages && !readerTajweedMode && targetSlot && Number(targetSlot.dataset?.page) === targetPage) {
+        attachQcfUpgradeHook(targetSlot, targetPage);
       }
     }).catch(() => { });
   }
@@ -4253,7 +4319,10 @@ export function renderPageIntoSlot(slotEl, pageNum, opts = {}) {
     sheet.classList.toggle('has-opening-page', p === 1 || p === 2);
     sheet.innerHTML = build15LineSheetHtml(pageLines, ayahMeta);
     fitMushafToViewport(Boolean(opts.forceFit), slotEl, p);
-    if (slotEl) slotEl.dataset.renderSig = sig;
+    if (slotEl) {
+      slotEl.dataset.renderSig = sig;
+      slotEl.dataset.renderer = 'hafs15';
+    }
     if (isCurr) {
       applyActiveAyahJumpHighlightToDom(false);
       if (typeof document !== 'undefined' && document.fonts && typeof document.fonts.check === 'function' && typeof document.fonts.load === 'function') {
@@ -4374,6 +4443,20 @@ export function scheduleWarmNeighborSlots(centerPage = readerPage, onlySlot = nu
     const needTajweed = Boolean(!isListener && readerTajweedMode && !readerMaskMode);
     let tjMap = needTajweed ? getCachedTajweedMapSync(np) : null;
 
+    // Fast path: if QCF V2 font is already cached on disk (atqin-qcf-v2-fonts-v1), decode & register FontFace BEFORE
+    // rendering the neighbor slot so cached pages render QCF V2 on the first pass with zero UthmanicHafs fallback flash!
+    if (!readerTajweedMode && qcfV2Pages?.[String(np)] && !isQcfPageFontLoaded(np)) {
+      const cachedOnDisk = await hasCachedQcfPageFont(np);
+      if (cachedOnDisk && gen === _neighborWarmGen && readerPage === cp && !readerTajweedMode) {
+        await ensureQcfPageFont(np, false).catch(() => false);
+      }
+      if (gen !== _neighborWarmGen || readerPage !== cp) return;
+      if (_carouselDragging || _carouselAnimating) {
+        queueIdleDeferredWork(() => { warmOne(slotName, np); });
+        return;
+      }
+    }
+
     const liveSlotNow = getMushafSlotEl(slotName);
     if (liveSlotNow && liveSlotNow.dataset.renderSig !== computeSlotRenderSignature(np, { tajweedMap: tjMap })) {
       renderPageIntoSlot(liveSlotNow, np, { ayahs, tajweedMap: tjMap });
@@ -4389,20 +4472,6 @@ export function scheduleWarmNeighborSlots(centerPage = readerPage, onlySlot = nu
         };
         if (_carouselDragging || _carouselAnimating) queueIdleDeferredWork(applyTj);
         else applyTj();
-      }
-    } else if (!readerTajweedMode && qcfV2Pages?.[String(np)] && !isQcfPageFontLoaded(np)) {
-      const onlineOrCached = (typeof navigator === 'undefined' || navigator.onLine !== false) || (await getCachedQcfPageSet()).has(np);
-      if (onlineOrCached) {
-        const loaded = await ensureQcfPageFont(np, false).catch(() => false);
-        if (loaded && gen === _neighborWarmGen && readerPage === cp && !readerTajweedMode) {
-          const applyQcf = () => {
-            if (gen !== _neighborWarmGen || readerPage !== cp || readerTajweedMode) return;
-            const liveSlot = getMushafSlotEl(slotName);
-            if (liveSlot && liveSlot.dataset.slot === slotName) renderPageIntoSlot(liveSlot, np, { ayahs });
-          };
-          if (_carouselDragging || _carouselAnimating) queueIdleDeferredWork(applyQcf);
-          else applyQcf();
-        }
       }
     }
   };
@@ -4628,6 +4697,9 @@ export async function commitCarouselTurn(delta, opts = {}) {
       if (!currMatches) {
         renderReaderSheet({ skipNeighborWarm: true });
       } else if (!readerTajweedMode) {
+        if (qcfV2Pages?.[String(targetP)] && !isQcfPageFontLoaded(targetP)) {
+          attachQcfUpgradeHook(getMushafSlotEl('curr'), targetP);
+        }
         scheduleQcfSmartPrefetch(targetP, clamped);
       }
 
@@ -4637,6 +4709,9 @@ export async function commitCarouselTurn(delta, opts = {}) {
       if (readerTajweedMode && !readerTajweedMap && !listenerSession.active) {
         loadTajweedForCurrentPage(true);
       }
+
+      // Flush any QCF upgrade callbacks that queued while dragging/animating
+      flushIdleDeferredWork();
 
       // Build ONLY the single recycled outer slot (p±2) after post-settle frame yields
       scheduleWarmNeighborSlots(targetP, recycledSlotName, { deferShell: true, immediate: true, direction: clamped });

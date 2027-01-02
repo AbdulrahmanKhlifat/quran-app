@@ -2663,8 +2663,8 @@ test('Release 1.0.1 QA fixes: Auto-Fit safety valve, jump isolation, update cach
   assert.equal((indexHtml.match(/سورة فاطر — ٣٢/g) || []).length, 2, 'Both #appSplash and #moreFooterVerse must use سورة فاطر — ٣٢');
   assert.ok(indexHtml.includes('id="mutSearch"') && indexHtml.includes('placeholder="ابحث..."'), '#mutSearch placeholder must be shortened for 360px');
   assert.ok(cssSrc.includes('::-webkit-search-cancel-button'), 'Native search cancel button must be hidden in CSS');
-  assert.ok(swSrc.includes("const APP_VERSION = '1.1.2';"), 'sw.js APP_VERSION must be 1.1.2');
-  assert.ok(indexHtml.includes('الإصدار 1.1.2') && indexHtml.includes('id="appVersionBadge" dir="ltr">1.1.2<'), 'index.html version badges must be 1.1.2');
+  assert.ok(swSrc.includes("const APP_VERSION = '1.1.3';"), 'sw.js APP_VERSION must be 1.1.3');
+  assert.ok(indexHtml.includes('الإصدار 1.1.3') && indexHtml.includes('id="appVersionBadge" dir="ltr">1.1.3<'), 'index.html version badges must be 1.1.3');
 });
 
 test('Release 1.0.2 data/diff integrity: Hamza distinction, Uthmani rasm equivalence & unified QCF V2 ayah-to-page navigation', () => {
@@ -2783,7 +2783,7 @@ test('Release 1.1.0 smart QCF V2 prefetch & Tab 5 offline font pack: window clam
   assert.ok(htmlSrc.includes('خطوط المصحف أوفلاين (QCF V2)'), 'Tab 5 QCF card title missing');
   assert.ok(htmlSrc.includes('تحميل الـ 604 صفحات للعمل بنفس رسم مصحف المدينة بدون إنترنت'), 'Tab 5 QCF card subtitle missing');
   assert.ok(cssSrc.includes('.qcf-offline-card') && cssSrc.includes('@media (prefers-reduced-motion: reduce)'), 'QCF offline card & reduced-motion CSS missing');
-  assert.ok(swSrc.includes("const APP_VERSION = '1.1.2';") && swSrc.includes("const QCF_FONT_CACHE = 'atqin-qcf-v2-fonts-v1';"), 'SW version/cache constants missing');
+  assert.ok(swSrc.includes("const APP_VERSION = '1.1.3';") && swSrc.includes("const QCF_FONT_CACHE = 'atqin-qcf-v2-fonts-v1';"), 'SW version/cache constants missing');
 
   // 2. Behavioral unit tests with mock Cache API & fetch
   const cacheStores = new Map();
@@ -2914,8 +2914,8 @@ test('Release 1.1.1 3-slot RTL Mushaf carousel: renderSignature invalidation, bo
   const stateSrc = fs.readFileSync(path.join(root, 'js', 'state.js'), 'utf8');
 
   // 1. Version & persistent cache isolation checks
-  assert.ok(swSrc.includes("const APP_VERSION = '1.1.2';") && swSrc.includes("const APP_CACHE = `atqin-app-${APP_VERSION}`;"), 'sw.js must be bumped to 1.1.2');
-  assert.ok(stateSrc.includes("export const APP_VERSION = '1.1.2';"), 'js/state.js APP_VERSION must be 1.1.2');
+  assert.ok(swSrc.includes("const APP_VERSION = '1.1.3';") && swSrc.includes("const APP_CACHE = `atqin-app-${APP_VERSION}`;"), 'sw.js must be bumped to 1.1.3');
+  assert.ok(stateSrc.includes("export const APP_VERSION = '1.1.3';"), 'js/state.js APP_VERSION must be 1.1.3');
   assert.ok(swSrc.includes("const QCF_FONT_CACHE = 'atqin-qcf-v2-fonts-v1';") && swSrc.includes("const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';"), 'Persistent media/font caches must stay unchanged');
 
   // 2. Zero duplicate id="..." attributes anywhere in index.html + exact 3-slot carousel markup
@@ -3053,4 +3053,57 @@ test('Release 1.1.2 zero-stutter carousel promotion: CSS containment, stable GPU
   assert.deepEqual(res.bwd, [19, 18, 21, 17, 22], 'Backward prefetch must prioritize p-1 and p-2 while keeping p+1 warm');
   assert.equal(res.loaded, true);
   assert.equal(addedFaces.filter(f => f === 'QCF_V2_P20').length, 1, 'document.fonts.add must never register a duplicate FontFace for the same page');
+});
+
+test('Release 1.1.3 neighbor QCF V2 upgrade hook & UthmanicHafs visual balance: cache key match, qcf vs hafs15 signature & Surah-start sizing', async () => {
+  const root = path.join(__dirname, '..');
+  const cssSrc = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
+  const mushafSrc = fs.readFileSync(path.join(root, 'js', 'mushaf.js'), 'utf8');
+  const qcfPages = JSON.parse(fs.readFileSync(path.join(root, 'data', 'mushaf-qcf-v2-604.json'), 'utf8')).pages;
+
+  // 1. CSS visual balance for offline UthmanicHafs fallback next to QCF V2
+  assert.ok(cssSrc.includes('.mushaf-page-15:not(.mushaf-page-qcf) .mushaf-line.is-ayah-line'), 'Light-mode ink parity rule for .mushaf-page-15 missing');
+  assert.ok(mushafSrc.includes('function attachQcfUpgradeHook('), 'Unified neighbor/curr QCF V2 upgrade hook missing');
+  assert.ok(mushafSrc.includes('export async function hasCachedQcfPageFont('), 'O(1) cached QCF page check missing');
+
+  // 2. Cache key consistency between Tab 5 downloader / prefetch and neighbor lookup + renderSignature qcf vs hafs15
+  const cacheStore = new Map();
+  const mockCaches = {
+    async has(name) { return name === 'atqin-qcf-v2-fonts-v1'; },
+    async open() {
+      return {
+        async match(url) { return cacheStore.get(String(url)) || undefined; },
+        async put(url, res) { cacheStore.set(String(url), res); }
+      };
+    }
+  };
+  const { run, runAsync } = loadApp({}, { caches: mockCaches });
+
+  const sigRes = run(`(() => {
+    qcfV2Pages = { '322': ${JSON.stringify(qcfPages['322'])} };
+    readerTajweedMode = false;
+    loadedQcfPageFonts.delete(322);
+    const sigFallback = computeSlotRenderSignature(322);
+    loadedQcfPageFonts.add(322);
+    const sigQcf = computeSlotRenderSignature(322);
+    const url322 = getQcfV2FontUrl(322, 'woff2');
+    return { sigFallback, sigQcf, url322 };
+  })()`);
+
+  assert.ok(sigRes.sigFallback.includes('r=hafs15'), 'Fallback signature must include r=hafs15');
+  assert.ok(sigRes.sigQcf.includes('r=qcf'), 'QCF signature must include r=qcf');
+  assert.notEqual(sigRes.sigFallback, sigRes.sigQcf, 'renderSignature must distinguish hafs15 from qcf so promotion never blocks upgrade');
+
+  const uncachedBefore = await runAsync(`hasCachedQcfPageFont(322)`);
+  assert.equal(uncachedBefore, false, 'Uncached p322 must report false');
+
+  // Seed with exact Tab 5 / prefetch URL
+  cacheStore.set(sigRes.url322, {
+    ok: true,
+    status: 200,
+    type: 'cors',
+    headers: { get: () => 'font/woff2' }
+  });
+  const cachedAfter = await runAsync(`hasCachedQcfPageFont(322)`);
+  assert.equal(cachedAfter, true, 'Cached p322 under getQcfV2FontUrl key must match hasCachedQcfPageFont(322)');
 });
