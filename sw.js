@@ -1,4 +1,4 @@
-const APP_VERSION = '1.1.4';
+const APP_VERSION = '1.1.5';
 const APP_CACHE = `atqin-app-${APP_VERSION}`;
 const STATIC_MEDIA_CACHE = 'atqin-media-v1';
 const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
@@ -32,8 +32,8 @@ const APP_SHELL_ASSETS = [
 ];
 
 const STATIC_MEDIA_ASSETS = [
-  './assets/icon.png',
-  './assets/icon-192.png',
+  './assets/icon.png?v=2',
+  './assets/icon-192.png?v=2',
   './fonts/uthmanic-hafs.woff2',
   './fonts/amiri-400-arabic.woff2',
   './fonts/amiri-400-latin.woff2',
@@ -49,6 +49,11 @@ function isStaticMediaPath(pathname) {
 
 async function precacheStaticMediaIfMissing() {
   const cache = await caches.open(STATIC_MEDIA_CACHE);
+  // Evict legacy unversioned icon entries so old logos can never be served via ignoreSearch
+  await Promise.all([
+    cache.delete('./assets/icon.png').catch(() => {}),
+    cache.delete('./assets/icon-192.png').catch(() => {})
+  ]);
   await Promise.all(
     STATIC_MEDIA_ASSETS.map(async (url) => {
       const isIcon = url.includes('/assets/icon');
@@ -95,15 +100,18 @@ async function networkFirstWithTimeout(req, timeoutMs) {
 
 async function cacheFirstStaticMedia(req) {
   const mediaCache = await caches.open(STATIC_MEDIA_CACHE);
-  const cached = await mediaCache.match(req, { ignoreSearch: true });
+  const isIconReq = String(req?.url || '').includes('/assets/icon');
+  const cached = await mediaCache.match(req, isIconReq ? undefined : { ignoreSearch: true });
   if (cached) return cached;
   try {
-    const res = await fetch(req);
+    const res = await fetch(isIconReq ? new Request(req.url, { cache: 'no-cache' }) : req);
     if (res && res.ok && res.type === 'basic') {
       mediaCache.put(req, res.clone()).catch(() => {});
     }
     return res;
   } catch {
+    const fallbackMedia = isIconReq ? await mediaCache.match(req, { ignoreSearch: true }) : null;
+    if (fallbackMedia) return fallbackMedia;
     const appCache = await caches.open(APP_CACHE);
     const fallback = await appCache.match(req, { ignoreSearch: true });
     return fallback || Response.error();
