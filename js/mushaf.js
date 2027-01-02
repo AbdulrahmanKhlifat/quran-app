@@ -205,7 +205,97 @@ export const CAROUSEL_SPINE_PX = 12;
 let _modeEpoch = 0;
 let _neighborWarmGen = 0;
 let _carouselAnimating = false;
+let _carouselDragging = false;
+let _lastSwipeDirection = 1;
 let _carouselSettleTimer = null;
+let _postSettleGen = 0;
+let _postSettleRaf1 = 0;
+let _postSettleRaf2 = 0;
+let _postSettleTimer = null;
+let _postSettleIdleId = null;
+let _pendingTurnSideEffects = null;
+const _pendingIdleCbs = [];
+
+const _carouselPerf = {
+  lastSettleMs: 0,
+  settleSamples: [],
+  promotedCurrWithoutRefit: 0,
+  promotedCurrWithRefit: 0,
+  fitCallsBySlot: { prev: 0, curr: 0, next: 0 }
+};
+if (typeof window !== 'undefined') window.__atqinCarouselPerf = _carouselPerf;
+
+function queueIdleDeferredWork(fn) {
+  if (typeof fn !== 'function') return;
+  if (_pendingIdleCbs.length > 8) _pendingIdleCbs.shift();
+  _pendingIdleCbs.push(fn);
+}
+
+function flushIdleDeferredWork() {
+  if (_carouselDragging || _carouselAnimating || !_pendingIdleCbs.length) return;
+  const list = _pendingIdleCbs.splice(0, _pendingIdleCbs.length);
+  for (let i = 0; i < list.length; i++) {
+    try { list[i](); } catch { }
+  }
+}
+
+function cancelPostSettleDeferredWork() {
+  _postSettleGen++;
+  if (_postSettleRaf1 && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(_postSettleRaf1); _postSettleRaf1 = 0; }
+  if (_postSettleRaf2 && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(_postSettleRaf2); _postSettleRaf2 = 0; }
+  if (_postSettleTimer) { clearTimeout(_postSettleTimer); _postSettleTimer = null; }
+  if (_postSettleIdleId != null) {
+    try {
+      if (typeof cancelIdleCallback === 'function') cancelIdleCallback(_postSettleIdleId);
+      else clearTimeout(_postSettleIdleId);
+    } catch { }
+    _postSettleIdleId = null;
+  }
+}
+
+function flushPendingTurnSideEffects() {
+  const fn = _pendingTurnSideEffects;
+  if (!fn) return;
+  _pendingTurnSideEffects = null;
+  try { fn(); } catch { }
+}
+
+function scheduleAfterPaintIdle(gen, isValid, workFn, delayMs = 70) {
+  const runIfIdle = () => {
+    _postSettleTimer = null;
+    _postSettleIdleId = null;
+    if (gen !== _postSettleGen || !isValid()) return;
+    if (_carouselDragging || _carouselAnimating) {
+      queueIdleDeferredWork(() => {
+        if (gen === _postSettleGen && isValid()) workFn();
+      });
+      return;
+    }
+    workFn();
+  };
+  const scheduleYield = () => {
+    _postSettleRaf2 = 0;
+    if (gen !== _postSettleGen || !isValid()) return;
+    _postSettleTimer = setTimeout(() => {
+      _postSettleTimer = null;
+      if (gen !== _postSettleGen || !isValid()) return;
+      if (typeof requestIdleCallback === 'function') {
+        _postSettleIdleId = requestIdleCallback(runIfIdle, { timeout: 140 });
+      } else {
+        runIfIdle();
+      }
+    }, delayMs);
+  };
+  if (typeof requestAnimationFrame === 'function') {
+    _postSettleRaf1 = requestAnimationFrame(() => {
+      _postSettleRaf1 = 0;
+      if (gen !== _postSettleGen || !isValid()) return;
+      _postSettleRaf2 = requestAnimationFrame(scheduleYield);
+    });
+  } else {
+    scheduleYield();
+  }
+}
 
 export function bumpMushafModeEpoch() {
   _modeEpoch++;
@@ -376,7 +466,6 @@ function resetCarouselTrackPosition() {
   track.classList.remove('is-animating');
   track.style.transition = 'none';
   track.style.transform = 'translate3d(0px, 0, 0)';
-  track.style.willChange = '';
 }
 
 function prefersReducedMotionNow() {
@@ -1243,13 +1332,29 @@ export async function jumpToAyah(ayahKey, fallbackPage = null, opts = {}) {
   return openPageReader(targetPage, key || null, 0, opts);
 }
 
+function hasQcfFamilyInDocumentFonts(family) {
+  if (typeof document === 'undefined' || !document.fonts || !family) return false;
+  try {
+    if (typeof document.fonts[Symbol.iterator] === 'function') {
+      for (const f of document.fonts) {
+        const fam = String(f?.family || '').replace(/^['"]|['"]$/g, '');
+        if (fam === family && f.status === 'loaded') return true;
+      }
+    }
+  } catch { }
+  return false;
+}
+
 export function isQcfPageFontLoaded(pageNum) {
   const p = Number(pageNum);
   return isPageNumber(p) && loadedQcfPageFonts.has(p);
 }
 
 function registerQcfFontFace(pageNum, face) {
-  document.fonts.add(face);
+  const family = `QCF_V2_P${pageNum}`;
+  if (!loadedQcfFontFaces.has(pageNum) && !hasQcfFamilyInDocumentFonts(family)) {
+    document.fonts.add(face);
+  }
   loadedQcfPageFonts.add(pageNum);
   loadedQcfFontFaces.delete(pageNum);
   loadedQcfFontFaces.set(pageNum, face);
@@ -1299,11 +1404,11 @@ function isLikelyHtmlBuffer(buf) {
   return trimmed.startsWith('<!doc') || trimmed.startsWith('<html') || trimmed.startsWith('<head') || trimmed.startsWith('<?xml');
 }
 
-export function computeQcfPrefetchWindow(pageNum) {
+export function computeQcfPrefetchWindow(pageNum, direction = 1) {
   const p = Number(pageNum);
   if (!isPageNumber(p)) return [];
-  // Nearby pages [p-2, p-1, p+1, p+2, p+3] clamped to 1..604, prioritized forward-first
-  const priorityOffsets = [1, -1, 2, 3, -2];
+  // Keep p±1 warm plus prioritize extra pages ahead in the active swipe direction (clamped to 1..604)
+  const priorityOffsets = Number(direction) < 0 ? [-1, -2, 1, -3, 2] : [1, 2, -1, 3, -2];
   const out = [];
   const seen = new Set([p]);
   for (let i = 0; i < priorityOffsets.length; i++) {
@@ -1411,7 +1516,7 @@ export function cancelQcfSmartPrefetch() {
   }
 }
 
-export function scheduleQcfSmartPrefetch(pageNum) {
+export function scheduleQcfSmartPrefetch(pageNum, direction = _lastSwipeDirection) {
   const p = Number(pageNum);
   // If already scheduled or running for this exact page, avoid needlessly cancelling & restarting it
   if (isPageNumber(p) && _qcfPrefetchTargetPage === p && (_qcfPrefetchTimer || _qcfPrefetchIdleId != null || _qcfPrefetchAbort)) {
@@ -1428,7 +1533,7 @@ export function scheduleQcfSmartPrefetch(pageNum) {
 
   _qcfPrefetchTargetPage = p;
   const gen = _qcfPrefetchGen;
-  const candidates = computeQcfPrefetchWindow(p);
+  const candidates = computeQcfPrefetchWindow(p, direction);
   if (!candidates.length) {
     _qcfPrefetchTargetPage = null;
     return;
@@ -1558,6 +1663,11 @@ export async function ensureQcfPageFont(pageNum, prefetchNeighbors = true) {
   }
 
   const family = `QCF_V2_P${p}`;
+  if (hasQcfFamilyInDocumentFonts(family)) {
+    loadedQcfPageFonts.add(p);
+    scheduleNeighbors();
+    return true;
+  }
   const woff2Url = getQcfV2FontUrl(p, 'woff2');
   const ttfUrl = getQcfV2FontUrl(p, 'ttf');
 
@@ -1913,6 +2023,9 @@ export function fitMushafToViewport(forceRecalc = false, targetSlotEl = null, ta
   const fitPage = Number(targetPageNum || slotEl?.dataset?.page || readerPage);
   const fitAyahs = fitPage === readerPage ? readerAyahs : (getSyncQuranPage(fitPage) || readerAyahs);
   if (!sheet || !body || !fitPage || !fitAyahs.length) return null;
+
+  const slotKey = slotEl?.dataset?.slot || 'curr';
+  if (_carouselPerf.fitCallsBySlot[slotKey] !== undefined) _carouselPerf.fitCallsBySlot[slotKey]++;
 
   if (!isMobileAutoFitActive()) {
     applyReaderFontSize(slotEl);
@@ -2794,6 +2907,8 @@ export function triggerAyahJumpHighlight(ayahKey, pageNum = readerPage) {
 }
 
 export async function openPageReader(pageNum, highlightAyahKey = null, slideDir = 0, opts = {}) {
+  flushPendingTurnSideEffects();
+  cancelPostSettleDeferredWork();
   clearAyahJumpHighlight();
   if (audioState && audioState.playing) stopAudioPlayback();
   if (listenerSession && listenerSession.active) resetListenerSessionState();
@@ -4110,7 +4225,13 @@ export function renderPageIntoSlot(slotEl, pageNum, opts = {}) {
         const targetPage = p;
         ensureQcfPageFont(targetPage, true).then((loaded) => {
           if (loaded && readerPage === targetPage && !readerTajweedMode) {
-            renderReaderSheet({ skipNeighborWarm: true });
+            if (_carouselDragging || _carouselAnimating) {
+              queueIdleDeferredWork(() => {
+                if (readerPage === targetPage && !readerTajweedMode) renderReaderSheet({ skipNeighborWarm: true });
+              });
+            } else {
+              renderReaderSheet({ skipNeighborWarm: true });
+            }
           }
         });
       }
@@ -4204,57 +4325,83 @@ export function renderReaderSheet(opts = {}) {
   }
 }
 
-export function scheduleWarmNeighborSlots(centerPage = readerPage, onlySlot = null) {
+export function scheduleWarmNeighborSlots(centerPage = readerPage, onlySlot = null, opts = {}) {
   const cp = Number(centerPage);
   if (!isPageNumber(cp) || !document.getElementById('mushafCarouselTrack')) return;
   const gen = ++_neighborWarmGen;
+  const dir = Number(opts.direction || _lastSwipeDirection) < 0 ? -1 : 1;
 
   const targets = onlySlot === 'next'
     ? [['next', cp + 1]]
     : (onlySlot === 'prev' ? [['prev', cp - 1]] : [['next', cp + 1], ['prev', cp - 1]]);
 
-  for (const [slotName, np] of targets) {
-    const slotEl = getMushafSlotEl(slotName);
-    if (!slotEl) continue;
-    if (!isPageNumber(np)) {
-      populateSlotChrome(slotEl, null);
-      continue;
+  const primeTargetShells = () => {
+    for (const [slotName, np] of targets) {
+      const slotEl = getMushafSlotEl(slotName);
+      if (!slotEl) continue;
+      if (!isPageNumber(np)) {
+        populateSlotChrome(slotEl, null);
+        continue;
+      }
+      const wantSig = computeSlotRenderSignature(np);
+      if (slotEl.dataset.renderSig !== wantSig) {
+        renderSlotShell(slotEl, np);
+      }
     }
-    const wantSig = computeSlotRenderSignature(np);
-    if (slotEl.dataset.renderSig !== wantSig) {
-      renderSlotShell(slotEl, np);
-    }
+  };
+
+  if (!opts.deferShell) {
+    primeTargetShells();
   }
 
   const warmOne = async (slotName, np) => {
     if (!isPageNumber(np) || gen !== _neighborWarmGen || readerPage !== cp) return;
+    if (_carouselDragging || _carouselAnimating) {
+      queueIdleDeferredWork(() => { warmOne(slotName, np); });
+      return;
+    }
     const slotEl = getMushafSlotEl(slotName);
-    if (!slotEl) return;
+    if (!slotEl || slotEl.dataset.slot !== slotName) return;
 
     const ayahs = getSyncQuranPage(np) || await fetchQuranPage(np).catch(() => null);
     if (!ayahs || !ayahs.length || gen !== _neighborWarmGen || readerPage !== cp) return;
+    if (_carouselDragging || _carouselAnimating) {
+      queueIdleDeferredWork(() => { warmOne(slotName, np); });
+      return;
+    }
 
     const isListener = Boolean(listenerSession && listenerSession.active);
     const needTajweed = Boolean(!isListener && readerTajweedMode && !readerMaskMode);
     let tjMap = needTajweed ? getCachedTajweedMapSync(np) : null;
 
-    if (slotEl.dataset.renderSig !== computeSlotRenderSignature(np, { tajweedMap: tjMap })) {
-      renderPageIntoSlot(slotEl, np, { ayahs, tajweedMap: tjMap });
+    const liveSlotNow = getMushafSlotEl(slotName);
+    if (liveSlotNow && liveSlotNow.dataset.renderSig !== computeSlotRenderSignature(np, { tajweedMap: tjMap })) {
+      renderPageIntoSlot(liveSlotNow, np, { ayahs, tajweedMap: tjMap });
     }
 
     if (needTajweed && !tjMap) {
       tjMap = await fetchTajweedPage(np).catch(() => null);
       if (tjMap && gen === _neighborWarmGen && readerPage === cp && readerTajweedMode && !readerMaskMode) {
-        const liveSlot = getMushafSlotEl(slotName);
-        if (liveSlot) renderPageIntoSlot(liveSlot, np, { ayahs, tajweedMap: tjMap });
+        const applyTj = () => {
+          if (gen !== _neighborWarmGen || readerPage !== cp || !readerTajweedMode || readerMaskMode) return;
+          const liveSlot = getMushafSlotEl(slotName);
+          if (liveSlot && liveSlot.dataset.slot === slotName) renderPageIntoSlot(liveSlot, np, { ayahs, tajweedMap: tjMap });
+        };
+        if (_carouselDragging || _carouselAnimating) queueIdleDeferredWork(applyTj);
+        else applyTj();
       }
     } else if (!readerTajweedMode && qcfV2Pages?.[String(np)] && !isQcfPageFontLoaded(np)) {
       const onlineOrCached = (typeof navigator === 'undefined' || navigator.onLine !== false) || (await getCachedQcfPageSet()).has(np);
       if (onlineOrCached) {
         const loaded = await ensureQcfPageFont(np, false).catch(() => false);
         if (loaded && gen === _neighborWarmGen && readerPage === cp && !readerTajweedMode) {
-          const liveSlot = getMushafSlotEl(slotName);
-          if (liveSlot) renderPageIntoSlot(liveSlot, np, { ayahs });
+          const applyQcf = () => {
+            if (gen !== _neighborWarmGen || readerPage !== cp || readerTajweedMode) return;
+            const liveSlot = getMushafSlotEl(slotName);
+            if (liveSlot && liveSlot.dataset.slot === slotName) renderPageIntoSlot(liveSlot, np, { ayahs });
+          };
+          if (_carouselDragging || _carouselAnimating) queueIdleDeferredWork(applyQcf);
+          else applyQcf();
         }
       }
     }
@@ -4262,18 +4409,56 @@ export function scheduleWarmNeighborSlots(centerPage = readerPage, onlySlot = nu
 
   const startWarm = () => {
     if (gen !== _neighborWarmGen || readerPage !== cp) return;
+    if (_carouselDragging || _carouselAnimating) {
+      queueIdleDeferredWork(startWarm);
+      return;
+    }
+    if (opts.deferShell) primeTargetShells();
     for (const [slotName, np] of targets) {
       warmOne(slotName, np);
     }
+    // Keep one extra page ahead in the current swipe direction warmed in QCF_FONT_CACHE (and FontFace if already cached)
+    if (!readerTajweedMode && qcfV2Pages) {
+      const aheadP = cp + (dir * 2);
+      if (isPageNumber(aheadP) && !isQcfPageFontLoaded(aheadP) && qcfV2Pages[String(aheadP)]) {
+        getCachedQcfPageSet().then((cached) => {
+          if (gen === _neighborWarmGen && readerPage === cp && !readerTajweedMode && cached.has(aheadP) && !_carouselDragging) {
+            ensureQcfPageFont(aheadP, false).catch(() => false);
+          }
+        }).catch(() => { });
+      }
+    }
+  };
+
+  if (opts.immediate) {
+    startWarm();
+    return;
+  }
+
+  // Defer outer-slot DOM build & Auto-Fit cleanly after paint settles (double rAF + short yield)
+  const delay = Number.isFinite(opts.delayMs) ? opts.delayMs : 70;
+  const runAfterYield = () => {
+    if (gen !== _neighborWarmGen || readerPage !== cp) return;
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(() => { startWarm(); }, { timeout: 140 });
+    } else {
+      startWarm();
+    }
   };
   if (typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(() => setTimeout(startWarm, 16));
+    requestAnimationFrame(() => {
+      if (gen !== _neighborWarmGen || readerPage !== cp) return;
+      requestAnimationFrame(() => {
+        if (gen !== _neighborWarmGen || readerPage !== cp) return;
+        setTimeout(runAfterYield, delay);
+      });
+    });
   } else {
-    setTimeout(startWarm, 16);
+    setTimeout(runAfterYield, delay);
   }
 }
 
-function recycleCarouselSlots(delta) {
+function recycleCarouselSlots(delta, targetPage) {
   const track = document.getElementById('mushafCarouselTrack');
   if (!track) return null;
   const oldNext = getMushafSlotEl('next');
@@ -4283,17 +4468,19 @@ function recycleCarouselSlots(delta) {
   const gPrev = track.querySelector('.mushaf-spine-gutter[data-gutter="prev"]');
   if (!oldNext || !oldCurr || !oldPrev || !gNext || !gPrev) return null;
 
-  let newNext, newCurr, newPrev, recycledSlotName;
+  let newNext, newCurr, newPrev, recycledSlotName, recycledEl;
   if (delta > 0) {
     newCurr = oldNext;
     newPrev = oldCurr;
     newNext = oldPrev;
     recycledSlotName = 'next';
+    recycledEl = newNext;
   } else {
     newCurr = oldPrev;
     newNext = oldCurr;
     newPrev = oldNext;
     recycledSlotName = 'prev';
+    recycledEl = newPrev;
   }
 
   newNext.dataset.slot = 'next';
@@ -4303,13 +4490,19 @@ function recycleCarouselSlots(delta) {
   newCurr.classList.add('is-curr');
   newPrev.classList.remove('is-curr');
 
+  // Invalidate recycled outer slot's signature immediately (zero innerHTML / zero reflow on settle)
+  recycledEl.dataset.renderSig = '';
+  const outerPage = targetPage + delta;
+  if (outerPage < 1 || outerPage > 604) {
+    recycledEl.dataset.page = '';
+  }
+
+  // Promote in one atomic frame: clear animation class & reset transform to 0 without touching will-change
   track.style.transition = 'none';
   track.classList.remove('is-animating');
   track.append(newNext, gNext, newCurr, gPrev, newPrev);
   track.style.transform = 'translate3d(0px, 0, 0)';
-  track.style.willChange = '';
 
-  clearOffscreenSlotHighlights();
   return { newCurr, recycledSlotName };
 }
 
@@ -4319,6 +4512,11 @@ export async function commitCarouselTurn(delta, opts = {}) {
     resetCarouselTrackPosition();
     return false;
   }
+  // Flush any prior turn's lightweight session/storage hook before starting the next turn (never drops rapid-swipe counts)
+  flushPendingTurnSideEffects();
+  cancelPostSettleDeferredWork();
+  _neighborWarmGen++;
+
   const prevPage = readerPage;
   const targetP = readerPage + clamped;
   const track = document.getElementById('mushafCarouselTrack');
@@ -4340,82 +4538,121 @@ export async function commitCarouselTurn(delta, opts = {}) {
     }
   }
 
-  const settle = async () => {
+  const settle = () => {
+    const t0 = (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : Date.now();
     if (_carouselSettleTimer) { clearTimeout(_carouselSettleTimer); _carouselSettleTimer = null; }
     _carouselAnimating = false;
-    clearAyahJumpHighlight();
+    const settleGen = ++_postSettleGen;
 
-    const recycled = recycleCarouselSlots(clamped);
+    // 1. ZERO-WORK SLOT PROMOTION ONLY inside transitionend (no outer DOM build, no Auto-Fit, no storage writes)
+    const recycled = recycleCarouselSlots(clamped, targetP);
     const newCurr = recycled?.newCurr || getMushafSlotEl('curr');
     const recycledSlotName = recycled?.recycledSlotName || (clamped > 0 ? 'next' : 'prev');
 
-    if (!opts.fromAudio && audioState && audioState.playing) stopAudioPlayback();
     readerPage = targetP;
+    _lastSwipeDirection = clamped;
     readerSelectedKey = null;
     setReaderActiveTjRule(null);
     readerRevealStage = Object.create(null);
     readerMutExpanded = false;
-    if (readerMutSheetOpen) closeReaderMutSheet();
     setReaderTajweedMap(readerTajweedMode ? getCachedTajweedMapSync(targetP) : null);
 
-    hideAyahEditorBox(true);
-    const tjBox = document.getElementById('tajweedExplainContainer');
-    if (tjBox && tjBox.classList.contains('sheet-open')) { tjBox.innerHTML = ''; tjBox.classList.remove('sheet-open'); }
-    document.getElementById('readerSheetBackdrop')?.classList.remove('open');
-
-    const ayahs = opts.preloadedAyahs || getSyncQuranPage(targetP) || await fetchQuranPage(targetP).catch(() => null);
-    if (ayahs && ayahs.length) {
-      readerAyahs = ayahs;
-    }
-
-    if (!isDemoMode) saveLastReadPage(targetP);
-    if (listenerSession.active) {
-      recordListenerVisit(listenerSession, targetP);
-      syncListenerUI();
-    }
-
-    syncReaderHeader();
-    syncTajweedUI();
-    renderReaderMutBar();
-    if (audioState.barOpen && !opts.fromAudio) syncAudioRangeSelectors(false);
-    if (isMushafDrawerVisible()) {
-      if (dirtyTabs.drawerDataDirty || !document.getElementById('mushafGrid')?.children?.length) renderMushaf();
-      else updateDrawerCurrentRowHighlight(targetP);
-    } else {
-      dirtyTabs.drawerCurrentOnly = true;
-    }
-    if (typeof syncLayerInertState === 'function') syncLayerInertState();
-    syncWakeLock();
-
-    if (!listenerSession.active && !opts.fromAudio) {
-      if (readingSession.active) {
-        onReadingSessionPageVisited(targetP, { prevPage, isSequentialTurn: true });
-      }
-      if (kahfSession.active) {
-        onKahfSessionPageVisited(targetP, { prevPage, isSequentialTurn: true });
-      }
+    const syncAyahs = opts.preloadedAyahs || getSyncQuranPage(targetP);
+    if (syncAyahs && syncAyahs.length) {
+      readerAyahs = syncAyahs;
     }
 
     const expectedSig = computeSlotRenderSignature(targetP);
-    if (!newCurr || newCurr.dataset.renderSig !== expectedSig) {
-      renderReaderSheet({ skipNeighborWarm: true });
-    } else if (!readerTajweedMode) {
-      scheduleQcfSmartPrefetch(targetP);
-    }
+    const currMatches = Boolean(newCurr && newCurr.dataset.renderSig === expectedSig);
+    if (currMatches) _carouselPerf.promotedCurrWithoutRefit++;
+    else _carouselPerf.promotedCurrWithRefit++;
 
-    if (opts.fromAudio) {
-      updatePlayingAyahHighlight();
-    }
-    if (readerTajweedMode && !readerTajweedMap && !listenerSession.active) {
-      loadTajweedForCurrentPage(true);
-    }
+    const settleMs = Math.round((((typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : Date.now()) - t0) * 100) / 100;
+    _carouselPerf.lastSettleMs = settleMs;
+    _carouselPerf.settleSamples.push(settleMs);
+    if (_carouselPerf.settleSamples.length > 30) _carouselPerf.settleSamples.shift();
 
-    scheduleWarmNeighborSlots(targetP, recycledSlotName);
+    // 2. DEFERRED SIDE EFFECTS & OUTER SLOT BUILD (strictly outside transitionend frame, cancellable on rapid swipes)
+    let sideEffectsRan = false;
+    const runSessionAndStorageSideEffects = () => {
+      if (sideEffectsRan) return;
+      sideEffectsRan = true;
+      if (_pendingTurnSideEffects === runSessionAndStorageSideEffects) _pendingTurnSideEffects = null;
+      if (!opts.fromAudio && audioState && audioState.playing) stopAudioPlayback();
+      if (!isDemoMode) saveLastReadPage(targetP);
+      if (listenerSession.active) {
+        recordListenerVisit(listenerSession, targetP);
+        syncListenerUI();
+      }
+      if (!listenerSession.active && !opts.fromAudio) {
+        if (readingSession.active) {
+          onReadingSessionPageVisited(targetP, { prevPage, isSequentialTurn: true });
+        }
+        if (kahfSession.active) {
+          onKahfSessionPageVisited(targetP, { prevPage, isSequentialTurn: true });
+        }
+      }
+    };
+    _pendingTurnSideEffects = runSessionAndStorageSideEffects;
+
+    const runDeferredPostSettle = async () => {
+      runSessionAndStorageSideEffects();
+      clearAyahJumpHighlight();
+      clearOffscreenSlotHighlights();
+
+      if (readerMutSheetOpen) closeReaderMutSheet();
+      hideAyahEditorBox(true);
+      const tjBox = document.getElementById('tajweedExplainContainer');
+      if (tjBox && tjBox.classList.contains('sheet-open')) { tjBox.innerHTML = ''; tjBox.classList.remove('sheet-open'); }
+      document.getElementById('readerSheetBackdrop')?.classList.remove('open');
+
+      if (!syncAyahs || !syncAyahs.length) {
+        const fetched = await fetchQuranPage(targetP).catch(() => null);
+        if (settleGen !== _postSettleGen || readerPage !== targetP) return;
+        if (fetched && fetched.length) readerAyahs = fetched;
+      }
+
+      syncReaderHeader();
+      syncTajweedUI();
+      renderReaderMutBar();
+      if (audioState.barOpen && !opts.fromAudio) syncAudioRangeSelectors(false);
+      if (isMushafDrawerVisible()) {
+        if (dirtyTabs.drawerDataDirty || !document.getElementById('mushafGrid')?.children?.length) renderMushaf();
+        else updateDrawerCurrentRowHighlight(targetP);
+      } else {
+        dirtyTabs.drawerCurrentOnly = true;
+      }
+      if (typeof syncLayerInertState === 'function') syncLayerInertState();
+      syncWakeLock();
+
+      if (!currMatches) {
+        renderReaderSheet({ skipNeighborWarm: true });
+      } else if (!readerTajweedMode) {
+        scheduleQcfSmartPrefetch(targetP, clamped);
+      }
+
+      if (opts.fromAudio) {
+        updatePlayingAyahHighlight();
+      }
+      if (readerTajweedMode && !readerTajweedMap && !listenerSession.active) {
+        loadTajweedForCurrentPage(true);
+      }
+
+      // Build ONLY the single recycled outer slot (p±2) after post-settle frame yields
+      scheduleWarmNeighborSlots(targetP, recycledSlotName, { deferShell: true, immediate: true, direction: clamped });
+    };
+
+    scheduleAfterPaintIdle(
+      settleGen,
+      () => readerPage === targetP,
+      () => { runDeferredPostSettle(); },
+      (prefersReducedMotionNow() || opts.instant) ? 16 : 70
+    );
   };
 
   if (prefersReducedMotionNow() || opts.instant) {
     resetCarouselTrackPosition();
-    await settle();
+    settle();
     return true;
   }
 
@@ -4434,7 +4671,6 @@ export async function commitCarouselTurn(delta, opts = {}) {
     finishOnce();
   };
   track.addEventListener('transitionend', onEnd);
-  track.style.willChange = 'transform';
   track.style.transition = '';
   track.classList.add('is-animating');
   track.style.transform = `translate3d(${targetX}px, 0, 0)`;
@@ -5244,15 +5480,14 @@ export function bindMushafTouchGestures() {
       track.removeEventListener('transitionend', onEnd);
       track.classList.remove('is-animating');
       track.style.transition = '';
-      track.style.willChange = '';
       track.style.transform = 'translate3d(0px, 0, 0)';
+      flushIdleDeferredWork();
     };
     const onEnd = (ev) => {
       if (ev && ev.target !== track) return;
       finish();
     };
     track.addEventListener('transitionend', onEnd);
-    track.style.willChange = 'transform';
     track.style.transition = '';
     track.classList.add('is-animating');
     track.style.transform = 'translate3d(0px, 0, 0)';
@@ -5321,6 +5556,7 @@ export function bindMushafTouchGestures() {
       if (dist < 7) return;
       if (Math.abs(dx) > Math.abs(dy) * 1.15) {
         dragAxis = 'x';
+        _carouselDragging = true;
         clearLongPress();
         clearNativeSelection();
         // Dismiss floating Tajweed tooltip or Ayah editor cleanly when a page swipe begins
@@ -5328,7 +5564,6 @@ export function bindMushafTouchGestures() {
         if (readerSelectedKey) closeAyahEditor();
         track.classList.remove('is-animating');
         track.style.transition = 'none';
-        track.style.willChange = 'transform';
       } else {
         dragAxis = 'y';
         tracking = false;
@@ -5381,6 +5616,7 @@ export function bindMushafTouchGestures() {
     const finalVx = vx;
     tracking = false;
     dragAxis = null;
+    _carouselDragging = false;
     clearLongPress();
 
     if (wasHorizontalDrag) {
@@ -5403,6 +5639,7 @@ export function bindMushafTouchGestures() {
       return;
     }
 
+    flushIdleDeferredWork();
     if (wasMoved) {
       _readerSuppressClickUntil = Date.now() + 180;
     }
@@ -5443,6 +5680,7 @@ export function bindMushafTouchGestures() {
   body.addEventListener('touchstart', (e) => {
     if (e.touches.length !== 1) {
       clearLongPress();
+      _carouselDragging = false;
       if (dragAxis === 'x') snapCarouselBack();
       tracking = false;
       dragAxis = null;

@@ -2663,8 +2663,8 @@ test('Release 1.0.1 QA fixes: Auto-Fit safety valve, jump isolation, update cach
   assert.equal((indexHtml.match(/سورة فاطر — ٣٢/g) || []).length, 2, 'Both #appSplash and #moreFooterVerse must use سورة فاطر — ٣٢');
   assert.ok(indexHtml.includes('id="mutSearch"') && indexHtml.includes('placeholder="ابحث..."'), '#mutSearch placeholder must be shortened for 360px');
   assert.ok(cssSrc.includes('::-webkit-search-cancel-button'), 'Native search cancel button must be hidden in CSS');
-  assert.ok(swSrc.includes("const APP_VERSION = '1.1.1';"), 'sw.js APP_VERSION must be 1.1.1');
-  assert.ok(indexHtml.includes('الإصدار 1.1.1') && indexHtml.includes('id="appVersionBadge" dir="ltr">1.1.1<'), 'index.html version badges must be 1.1.1');
+  assert.ok(swSrc.includes("const APP_VERSION = '1.1.2';"), 'sw.js APP_VERSION must be 1.1.2');
+  assert.ok(indexHtml.includes('الإصدار 1.1.2') && indexHtml.includes('id="appVersionBadge" dir="ltr">1.1.2<'), 'index.html version badges must be 1.1.2');
 });
 
 test('Release 1.0.2 data/diff integrity: Hamza distinction, Uthmani rasm equivalence & unified QCF V2 ayah-to-page navigation', () => {
@@ -2783,7 +2783,7 @@ test('Release 1.1.0 smart QCF V2 prefetch & Tab 5 offline font pack: window clam
   assert.ok(htmlSrc.includes('خطوط المصحف أوفلاين (QCF V2)'), 'Tab 5 QCF card title missing');
   assert.ok(htmlSrc.includes('تحميل الـ 604 صفحات للعمل بنفس رسم مصحف المدينة بدون إنترنت'), 'Tab 5 QCF card subtitle missing');
   assert.ok(cssSrc.includes('.qcf-offline-card') && cssSrc.includes('@media (prefers-reduced-motion: reduce)'), 'QCF offline card & reduced-motion CSS missing');
-  assert.ok(swSrc.includes("const APP_VERSION = '1.1.1';") && swSrc.includes("const QCF_FONT_CACHE = 'atqin-qcf-v2-fonts-v1';"), 'SW version/cache constants missing');
+  assert.ok(swSrc.includes("const APP_VERSION = '1.1.2';") && swSrc.includes("const QCF_FONT_CACHE = 'atqin-qcf-v2-fonts-v1';"), 'SW version/cache constants missing');
 
   // 2. Behavioral unit tests with mock Cache API & fetch
   const cacheStores = new Map();
@@ -2914,8 +2914,8 @@ test('Release 1.1.1 3-slot RTL Mushaf carousel: renderSignature invalidation, bo
   const stateSrc = fs.readFileSync(path.join(root, 'js', 'state.js'), 'utf8');
 
   // 1. Version & persistent cache isolation checks
-  assert.ok(swSrc.includes("const APP_VERSION = '1.1.1';") && swSrc.includes("const APP_CACHE = `atqin-app-${APP_VERSION}`;"), 'sw.js must be bumped to 1.1.1');
-  assert.ok(stateSrc.includes("export const APP_VERSION = '1.1.1';"), 'js/state.js APP_VERSION must be 1.1.1');
+  assert.ok(swSrc.includes("const APP_VERSION = '1.1.2';") && swSrc.includes("const APP_CACHE = `atqin-app-${APP_VERSION}`;"), 'sw.js must be bumped to 1.1.2');
+  assert.ok(stateSrc.includes("export const APP_VERSION = '1.1.2';"), 'js/state.js APP_VERSION must be 1.1.2');
   assert.ok(swSrc.includes("const QCF_FONT_CACHE = 'atqin-qcf-v2-fonts-v1';") && swSrc.includes("const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';"), 'Persistent media/font caches must stay unchanged');
 
   // 2. Zero duplicate id="..." attributes anywhere in index.html + exact 3-slot carousel markup
@@ -3006,4 +3006,51 @@ test('Release 1.1.1 3-slot RTL Mushaf carousel: renderSignature invalidation, bo
   assert.notEqual(res.sigBase, res.sigRibbon, 'Signature must invalidate when Reading Ribbon changes on page');
   assert.notEqual(res.sigBase, res.sigBm, 'Signature must invalidate when Ayah Bookmark changes on page');
   assert.notEqual(res.beforeEpoch, res.afterEpoch, 'Signature must invalidate when modeEpoch bumps');
+});
+
+test('Release 1.1.2 zero-stutter carousel promotion: CSS containment, stable GPU layer, directional prefetch & zero duplicate FontFace registration', async () => {
+  const root = path.join(__dirname, '..');
+  const cssSrc = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
+  const mushafSrc = fs.readFileSync(path.join(root, 'js', 'mushaf.js'), 'utf8');
+
+  // 1. CSS containment & permanent GPU compositor hygiene
+  assert.ok(/\.mushaf-slot\s*\{[^}]*contain:\s*layout style paint;[^}]*backface-visibility:\s*hidden;/s.test(cssSrc),
+    '.mushaf-slot must declare contain: layout style paint and backface-visibility: hidden');
+  assert.ok(/\.mushaf-carousel-track\s*\{[^}]*will-change:\s*transform;[^}]*backface-visibility:\s*hidden;/s.test(cssSrc),
+    '.mushaf-carousel-track must stay on a stable GPU layer without JS will-change toggling');
+  assert.ok(!mushafSrc.includes("track.style.willChange"), 'js/mushaf.js must not toggle track.style.willChange on every swipe');
+
+  // 2. Directional smart prefetch ordering & duplicate FontFace guard
+  const addedFaces = [];
+  const docFontsSet = new Set();
+  const mockFonts = {
+    add(f) { addedFaces.push(f.family); docFontsSet.add(f); },
+    delete(f) { docFontsSet.delete(f); },
+    [Symbol.iterator]() { return docFontsSet[Symbol.iterator](); }
+  };
+  const noopStub = new Proxy(function () {}, {
+    get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? function* () {} : k === 'length' ? 0 : k === 'value' ? '' : noopStub,
+    set: () => true, apply: () => noopStub, construct: () => noopStub
+  });
+  const customDoc = new Proxy(noopStub, {
+    get: (t, k) => k === 'fonts' ? mockFonts : noopStub
+  });
+  const { run } = loadApp({}, { document: customDoc });
+  const res = run(`(() => {
+    const fwd = computeQcfPrefetchWindow(20, 1);
+    const bwd = computeQcfPrefetchWindow(20, -1);
+    const fakeFace = { family: 'QCF_V2_P20', status: 'loaded' };
+    registerQcfFontFace(20, fakeFace);
+    registerQcfFontFace(20, fakeFace);
+    // Also simulate an evicted JS map entry while FontFace still lives in document.fonts
+    loadedQcfFontFaces.delete(20);
+    loadedQcfPageFonts.delete(20);
+    registerQcfFontFace(20, fakeFace);
+    return { fwd, bwd, loaded: isQcfPageFontLoaded(20) };
+  })()`);
+
+  assert.deepEqual(res.fwd, [21, 22, 19, 23, 18], 'Forward prefetch must prioritize p+1 and p+2 while keeping p-1 warm');
+  assert.deepEqual(res.bwd, [19, 18, 21, 17, 22], 'Backward prefetch must prioritize p-1 and p-2 while keeping p+1 warm');
+  assert.equal(res.loaded, true);
+  assert.equal(addedFaces.filter(f => f === 'QCF_V2_P20').length, 1, 'document.fonts.add must never register a duplicate FontFace for the same page');
 });
