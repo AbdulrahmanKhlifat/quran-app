@@ -205,12 +205,27 @@ export function stripLeadingBasmalaFromTajweed(cleanHtml, surahNum, ayahNum) {
   }
 }
 
+const _tajweedMemCache = new Map();
+
+export function getCachedTajweedMapSync(pageNum) {
+  const p = Number(pageNum);
+  if (!Number.isInteger(p) || p < 1 || p > 604) return null;
+  if (_tajweedMemCache.has(p)) return _tajweedMemCache.get(p);
+  const cached = _touchCacheLRU(TAJWEED_CACHE_KEY, p);
+  if (cached && Date.now() - cached.at < TAJWEED_CACHE_MS && cached.map) {
+    _tajweedMemCache.set(p, cached.map);
+    return cached.map;
+  }
+  return null;
+}
+
 export async function fetchTajweedPage(pageNum) {
-  const cached = _touchCacheLRU(TAJWEED_CACHE_KEY, pageNum);
-  if (cached && Date.now() - cached.at < TAJWEED_CACHE_MS) return cached.map;
+  const p = Number(pageNum);
+  const mem = getCachedTajweedMapSync(p);
+  if (mem) return mem;
   // Primary: Quran.com API v4 (clean HTML tajweed tags)
   try {
-    const res = await fetch(`https://api.quran.com/api/v4/verses/by_page/${pageNum}?fields=text_uthmani_tajweed&per_page=50`);
+    const res = await fetch(`https://api.quran.com/api/v4/verses/by_page/${p}?fields=text_uthmani_tajweed&per_page=50`);
     if (res.ok) {
       const json = await res.json();
       const verses = json?.verses || [];
@@ -221,7 +236,8 @@ export async function fetchTajweedPage(pageNum) {
           if (cleaned) map[v.verse_key] = cleaned;
         });
         if (Object.keys(map).length) {
-          saveTajweedToCache(pageNum, map);
+          _tajweedMemCache.set(p, map);
+          saveTajweedToCache(p, map);
           return map;
         }
       }
@@ -229,7 +245,7 @@ export async function fetchTajweedPage(pageNum) {
   } catch {}
 
   // Fallback: AlQuran Cloud (quran-tajweed bracket codes)
-  const res2 = await fetch(`https://api.alquran.cloud/v1/page/${pageNum}/quran-tajweed`);
+  const res2 = await fetch(`https://api.alquran.cloud/v1/page/${p}/quran-tajweed`);
   if (!res2.ok) throw new Error('تعذر جلب بيانات التجويد');
   const json2 = await res2.json();
   const rawAyahs = json2?.data?.ayahs || [];
@@ -241,7 +257,8 @@ export async function fetchTajweedPage(pageNum) {
     const converted = convertAlQuranCloudTajweed(a.text || '');
     map2[`${sNum}:${aNum}`] = stripLeadingBasmalaFromTajweed(converted, sNum, aNum);
   });
-  saveTajweedToCache(pageNum, map2);
+  _tajweedMemCache.set(p, map2);
+  saveTajweedToCache(p, map2);
   return map2;
 }
 
@@ -311,10 +328,21 @@ export function syncTajweedUI() {
     p.classList.toggle('active', isOn);
     p.setAttribute('aria-pressed', isOn ? 'true' : 'false');
   });
-  if (sheet) {
-    sheet.dataset.tajweedFilter = activeSet.size ? [...activeSet].join(' ') : 'none';
-    sheet.classList.toggle('tajweed-on', readerTajweedMode && Boolean(readerTajweedMap));
-    sheet.classList.toggle('mask-active', tjDeps.getReaderMaskMode());
+  const filterValue = activeSet.size ? [...activeSet].join(' ') : 'none';
+  const maskOn = Boolean(tjDeps.getReaderMaskMode());
+  const allSheets = typeof document !== 'undefined' ? document.querySelectorAll('.mushaf-slot-sheet') : [];
+  if (allSheets && allSheets.length) {
+    allSheets.forEach((sh) => {
+      const isCurr = sh.closest?.('.mushaf-slot')?.dataset?.slot === 'curr';
+      const hasTj = isCurr ? Boolean(readerTajweedMap) : sh.dataset.hasTajweed === '1';
+      sh.dataset.tajweedFilter = filterValue;
+      sh.classList.toggle('tajweed-on', readerTajweedMode && !maskOn && hasTj);
+      sh.classList.toggle('mask-active', maskOn);
+    });
+  } else if (sheet) {
+    sheet.dataset.tajweedFilter = filterValue;
+    sheet.classList.toggle('tajweed-on', readerTajweedMode && !maskOn && Boolean(readerTajweedMap));
+    sheet.classList.toggle('mask-active', maskOn);
   }
 }
 
@@ -330,7 +358,9 @@ export async function loadTajweedForCurrentPage(silent = false) {
     readerTajweedLoading = false;
     syncTajweedUI();
     tjDeps.renderReaderSheet();
+    tjDeps.onTajweedModeOrFilterChanged?.();
     if (targetPage < 604) fetchTajweedPage(targetPage + 1).catch(() => {});
+    if (targetPage > 1) fetchTajweedPage(targetPage - 1).catch(() => {});
   } catch {
     if (tjDeps.getReaderPage() !== targetPage) return;
     readerTajweedLoading = false;
@@ -350,15 +380,19 @@ export function toggleTajweedMode() {
   readerTajweedMode = !readerTajweedMode;
   closeTajweedExplain();
   if (readerTajweedMode) {
+    const cached = getCachedTajweedMapSync(tjDeps.getReaderPage());
+    if (cached) readerTajweedMap = cached;
     if (readerTajweedMap) {
       syncTajweedUI();
       tjDeps.renderReaderSheet();
+      tjDeps.onTajweedModeOrFilterChanged?.();
     } else {
       loadTajweedForCurrentPage(false);
     }
   } else {
     syncTajweedUI();
     tjDeps.renderReaderSheet();
+    tjDeps.onTajweedModeOrFilterChanged?.();
   }
   tjDeps.syncMobileFloatingHud();
 }
@@ -367,8 +401,9 @@ export function setTajweedFilter(group) {
   state.settings.tajweedFilter = toggleTajweedFilterValue(state.settings.tajweedFilter, group);
   saveState();
   tjDeps.haptic(8);
-  // Pure CSS switch — zero DOM rebuild!
+  // Pure CSS switch across all 3 carousel slots — zero DOM rebuild, updates signatures cleanly!
   syncTajweedUI();
+  tjDeps.onTajweedModeOrFilterChanged?.(true);
   closeTajweedExplain();
 }
 

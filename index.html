@@ -373,18 +373,6 @@
             </div>
           </div>
 
-          <!-- Printed-Mushaf Subtle Running Header & Footer (shown ONLY when mobile HUD is hidden) -->
-          <div class="mushaf-running-head" id="mushafRunningHead">
-            <span id="mushafRunSurah" aria-hidden="true">سورة الفاتحة</span>
-            <button type="button" class="mushaf-run-mut-pill" id="mushafRunMutPill" hidden
-              onclick="toggleReaderMutPanel(event)" aria-controls="readerMutSheet" aria-expanded="false"
-              aria-label="متشابهات هذه الصفحة"></button>
-            <span id="mushafRunJuz" aria-hidden="true">الجزء ١</span>
-          </div>
-          <div class="mushaf-running-foot" id="mushafRunningFoot" aria-hidden="true">
-            <span id="mushafRunPage">١</span>
-          </div>
-
           <!-- Quiet Zen Mode Restore Pill (shown only in Focus/Zen Mode on mobile) -->
           <button type="button" class="mhud-pill zen-exit-btn" id="zenExitBtn" onclick="toggleFocusMode(false)"
             aria-label="إظهار أدوات المصحف" title="إظهار الأشرطة">
@@ -515,6 +503,8 @@
               </div>
             </div>
             <div class="listener-top-actions">
+              <button type="button" class="btn btn-soft btn-sm" id="listenerMaskBtn" aria-pressed="false"
+                onclick="toggleReaderMask()" title="إخفاء أو إظهار الآيات">إخفاء</button>
               <div class="font-stepper listener-font-stepper" title="تغيير حجم خط المصحف">
                 <button type="button" onclick="adjustReaderFont(1)" aria-label="تكبير الخط">أ+</button>
                 <button type="button" onclick="adjustReaderFont(-1)" aria-label="تصغير الخط">أ-</button>
@@ -570,8 +560,53 @@
 
             <div id="readerMutBar"></div>
 
-            <div class="mushaf-sheet" id="mushafSheet" data-tajweed-filter="all">
-              <div class="empty-state">جاري تحميل نص الصفحة...</div>
+            <!-- 3-Slot RTL Swipe Carousel (zero duplicate IDs; physical LTR track with dir="rtl" inside each slot) -->
+            <div class="mushaf-carousel-viewport" id="mushafCarouselViewport">
+              <div class="mushaf-carousel-track" id="mushafCarouselTrack">
+                <div class="mushaf-slot" data-slot="next" data-page="">
+                  <div class="mushaf-slot-head" aria-hidden="true">
+                    <span class="mushaf-slot-surah"></span>
+                    <button type="button" class="mushaf-run-mut-pill mushaf-slot-mut-pill" hidden
+                      onclick="toggleReaderMutPanel(event)" aria-controls="readerMutSheet" aria-expanded="false"
+                      aria-label="متشابهات هذه الصفحة"></button>
+                    <span class="mushaf-slot-juz"></span>
+                  </div>
+                  <div class="mushaf-sheet mushaf-slot-sheet" data-tajweed-filter="all"></div>
+                  <div class="mushaf-slot-foot" aria-hidden="true">
+                    <span class="mushaf-slot-page-badge"></span>
+                  </div>
+                </div>
+                <div class="mushaf-spine-gutter" data-gutter="next" aria-hidden="true"></div>
+                <div class="mushaf-slot is-curr" data-slot="curr" data-page="1">
+                  <div class="mushaf-slot-head" aria-hidden="true">
+                    <span class="mushaf-slot-surah">سورة الفاتحة</span>
+                    <button type="button" class="mushaf-run-mut-pill mushaf-slot-mut-pill" hidden
+                      onclick="toggleReaderMutPanel(event)" aria-controls="readerMutSheet" aria-expanded="false"
+                      aria-label="متشابهات هذه الصفحة"></button>
+                    <span class="mushaf-slot-juz">الجزء ١</span>
+                  </div>
+                  <div class="mushaf-sheet mushaf-slot-sheet" data-tajweed-filter="all">
+                    <div class="empty-state">جاري تحميل نص الصفحة...</div>
+                  </div>
+                  <div class="mushaf-slot-foot" aria-hidden="true">
+                    <span class="mushaf-slot-page-badge">١</span>
+                  </div>
+                </div>
+                <div class="mushaf-spine-gutter" data-gutter="prev" aria-hidden="true"></div>
+                <div class="mushaf-slot" data-slot="prev" data-page="">
+                  <div class="mushaf-slot-head" aria-hidden="true">
+                    <span class="mushaf-slot-surah"></span>
+                    <button type="button" class="mushaf-run-mut-pill mushaf-slot-mut-pill" hidden
+                      onclick="toggleReaderMutPanel(event)" aria-controls="readerMutSheet" aria-expanded="false"
+                      aria-label="متشابهات هذه الصفحة"></button>
+                    <span class="mushaf-slot-juz"></span>
+                  </div>
+                  <div class="mushaf-sheet mushaf-slot-sheet" data-tajweed-filter="all"></div>
+                  <div class="mushaf-slot-foot" aria-hidden="true">
+                    <span class="mushaf-slot-page-badge"></span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1484,7 +1519,7 @@
               <div class="more-about-name">أتقن</div>
               <div class="more-about-tagline">رفيقك في رحلة إتقان القرآن</div>
               <button type="button" class="more-version-pill" id="aboutVersionPill" onclick="checkForAppUpdates()"
-                title="اضغط للتحقق من وجود تحديثات">الإصدار 1.1.0</button>
+                title="اضغط للتحقق من وجود تحديثات">الإصدار 1.1.1</button>
             </div>
           </div>
 
@@ -1565,7 +1600,7 @@
         <div class="more-footer-verse" id="moreFooterVerse" aria-label="آية كريمة من سورة فاطر">
           <div class="more-footer-verse-text" id="moreFooterVerseText" lang="ar"></div>
           <div class="more-footer-verse-ref">سورة فاطر — ٣٢</div>
-          <div class="more-footer-version" id="moreFooterVersion">أتقن · الإصدار 1.1.0</div>
+          <div class="more-footer-version" id="moreFooterVersion">أتقن · الإصدار 1.1.1</div>
         </div>
       </div>
     </section>
@@ -2235,7 +2270,7 @@
             <div class="more-sheet-row" id="appUpdateRow">
               <div class="more-sheet-row-info">
                 <div class="more-sheet-row-title">إصدار التطبيق</div>
-                <span class="tag" id="appVersionBadge" dir="ltr">1.1.0</span>
+                <span class="tag" id="appVersionBadge" dir="ltr">1.1.1</span>
               </div>
               <button type="button" class="btn btn-outline btn-sm" id="checkUpdatesBtn"
                 onclick="checkForAppUpdates()">التحقق من وجود تحديثات</button>

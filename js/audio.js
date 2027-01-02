@@ -912,15 +912,22 @@ export function expandAudioFromMini() {
 }
 
 export function updatePlayingAyahHighlight() {
-  const sheet = document.getElementById('mushafSheet');
-  if (!sheet) return;
-  sheet.querySelectorAll('.ayah-span.playing-ayah').forEach(el => el.classList.remove('playing-ayah'));
+  if (typeof document === 'undefined') return;
+  // Clear any stale playing-ayah highlight across ALL carousel slots (prev, curr, next)
+  document.querySelectorAll('.mushaf-slot-sheet .ayah-span.playing-ayah, #mushafSheet .ayah-span.playing-ayah')
+    .forEach(el => el.classList.remove('playing-ayah'));
   if (!audioState.ayahKey || audioState.page !== audioDeps.getReaderPage()) return;
+  // Strictly scope active audio highlight to [data-slot="curr"]
+  const currSheet = document.querySelector('#mushafCarouselTrack > .mushaf-slot[data-slot="curr"] .mushaf-slot-sheet')
+    || document.getElementById('mushafSheet');
+  if (!currSheet) return;
   const escapedKey = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(audioState.ayahKey) : audioState.ayahKey;
-  const targets = sheet.querySelectorAll(`.ayah-span[data-key="${escapedKey}"]`);
+  const targets = currSheet.querySelectorAll(`.ayah-span[data-key="${escapedKey}"]`);
   if (targets.length) {
     targets.forEach(el => el.classList.add('playing-ayah'));
-    targets[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (typeof targets[0].scrollIntoView === 'function' && document.body?.classList?.contains('mushaf-manual-zoom')) {
+      targets[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
   }
 }
 

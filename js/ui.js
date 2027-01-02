@@ -485,6 +485,7 @@ export function toggleTheme() {
   state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
   saveState(false);
   applyTheme();
+  uiDeps.onThemeChanged?.();
 }
 
 export function switchTab(tab, skipScroll = false, preserveReturn = false) {
@@ -1117,7 +1118,10 @@ export function syncLayerInertState() {
 
   const mobileHudHidden = Boolean(!activeDialog && !isDesktopDrawerMode() && uiDeps.getMushafFocusMode() && getActiveTabName() === 'mushaf' && !uiDeps.getListenerSession().active);
   setInertHidden(document.getElementById('mushafFloatingTop'), Boolean(isMobileDrawerActive || isReaderToolsActive || mobileHudHidden));
-  setInertHidden(document.getElementById('mushafRunningHead'), Boolean(!mobileHudHidden || anyMobileSheetOrDialog));
+  document.querySelectorAll('#mushafCarouselTrack > .mushaf-slot').forEach((slotEl) => {
+    const isOffscreen = slotEl.dataset.slot !== 'curr';
+    setInertHidden(slotEl, Boolean(isOffscreen || anyMobileSheetOrDialog));
+  });
   setInertHidden(document.getElementById('mushafFloatingLocation'), Boolean(anyMobileSheetOrDialog || mobileHudHidden));
   setInertHidden(document.getElementById('mobileNav'), Boolean(anyMobileSheetOrDialog || mobileHudHidden));
 

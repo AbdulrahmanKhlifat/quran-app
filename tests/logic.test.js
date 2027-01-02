@@ -2425,8 +2425,7 @@ test('Release 1.0.1 QA fixes: Auto-Fit safety valve, jump isolation, update cach
   const swSrc = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
   // 1. CRITICAL #1: bestRem is mutable (let) in the 15-line fallback branch and safety-valve branch does not throw TypeError
-  assert.ok(mushafSrc.includes('const seedRem = estimateMushafFitRem(readerAyahs, vw, availableH);\n  let bestRem = seededBinarySearchFitSize(') ||
-    mushafSrc.includes('const seedRem = estimateMushafFitRem(readerAyahs, vw, availableH);\r\n  let bestRem = seededBinarySearchFitSize('),
+  assert.ok(/const seedRem = estimateMushafFitRem\((?:fitAyahs|readerAyahs), vw, availableH\);\r?\n  let bestRem = seededBinarySearchFitSize\(/.test(mushafSrc),
     'fallback bestRem must be declared with let so safety valve assignment never throws TypeError');
   const { run: runValve } = (() => {
     const noopStub = new Proxy(function () {}, {
@@ -2664,8 +2663,8 @@ test('Release 1.0.1 QA fixes: Auto-Fit safety valve, jump isolation, update cach
   assert.equal((indexHtml.match(/سورة فاطر — ٣٢/g) || []).length, 2, 'Both #appSplash and #moreFooterVerse must use سورة فاطر — ٣٢');
   assert.ok(indexHtml.includes('id="mutSearch"') && indexHtml.includes('placeholder="ابحث..."'), '#mutSearch placeholder must be shortened for 360px');
   assert.ok(cssSrc.includes('::-webkit-search-cancel-button'), 'Native search cancel button must be hidden in CSS');
-  assert.ok(swSrc.includes("const APP_VERSION = '1.1.0';"), 'sw.js APP_VERSION must be 1.1.0');
-  assert.ok(indexHtml.includes('الإصدار 1.1.0') && indexHtml.includes('id="appVersionBadge" dir="ltr">1.1.0<'), 'index.html version badges must be 1.1.0');
+  assert.ok(swSrc.includes("const APP_VERSION = '1.1.1';"), 'sw.js APP_VERSION must be 1.1.1');
+  assert.ok(indexHtml.includes('الإصدار 1.1.1') && indexHtml.includes('id="appVersionBadge" dir="ltr">1.1.1<'), 'index.html version badges must be 1.1.1');
 });
 
 test('Release 1.0.2 data/diff integrity: Hamza distinction, Uthmani rasm equivalence & unified QCF V2 ayah-to-page navigation', () => {
@@ -2784,7 +2783,7 @@ test('Release 1.1.0 smart QCF V2 prefetch & Tab 5 offline font pack: window clam
   assert.ok(htmlSrc.includes('خطوط المصحف أوفلاين (QCF V2)'), 'Tab 5 QCF card title missing');
   assert.ok(htmlSrc.includes('تحميل الـ 604 صفحات للعمل بنفس رسم مصحف المدينة بدون إنترنت'), 'Tab 5 QCF card subtitle missing');
   assert.ok(cssSrc.includes('.qcf-offline-card') && cssSrc.includes('@media (prefers-reduced-motion: reduce)'), 'QCF offline card & reduced-motion CSS missing');
-  assert.ok(swSrc.includes("const APP_VERSION = '1.1.0';") && swSrc.includes("const QCF_FONT_CACHE = 'atqin-qcf-v2-fonts-v1';"), 'SW version/cache constants missing');
+  assert.ok(swSrc.includes("const APP_VERSION = '1.1.1';") && swSrc.includes("const QCF_FONT_CACHE = 'atqin-qcf-v2-fonts-v1';"), 'SW version/cache constants missing');
 
   // 2. Behavioral unit tests with mock Cache API & fetch
   const cacheStores = new Map();
@@ -2905,4 +2904,106 @@ test('Release 1.1.0 smart QCF V2 prefetch & Tab 5 offline font pack: window clam
   assert.equal(cacheStores.get('atqin-audio-offline-v1').size, 1, 'Offline audio entries must remain intact');
   const savedAfterClear = run(`JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')`);
   assert.equal(savedAfterClear.pages?.[1]?.note, 'keep me', 'User localStorage state must remain 100% intact');
+});
+
+test('Release 1.1.1 3-slot RTL Mushaf carousel: renderSignature invalidation, boundary clamping & zero duplicate IDs', () => {
+  const root = path.join(__dirname, '..');
+  const htmlSrc = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
+  const swSrc = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const stateSrc = fs.readFileSync(path.join(root, 'js', 'state.js'), 'utf8');
+
+  // 1. Version & persistent cache isolation checks
+  assert.ok(swSrc.includes("const APP_VERSION = '1.1.1';") && swSrc.includes("const APP_CACHE = `atqin-app-${APP_VERSION}`;"), 'sw.js must be bumped to 1.1.1');
+  assert.ok(stateSrc.includes("export const APP_VERSION = '1.1.1';"), 'js/state.js APP_VERSION must be 1.1.1');
+  assert.ok(swSrc.includes("const QCF_FONT_CACHE = 'atqin-qcf-v2-fonts-v1';") && swSrc.includes("const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';"), 'Persistent media/font caches must stay unchanged');
+
+  // 2. Zero duplicate id="..." attributes anywhere in index.html + exact 3-slot carousel markup
+  const idMatches = [...htmlSrc.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+  const dupIds = idMatches.filter((id, idx) => idMatches.indexOf(id) !== idx);
+  assert.deepEqual(dupIds, [], `Duplicate IDs found in index.html: ${dupIds.join(', ')}`);
+  assert.ok(htmlSrc.includes('id="mushafCarouselViewport"') && htmlSrc.includes('id="mushafCarouselTrack"'), 'Carousel viewport & track must exist');
+  assert.ok(htmlSrc.includes('data-slot="next"') && htmlSrc.includes('data-slot="curr"') && htmlSrc.includes('data-slot="prev"'), 'All 3 carousel slots must exist');
+  assert.equal((htmlSrc.match(/class="mushaf-spine-gutter"/g) || []).length, 2, 'Exactly 2 spine gutters must separate the 3 slots');
+  assert.equal((htmlSrc.match(/class="mushaf-sheet mushaf-slot-sheet"/g) || []).length, 3, 'All 3 slots must contain a .mushaf-slot-sheet');
+  assert.equal((htmlSrc.match(/class="mushaf-slot-head"/g) || []).length, 3, 'All 3 slots must contain a per-slot running header');
+  assert.equal((htmlSrc.match(/class="mushaf-slot-foot"/g) || []).length, 3, 'All 3 slots must contain a per-slot page badge footer');
+  assert.ok(htmlSrc.includes('id="listenerMaskBtn"'), 'Listener bar must expose mask toggle button');
+  assert.ok(!htmlSrc.includes('id="mushafSheet"') && !htmlSrc.includes('id="mushafRunningHead"') && !htmlSrc.includes('id="mushafRunPage"'), 'Legacy singleton Mushaf IDs must be replaced by slot-scoped classes');
+  assert.ok(cssSrc.includes('.mushaf-carousel-track.is-animating') && cssSrc.includes('.mushaf-spine-gutter'), 'Carousel animation & spine gutter CSS must exist');
+
+  // 3. Boundary clamping (p=1 and p=604) + renderSignature invalidation across all modes
+  const { run } = loadApp();
+  const res = run(`(() => {
+    const bounds = {
+      p1Prev: clampCarouselDelta(1, -1),
+      p1Next: clampCarouselDelta(1, 1),
+      p300Prev: clampCarouselDelta(300, -1),
+      p300Next: clampCarouselDelta(300, 1),
+      p604Prev: clampCarouselDelta(604, -1),
+      p604Next: clampCarouselDelta(604, 1),
+      zero: clampCarouselDelta(100, 0)
+    };
+
+    const sigBase = computeSlotRenderSignature(10);
+    const sigPage11 = computeSlotRenderSignature(11);
+
+    readerTajweedMode = true;
+    const sigTjAll = computeSlotRenderSignature(10, { tajweedMap: { '2:62': 'x' } });
+    state.settings.tajweedFilter = 'ghunnah';
+    const sigTjGhunnah = computeSlotRenderSignature(10, { tajweedMap: { '2:62': 'x' } });
+    readerTajweedMode = false;
+    state.settings.tajweedFilter = 'all';
+
+    listenerSession.active = true;
+    const sigListener = computeSlotRenderSignature(10);
+    readerMaskMode = true;
+    const sigListenerMask = computeSlotRenderSignature(10);
+    listenerSession.active = false;
+    readerMaskMode = false;
+
+    mushafFocusMode = true;
+    const sigFocus = computeSlotRenderSignature(10);
+    mushafFocusMode = false;
+
+    state.settings.theme = 'dark';
+    const sigDark = computeSlotRenderSignature(10);
+    state.settings.theme = 'light';
+
+    state.readingRibbon = { page: 10, ayahKey: '2:62' };
+    const sigRibbon = computeSlotRenderSignature(10);
+    state.readingRibbon = null;
+
+    state.ayahBookmarks['2:62'] = { page: 10, key: '2:62', reason: 'general' };
+    const sigBm = computeSlotRenderSignature(10);
+    delete state.ayahBookmarks['2:62'];
+
+    const beforeEpoch = computeSlotRenderSignature(10);
+    bumpMushafModeEpoch();
+    const afterEpoch = computeSlotRenderSignature(10);
+
+    return {
+      bounds, sigBase, sigPage11, sigTjAll, sigTjGhunnah,
+      sigListener, sigListenerMask, sigFocus, sigDark, sigRibbon, sigBm, beforeEpoch, afterEpoch
+    };
+  })()`);
+
+  assert.equal(res.bounds.p1Prev, 0, 'Page 1 must clamp prev delta to 0');
+  assert.equal(res.bounds.p1Next, 1, 'Page 1 must allow next delta +1');
+  assert.equal(res.bounds.p300Prev, -1, 'Mid-book must allow prev delta -1');
+  assert.equal(res.bounds.p300Next, 1, 'Mid-book must allow next delta +1');
+  assert.equal(res.bounds.p604Prev, -1, 'Page 604 must allow prev delta -1');
+  assert.equal(res.bounds.p604Next, 0, 'Page 604 must clamp next delta to 0');
+  assert.equal(res.bounds.zero, 0, 'Zero delta must stay 0');
+
+  assert.notEqual(res.sigBase, res.sigPage11, 'Signature must differ across pages');
+  assert.notEqual(res.sigBase, res.sigTjAll, 'Signature must invalidate when Tajweed toggles');
+  assert.notEqual(res.sigTjAll, res.sigTjGhunnah, 'Signature must invalidate when Tajweed filter changes');
+  assert.notEqual(res.sigBase, res.sigListener, 'Signature must invalidate when Listener Mode toggles');
+  assert.notEqual(res.sigListener, res.sigListenerMask, 'Signature must invalidate when Mask Mode toggles inside Listener Mode');
+  assert.notEqual(res.sigBase, res.sigFocus, 'Signature must invalidate when Focus Mode toggles');
+  assert.notEqual(res.sigBase, res.sigDark, 'Signature must invalidate when Theme toggles');
+  assert.notEqual(res.sigBase, res.sigRibbon, 'Signature must invalidate when Reading Ribbon changes on page');
+  assert.notEqual(res.sigBase, res.sigBm, 'Signature must invalidate when Ayah Bookmark changes on page');
+  assert.notEqual(res.beforeEpoch, res.afterEpoch, 'Signature must invalidate when modeEpoch bumps');
 });

@@ -127,6 +127,7 @@ import {
   normalizeTajweedClass,
   doesRuleMatchFilter,
   repairTajweedCombiningMarksHtml,
+  getCachedTajweedMapSync,
   fetchTajweedPage,
   syncTajweedUI,
   loadTajweedForCurrentPage,
@@ -198,12 +199,250 @@ export function clearMobileReaderTray() {
 }
 export function setReaderReturnOrigin(val) { readerReturnOrigin = val; }
 export function setMushafFocusMode(val) { mushafFocusMode = Boolean(val); }
+
+// === 3-SLOT RTL CAROUSEL CORE: ZERO DUPLICATE IDs, SHARED renderSignature & MODE EPOCH ===
+export const CAROUSEL_SPINE_PX = 12;
+let _modeEpoch = 0;
+let _neighborWarmGen = 0;
+let _carouselAnimating = false;
+let _carouselSettleTimer = null;
+
+export function bumpMushafModeEpoch() {
+  _modeEpoch++;
+  return _modeEpoch;
+}
+
+export function getMushafModeEpoch() {
+  return _modeEpoch;
+}
+
+export function clampCarouselDelta(pageNum, delta) {
+  const p = Number(pageNum);
+  const d = Number(delta);
+  if (!isPageNumber(p) || !Number.isInteger(d) || d === 0) return 0;
+  const target = p + d;
+  if (target < 1 || target > 604) return 0;
+  return d;
+}
+
+export function getMushafSlotEl(slotName = 'curr') {
+  if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return null;
+  const el = document.querySelector(`#mushafCarouselTrack > .mushaf-slot[data-slot="${slotName}"]`);
+  if (!el || typeof el === 'function' || el.dataset?.slot !== slotName) return null;
+  return el;
+}
+
+export function getMushafSheetEl(slotOrName = 'curr') {
+  if (slotOrName && typeof slotOrName === 'object') {
+    if (slotOrName.classList?.contains?.('mushaf-sheet')) return slotOrName;
+    const inner = slotOrName.querySelector?.('.mushaf-slot-sheet');
+    if (inner && typeof inner !== 'function') return inner;
+  }
+  const slotName = typeof slotOrName === 'string' ? slotOrName : 'curr';
+  const slot = getMushafSlotEl(slotName);
+  if (slot) {
+    const inner = slot.querySelector('.mushaf-slot-sheet');
+    if (inner && typeof inner !== 'function') return inner;
+  }
+  if (slotName === 'curr' && typeof document !== 'undefined') {
+    return document.getElementById('mushafSheet') || null;
+  }
+  return null;
+}
+
+export function getAllMushafSheetEls() {
+  if (typeof document === 'undefined') return [];
+  const raw = document.querySelectorAll('#mushafCarouselTrack > .mushaf-slot .mushaf-slot-sheet');
+  const list = Array.from(raw || []).filter(el => el && typeof el !== 'function');
+  if (list.length) return list;
+  const legacy = document.getElementById('mushafSheet');
+  return (legacy && typeof legacy !== 'function') ? [legacy] : [];
+}
+
+function getSlotMutCount(pageNum) {
+  const p = Number(pageNum);
+  if (!isPageNumber(p)) return 0;
+  let c = 0;
+  const list = state.mutashabihat || [];
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].p1 === p || list[i].p2 === p) c++;
+  }
+  return c;
+}
+
+export function computeSlotRenderSignature(pageNum, opts = {}) {
+  const p = Number(pageNum);
+  if (!isPageNumber(p)) return 'empty';
+  const isListener = Boolean(listenerSession && listenerSession.active);
+  const tjEnabled = Boolean(!isListener && readerTajweedMode && !readerMaskMode);
+  const tjFilter = tjEnabled ? String(state.settings.tajweedFilter || 'all') : '';
+  const tjMap = tjEnabled ? (opts.tajweedMap !== undefined ? opts.tajweedMap : (p === readerPage ? readerTajweedMap : getCachedTajweedMapSync(p))) : null;
+  const tjReady = Boolean(tjEnabled && tjMap);
+  const renderer = (!tjEnabled && qcfV2Pages?.[String(p)] && isQcfPageFontLoaded(p)) ? 'qcf' : 'hafs15';
+  const maskOn = Boolean(readerMaskMode);
+  const focus = mushafFocusMode ? '1' : '0';
+  const theme = `${state.settings.theme || 'light'}:${state.settings.readerPaper || 'auto'}`;
+  const { vw, vh } = getCachedViewportSize();
+  const vpBucket = `${vw}x${vh}`;
+  const pageState = state.pages?.[p];
+  const pageStatus = pageState?.status || 'none';
+  const pageNoteLen = pageState?.note ? String(pageState.note.length) : '0';
+  const ribbonHere = state.readingRibbon && Number(state.readingRibbon.page) === p ? state.readingRibbon.ayahKey : '';
+  let bmCount = 0;
+  const bms = state.ayahBookmarks || {};
+  for (const k in bms) {
+    if (Number(bms[k]?.page) === p) bmCount++;
+  }
+  const mutCount = getSlotMutCount(p);
+  const radarOn = Boolean(state.settings.radarLayerEnabled && !readerMaskMode && !isListener && radarGraphData);
+  const radarScope = radarOn ? resolveEffectiveRadarScope(state.settings, state.pages) : '';
+  const lstMarks = isListener ? Object.entries(listenerSession.pageMarks?.[p] || {}).map(([k, v]) => `${k}:${v?.mark || ''}`).sort().join(',') : '';
+  return [
+    `p=${p}`,
+    `r=${renderer}`,
+    `tj=${tjEnabled ? 1 : 0}:${tjReady ? 1 : 0}:${tjFilter}`,
+    `lst=${isListener ? 1 : 0}:${lstMarks}`,
+    `msk=${maskOn ? 1 : 0}`,
+    `foc=${focus}`,
+    `th=${theme}`,
+    `vp=${vpBucket}`,
+    `st=${pageStatus}:${pageNoteLen}:${bmCount}:${mutCount}:${ribbonHere}`,
+    `rd=${radarOn ? radarScope : ''}`,
+    `ep=${_modeEpoch}`
+  ].join('|');
+}
+
+function populateSlotChrome(slotEl, pageNum) {
+  if (!slotEl) return;
+  const p = Number(pageNum);
+  const sheet = slotEl.querySelector('.mushaf-slot-sheet');
+  if (!isPageNumber(p)) {
+    slotEl.dataset.page = '';
+    slotEl.dataset.renderSig = 'empty';
+    if (sheet) {
+      sheet.innerHTML = '';
+      sheet.dataset.page = '';
+    }
+    return;
+  }
+  slotEl.dataset.page = String(p);
+  if (sheet) sheet.dataset.page = String(p);
+  const surahs = getSurahsForPage(p);
+  const sName = surahs.length ? surahs[0].name : '';
+  const cachedAyahs = p === readerPage ? readerAyahs : getSyncQuranPage(p);
+  const juzNum = (cachedAyahs && cachedAyahs[0]?.juz) || getJuzForPage(p);
+  const surahEl = slotEl.querySelector('.mushaf-slot-surah');
+  const juzEl = slotEl.querySelector('.mushaf-slot-juz');
+  const badgeEl = slotEl.querySelector('.mushaf-slot-page-badge');
+  const mutPill = slotEl.querySelector('.mushaf-slot-mut-pill');
+  if (surahEl) surahEl.textContent = surahs.length ? `سورة ${sName}` : `صفحة ${toArabicIndic(p)}`;
+  if (juzEl) juzEl.textContent = `الجزء ${toArabicIndic(juzNum)}`;
+  if (badgeEl) badgeEl.textContent = toArabicIndic(p);
+  if (mutPill) {
+    const count = getSlotMutCount(p);
+    mutPill.hidden = count === 0;
+    if (count > 0) {
+      mutPill.textContent = `⇄ ${count} متشابه`;
+      mutPill.setAttribute('aria-label', `متشابهات هذه الصفحة (${count})`);
+      mutPill.setAttribute('aria-expanded', (slotEl.dataset.slot === 'curr' && readerMutSheetOpen) ? 'true' : 'false');
+    } else {
+      mutPill.textContent = '';
+      mutPill.setAttribute('aria-expanded', 'false');
+    }
+  }
+}
+
+function renderSlotShell(slotEl, pageNum) {
+  if (!slotEl) return;
+  populateSlotChrome(slotEl, pageNum);
+  const sheet = slotEl.querySelector('.mushaf-slot-sheet');
+  if (!sheet || !isPageNumber(Number(pageNum))) return;
+  sheet.classList.remove('is-qcf', 'is-15line', 'has-opening-page', 'is-fitting');
+  sheet.innerHTML = `<div class="mushaf-slot-shell" aria-hidden="true">${'<div class="mushaf-slot-shell-line"></div>'.repeat(15)}</div>`;
+  slotEl.dataset.renderSig = '';
+}
+
+function clearOffscreenSlotHighlights() {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll('#mushafCarouselTrack > .mushaf-slot:not([data-slot="curr"]) .ayah-span').forEach((el) => {
+    el.classList.remove('playing-ayah', 'active-ayah', 'ayah-jump-highlight');
+    el.style.removeProperty('--jump-hl-delay');
+  });
+}
+
+function resetCarouselTrackPosition() {
+  const track = document.getElementById('mushafCarouselTrack');
+  if (!track) return;
+  track.classList.remove('is-animating');
+  track.style.transition = 'none';
+  track.style.transform = 'translate3d(0px, 0, 0)';
+  track.style.willChange = '';
+}
+
+function prefersReducedMotionNow() {
+  return Boolean(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+export function invalidateMushafNeighbors(reRenderNow = false) {
+  bumpMushafModeEpoch();
+  _neighborWarmGen++;
+  const prevSlot = getMushafSlotEl('prev');
+  const nextSlot = getMushafSlotEl('next');
+  if (prevSlot) {
+    prevSlot.dataset.renderSig = '';
+    if (readerPage && readerPage > 1) renderSlotShell(prevSlot, readerPage - 1);
+    else populateSlotChrome(prevSlot, null);
+  }
+  if (nextSlot) {
+    nextSlot.dataset.renderSig = '';
+    if (readerPage && readerPage < 604) renderSlotShell(nextSlot, readerPage + 1);
+    else populateSlotChrome(nextSlot, null);
+  }
+  if (reRenderNow && readerPage && readerAyahs.length) {
+    renderReaderSheet({ skipNeighborWarm: true, forceFit: true });
+    scheduleWarmNeighborSlots(readerPage);
+  }
+}
+
+export function onTajweedModeOrFilterChanged(filterOnly = false) {
+  if (!readerPage) return;
+  bumpMushafModeEpoch();
+  if (filterOnly) {
+    ['prev', 'curr', 'next'].forEach((name) => {
+      const slot = getMushafSlotEl(name);
+      const p = Number(slot?.dataset?.page);
+      if (slot && isPageNumber(p) && slot.querySelector('.mushaf-slot-sheet')?.dataset?.hasTajweed === '1') {
+        slot.dataset.renderSig = computeSlotRenderSignature(p);
+      }
+    });
+    scheduleWarmNeighborSlots(readerPage);
+    return;
+  }
+  invalidateMushafNeighbors(false);
+  scheduleWarmNeighborSlots(readerPage);
+}
+
+export function onThemeChangedForMushaf() {
+  syncReaderPaperUI();
+  if (readerPage && readerAyahs.length) {
+    invalidateMushafNeighbors(true);
+  }
+}
+
 export function applyAudioTurnedPage(p, ayahs) {
-  readerPage = p;
+  const targetP = Number(p);
+  if (!isPageNumber(targetP)) return;
+  const delta = readerPage ? (targetP - readerPage) : 0;
+  const track = document.getElementById('mushafCarouselTrack');
+  if (track && Math.abs(delta) === 1 && !_carouselAnimating) {
+    commitCarouselTurn(delta, { fromAudio: true, preloadedAyahs: ayahs });
+    return;
+  }
+  readerPage = targetP;
   readerAyahs = ayahs;
   readerSelectedKey = null;
   setReaderActiveTjRule(null);
-  setReaderTajweedMap(null);
+  setReaderTajweedMap(readerTajweedMode ? getCachedTajweedMapSync(targetP) : null);
   hideAyahEditorBox(true);
   const tjBox = document.getElementById('tajweedExplainContainer');
   if (tjBox) tjBox.innerHTML = '';
@@ -211,7 +450,8 @@ export function applyAudioTurnedPage(p, ayahs) {
   syncTajweedUI();
   renderReaderMutBar();
   renderReaderSheet();
-  if (readerTajweedMode) loadTajweedForCurrentPage(true);
+  updatePlayingAyahHighlight();
+  if (readerTajweedMode && !readerTajweedMap) loadTajweedForCurrentPage(true);
 }
 
 let mushafDeps = {
@@ -486,8 +726,8 @@ export function toggleFocusMode(force, fromCanvasTap = false) {
   syncMobileFloatingHud();
   if (typeof syncLayerInertState === 'function') syncLayerInertState();
   refreshViewportMetricsCache();
-  // Re-run cached Auto-Fit so hidden-HUD fills printed-Mushaf viewport cleanly (<2ms cached)
-  fitMushafToViewport();
+  // Recalculate layout & fit curr first, then prev/next so all 3 slots stay aligned in Focus Mode
+  invalidateMushafNeighbors(true);
 }
 
 export function handleMobileMushafCanvasTap() {
@@ -510,9 +750,9 @@ export function handleMobileMushafCanvasTap() {
 export function syncReaderPaperUI() {
   const isDark = (state.settings.theme || 'light') === 'dark';
   const useCream = isDark && state.settings.readerPaper === 'cream';
-  const sheet = document.getElementById('mushafSheet');
+  const sheets = getAllMushafSheetEls();
   const btn = document.getElementById('btnPaperToggle');
-  if (sheet) sheet.classList.toggle('paper-cream', useCream);
+  sheets.forEach((sh) => sh.classList.toggle('paper-cream', useCream));
   document.body?.classList?.toggle('mushaf-paper-cream', useCream);
   if (btn) {
     btn.style.display = isDark ? 'inline-flex' : 'none';
@@ -525,6 +765,7 @@ export function toggleReaderPaper() {
   state.settings.readerPaper = state.settings.readerPaper === 'cream' ? 'auto' : 'cream';
   saveState();
   syncReaderPaperUI();
+  if (readerPage && readerAyahs.length) invalidateMushafNeighbors(true);
   haptic(8);
 }
 
@@ -606,6 +847,7 @@ export function toggleReadingRibbon(key) {
   if (isSame) {
     state.readingRibbon = null;
     saveState();
+    bumpMushafModeEpoch();
     renderReaderSheet();
     renderDrawerRibbon();
     renderAyahEditor(ayahObj, state.ayahBookmarks[key]);
@@ -613,6 +855,7 @@ export function toggleReadingRibbon(key) {
   } else {
     setReadingRibbon({ ...ayahObj, page: readerPage });
     saveState();
+    bumpMushafModeEpoch();
     renderReaderSheet();
     renderDrawerRibbon();
     renderAyahEditor(ayahObj, state.ayahBookmarks[key]);
@@ -1536,30 +1779,33 @@ function measureQcfContentWidth(sheet) {
   return Math.round(maxW);
 }
 
-export function applyReaderFontSize() {
-  const sheet = document.getElementById('mushafSheet');
-  if (!sheet) return;
+export function applyReaderFontSize(targetSlotEl = null) {
+  const sheets = targetSlotEl ? [getMushafSheetEl(targetSlotEl)].filter(Boolean) : getAllMushafSheetEls();
+  if (!sheets.length) return;
   if (isMobileAutoFitActive()) {
     document.body?.classList?.remove('mushaf-manual-zoom');
-    fitMushafToViewport();
+    if (targetSlotEl) fitMushafToViewport(false, targetSlotEl);
+    else fitMushafToViewport();
     return;
   }
   const sz = Math.max(1.2, Math.min(2.25, Number(state.settings.readerFontSize) || 1.56));
-  sheet.style.setProperty('--reader-font', sz.toFixed(2) + 'rem');
-  sheet.style.removeProperty('--reader-lh');
-  sheet.style.removeProperty('--qcf-page-h');
   if (!isDesktopDrawerMode() && getActiveTabName() === 'mushaf') {
     document.body?.classList?.add('mushaf-manual-zoom');
   } else {
     document.body?.classList?.remove('mushaf-manual-zoom');
   }
-  if (sheet.classList.contains('is-qcf')) {
-    const cw = measureQcfContentWidth(sheet);
-    if (cw > 60) sheet.style.setProperty('--qcf-content-w', cw + 'px');
-    else sheet.style.removeProperty('--qcf-content-w');
-  } else {
-    sheet.style.removeProperty('--qcf-content-w');
-  }
+  sheets.forEach((sheet) => {
+    sheet.style.setProperty('--reader-font', sz.toFixed(2) + 'rem');
+    sheet.style.removeProperty('--reader-lh');
+    sheet.style.removeProperty('--qcf-page-h');
+    if (sheet.classList.contains('is-qcf')) {
+      const cw = measureQcfContentWidth(sheet);
+      if (cw > 60) sheet.style.setProperty('--qcf-content-w', cw + 'px');
+      else sheet.style.removeProperty('--qcf-content-w');
+    } else {
+      sheet.style.removeProperty('--qcf-content-w');
+    }
+  });
 }
 
 export function estimateMushafFitRem(ayahs, availW, availH) {
@@ -1659,13 +1905,17 @@ function applyLineCondensations(ayahLines, adjustments, baseRem, baseLh) {
   }
 }
 
-export function fitMushafToViewport(forceRecalc = false) {
-  const sheet = document.getElementById('mushafSheet');
+export function fitMushafToViewport(forceRecalc = false, targetSlotEl = null, targetPageNum = null) {
+  const slotEl = targetSlotEl || getMushafSlotEl('curr');
+  const sheet = getMushafSheetEl(slotEl || 'curr');
   const body = document.getElementById('readerBody');
-  if (!sheet || !body || !readerPage || !readerAyahs.length) return null;
+  const isCurrSlot = !slotEl || slotEl.dataset?.slot === 'curr';
+  const fitPage = Number(targetPageNum || slotEl?.dataset?.page || readerPage);
+  const fitAyahs = fitPage === readerPage ? readerAyahs : (getSyncQuranPage(fitPage) || readerAyahs);
+  if (!sheet || !body || !fitPage || !fitAyahs.length) return null;
 
   if (!isMobileAutoFitActive()) {
-    applyReaderFontSize();
+    applyReaderFontSize(slotEl);
     return null;
   }
 
@@ -1680,13 +1930,13 @@ export function fitMushafToViewport(forceRecalc = false) {
 
   const is15Line = sheet.classList.contains('is-15line');
   const isQcf = sheet.classList.contains('is-qcf');
-  const tajweedBarOn = Boolean(readerTajweedMode && !readerMaskMode);
-  const tajweedHtmlOn = Boolean(tajweedBarOn && readerTajweedMap);
+  const tajweedBarOn = Boolean(readerTajweedMode && !readerMaskMode && !listenerSession.active);
+  const tajweedHtmlOn = Boolean(tajweedBarOn && (isCurrSlot ? readerTajweedMap : sheet.dataset.hasTajweed === '1'));
   const radarOn = Boolean(state.settings.radarLayerEnabled && radarGraphData && !readerMaskMode && !listenerSession.active);
   const mutBarEl = document.getElementById('readerMutBar');
   const mutVisible = Boolean(mutBarEl && mutBarEl.childElementCount && mutBarEl.offsetHeight > 0);
   const flags = [
-    isQcf ? 'qcf-v2-wf4' : (is15Line ? '15l-v7' : 'flow'),
+    isQcf ? 'qcf-v2-wf5' : (is15Line ? '15l-v8' : 'flow'),
     tajweedHtmlOn ? 'tj-on' : (tajweedBarOn ? 'tj-load' : ''),
     radarOn ? 'rd' : '',
     listenerSession.active ? 'lst' : '',
@@ -1696,7 +1946,7 @@ export function fitMushafToViewport(forceRecalc = false) {
     isDemoMode ? 'demo' : '',
     mushafFocusMode ? 'hudHidden' : 'hudShown'
   ].filter(Boolean).join(',');
-  const cacheKey = makeMushafFitCacheKey(readerPage, vw, vh, flags);
+  const cacheKey = makeMushafFitCacheKey(fitPage, vw, vh, flags);
 
   document.body?.classList?.remove('mushaf-manual-zoom');
 
@@ -1717,19 +1967,20 @@ export function fitMushafToViewport(forceRecalc = false) {
       sheet.style.removeProperty('--qcf-page-h');
       if (is15Line) applyLineCondensations(ayahLines, cached.lineAdjustments, cached.fontRem, cached.lineHeight);
     }
-    lastAutoFittedFontRem = cached.fontRem;
+    if (isCurrSlot) lastAutoFittedFontRem = cached.fontRem;
     return cached;
   }
 
   if (body.clientHeight <= 0) return null;
 
+  const viewportEl = document.getElementById('mushafCarouselViewport');
   const cs = typeof getComputedStyle === 'function' ? getComputedStyle(body) : null;
   const padTop = cs ? (parseFloat(cs.paddingTop) || 0) : 52;
   const padBottom = cs ? (parseFloat(cs.paddingBottom) || 0) : 116;
   let siblingsH = 0;
   for (let i = 0; i < body.children.length; i++) {
     const ch = body.children[i];
-    if (ch === sheet) continue;
+    if (ch === sheet || ch === viewportEl) continue;
     const chCs = typeof getComputedStyle === 'function' ? getComputedStyle(ch) : null;
     if (chCs && (chCs.display === 'none' || chCs.position === 'fixed' || chCs.position === 'absolute')) continue;
     const h = ch.offsetHeight;
@@ -1743,6 +1994,20 @@ export function fitMushafToViewport(forceRecalc = false) {
   const bodyRect = body.getBoundingClientRect();
   let safeTopLimit = bodyRect.top + padTop;
   let safeBottomLimit = bodyRect.bottom - padBottom;
+
+  // Measure slot-scoped header & footer so prev, curr, and next share identical vertical bounds & never collide with page badge
+  const slotHeadEl = slotEl?.querySelector?.('.mushaf-slot-head') || null;
+  const slotFootEl = slotEl?.querySelector?.('.mushaf-slot-foot') || null;
+  const slotHeadRect = slotHeadEl ? slotHeadEl.getBoundingClientRect() : null;
+  const slotFootRect = slotFootEl ? slotFootEl.getBoundingClientRect() : null;
+
+  if (slotHeadRect && slotHeadRect.height > 0 && slotHeadRect.bottom < bodyRect.bottom - 100) {
+    safeTopLimit = Math.max(safeTopLimit, slotHeadRect.bottom + 2);
+  }
+  if (slotFootRect && slotFootRect.height > 0 && slotFootRect.top > 100) {
+    safeBottomLimit = Math.min(safeBottomLimit, slotFootRect.top - 4);
+  }
+
   if (listenerSession.active) {
     const helperEl = document.getElementById('listenerHelper');
     const helperRect = helperEl ? helperEl.getBoundingClientRect() : null;
@@ -1755,15 +2020,12 @@ export function fitMushafToViewport(forceRecalc = false) {
       safeBottomLimit = Math.min(safeBottomLimit, lstBotRect.top - 4);
     }
   } else if (mushafFocusMode) {
-    const runHeadEl = document.getElementById('mushafRunningHead');
-    const runHeadRect = runHeadEl ? runHeadEl.getBoundingClientRect() : null;
-    if (runHeadRect && runHeadRect.height > 0 && runHeadRect.bottom < bodyRect.bottom - 100) {
-      safeTopLimit = runHeadRect.bottom + 4;
-    }
-    const runFootEl = document.getElementById('mushafRunningFoot') || document.getElementById('mushafRunPage');
-    const runFootRect = runFootEl ? runFootEl.getBoundingClientRect() : null;
-    if (runFootRect && runFootRect.height > 0 && runFootRect.top > 100) {
-      safeBottomLimit = runFootRect.top - 6;
+    if (!slotFootRect || slotFootRect.height <= 0) {
+      const runFootEl = document.getElementById('mushafRunPage');
+      const runFootRect = runFootEl ? runFootEl.getBoundingClientRect() : null;
+      if (runFootRect && runFootRect.height > 0 && runFootRect.top > 100) {
+        safeBottomLimit = Math.min(safeBottomLimit, runFootRect.top - 6);
+      }
     }
   } else {
     const rwBarEl = readingSession.active
@@ -1785,7 +2047,9 @@ export function fitMushafToViewport(forceRecalc = false) {
       }
     }
   }
-  const availableH = listenerSession.active
+
+  const slotOwnHeadFootH = (slotHeadRect && slotHeadRect.height > 0 && slotFootRect && slotFootRect.height > 0);
+  const availableH = (listenerSession.active || slotOwnHeadFootH)
     ? Math.max(160, Math.floor(safeBottomLimit - safeTopLimit))
     : Math.max(160, Math.floor((safeBottomLimit - safeTopLimit) - siblingsH));
   const rootFontPx = (typeof getComputedStyle === 'function' && document.documentElement)
@@ -1805,7 +2069,7 @@ export function fitMushafToViewport(forceRecalc = false) {
   // within availableH, font size is driven directly by horizontal width (~95-96% of viewport width),
   // and vertical scaling only caps fontPx when row slots genuinely get tighter than fontPx * 1.18.
   if (isQcf) {
-    const isOpening = readerPage === 1 || readerPage === 2;
+    const isOpening = fitPage === 1 || fitPage === 2;
     const qcfLh = isOpening ? 1.36 : 1;
     const allQcfLines = sheet.querySelectorAll('.mushaf-page-qcf > .mushaf-line');
     const rowCount = Math.max(1, allQcfLines.length || (isOpening ? 8 : 15));
@@ -1874,7 +2138,7 @@ export function fitMushafToViewport(forceRecalc = false) {
       sheet.style.removeProperty('--qcf-page-h');
     }
 
-    lastAutoFittedFontRem = bestRem;
+    if (isCurrSlot) lastAutoFittedFontRem = bestRem;
     if (mushafFitCache.size >= MUSHAF_FIT_CACHE_MAX) {
       const firstKey = mushafFitCache.keys().next().value;
       mushafFitCache.delete(firstKey);
@@ -1996,7 +2260,7 @@ export function fitMushafToViewport(forceRecalc = false) {
     return true;
   };
 
-  const seedRem = estimateMushafFitRem(readerAyahs, vw, availableH);
+  const seedRem = estimateMushafFitRem(fitAyahs, vw, availableH);
   let bestRem = seededBinarySearchFitSize(
     fitMinRem,
     MUSHAF_FIT_BOUNDS.maxRem,
@@ -2060,7 +2324,7 @@ export function fitMushafToViewport(forceRecalc = false) {
     }
   }
 
-  lastAutoFittedFontRem = bestRem;
+  if (isCurrSlot) lastAutoFittedFontRem = bestRem;
   if (mushafFitCache.size >= MUSHAF_FIT_CACHE_MAX) {
     const firstKey = mushafFitCache.keys().next().value;
     mushafFitCache.delete(firstKey);
@@ -2075,7 +2339,7 @@ export function resetMushafAutoFit() {
   saveState();
   mushafFitCache.clear();
   document.body?.classList?.remove('mushaf-manual-zoom');
-  fitMushafToViewport(true);
+  invalidateMushafNeighbors(true);
   syncReaderToolsSheetUI();
   syncMobileFloatingHud();
   haptic(8);
@@ -2235,13 +2499,8 @@ export function syncMobileFloatingHud() {
   if (readerPage) {
     const surahs = getSurahsForPage(readerPage);
     const sName = surahs.length ? surahs[0].name : `ص ${readerPage}`;
-    const juzNum = (readerAyahs[0]?.juz) || getJuzForPage(readerPage);
-    const runSurah = document.getElementById('mushafRunSurah');
-    const runJuz = document.getElementById('mushafRunJuz');
-    const runPage = document.getElementById('mushafRunPage');
-    if (runSurah) runSurah.textContent = surahs.length ? `سورة ${sName}` : `صفحة ${toArabicIndic(readerPage)}`;
-    if (runJuz) runJuz.textContent = `الجزء ${toArabicIndic(juzNum)}`;
-    if (runPage) runPage.textContent = toArabicIndic(readerPage);
+    const currSlot = getMushafSlotEl('curr');
+    if (currSlot) populateSlotChrome(currSlot, readerPage);
     const hqLabel = formatHizbQuarter(readerAyahs[0]?.hizbQuarter);
     const locEl = document.getElementById('mobileLocText');
     if (locEl) {
@@ -2326,7 +2585,8 @@ function buildMutCompareItemsHtml(linked, idPrefix) {
 
 export function renderReaderMutBar() {
   const bar = document.getElementById('readerMutBar');
-  const pill = document.getElementById('mushafRunMutPill');
+  const currSlot = getMushafSlotEl('curr');
+  const pill = currSlot?.querySelector('.mushaf-slot-mut-pill') || null;
   const toolsBtn = document.getElementById('toolsMutBtn');
   const sheetBody = document.getElementById('readerMutSheetBody');
   if (!readerPage) return;
@@ -2408,7 +2668,7 @@ export function openReaderMutSheet() {
     sheet.classList.add('sheet-open');
     sheet.removeAttribute('aria-hidden');
   }
-  const pill = document.getElementById('mushafRunMutPill');
+  const pill = getMushafSlotEl('curr')?.querySelector('.mushaf-slot-mut-pill');
   if (pill) pill.setAttribute('aria-expanded', 'true');
   syncReaderSheetBackdrop();
   if (typeof syncLayerInertState === 'function') syncLayerInertState();
@@ -2424,7 +2684,7 @@ export function closeReaderMutSheet() {
     sheet.classList.remove('sheet-open');
     sheet.setAttribute('aria-hidden', 'true');
   }
-  const pill = document.getElementById('mushafRunMutPill');
+  const pill = getMushafSlotEl('curr')?.querySelector('.mushaf-slot-mut-pill');
   if (pill) pill.setAttribute('aria-expanded', 'false');
   syncReaderSheetBackdrop();
   if (typeof syncLayerInertState === 'function') syncLayerInertState();
@@ -2483,7 +2743,7 @@ export function clearAyahJumpHighlight() {
   _ayahJumpHighlightPage = null;
   _ayahJumpHighlightStartedAt = 0;
   if (typeof document !== 'undefined') {
-    document.querySelectorAll('#mushafSheet .ayah-span.ayah-jump-highlight').forEach(el => {
+    document.querySelectorAll('.mushaf-slot-sheet .ayah-span.ayah-jump-highlight, #mushafSheet .ayah-span.ayah-jump-highlight').forEach(el => {
       el.classList.remove('ayah-jump-highlight');
       el.style.removeProperty('--jump-hl-delay');
     });
@@ -2498,8 +2758,10 @@ export function applyActiveAyahJumpHighlightToDom(scrollIfNeeded = false) {
     return false;
   }
   if (typeof document === 'undefined') return false;
+  const currSheet = getMushafSheetEl('curr');
+  if (!currSheet) return false;
   const escapedKey = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(_ayahJumpHighlightKey) : _ayahJumpHighlightKey;
-  const els = document.querySelectorAll(`#mushafSheet .ayah-span[data-key="${escapedKey}"]`);
+  const els = currSheet.querySelectorAll(`.ayah-span[data-key="${escapedKey}"]`);
   if (!els.length) return false;
   const delayCss = elapsed > 40 ? `-${elapsed}ms` : '0ms';
   els.forEach(el => {
@@ -2593,11 +2855,17 @@ export async function openPageReader(pageNum, highlightAyahKey = null, slideDir 
   if (!isDemoMode) saveLastReadPage(readerPage);
   readerSelectedKey = null;
   setReaderActiveTjRule(null);
-  readerMaskMode = false;
+  if (!opts.preserveMask) readerMaskMode = false;
   readerRevealStage = Object.create(null);
   readerMutExpanded = false;
   if (readerMutSheetOpen) closeReaderMutSheet();
-  setReaderTajweedMap(null);
+  setReaderTajweedMap(readerTajweedMode ? getCachedTajweedMapSync(currentReqPage) : null);
+
+  // Cancel any in-flight carousel slide or stale neighbor warm on direct / non-sequential jump
+  if (_carouselSettleTimer) { clearTimeout(_carouselSettleTimer); _carouselSettleTimer = null; }
+  _carouselAnimating = false;
+  _neighborWarmGen++;
+  resetCarouselTrackPosition();
 
   hideAyahEditorBox(true);
   const tjBox = document.getElementById('tajweedExplainContainer');
@@ -2617,30 +2885,32 @@ export async function openPageReader(pageNum, highlightAyahKey = null, slideDir 
   }
   syncWakeLock();
 
-  const sheet = document.getElementById('mushafSheet');
+  const sheet = getMushafSheetEl('curr');
   if (!isMobileAutoFitActive()) {
     const readerBody = document.getElementById('readerBody');
     if (readerBody) readerBody.scrollTop = 0;
   }
-  sheet.classList.remove('slide-next', 'slide-prev', 'slide-next-a', 'slide-next-b', 'slide-prev-a', 'slide-prev-b');
+  if (sheet) sheet.classList.remove('slide-next', 'slide-prev', 'slide-next-a', 'slide-next-b', 'slide-prev-a', 'slide-prev-b');
 
   // Synchronous memory fast-path: skip loading placeholder flash & async microtask hop!
   let ayahs = getSyncQuranPage(currentReqPage);
   if (!ayahs) {
     readerAyahs = [];
     syncReaderHeader();
-    sheet.innerHTML = `<div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.92rem;">جاري تحميل نص صفحة ${readerPage} من المصحف...</div>`;
+    if (sheet) sheet.innerHTML = `<div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.92rem;">جاري تحميل نص صفحة ${readerPage} من المصحف...</div>`;
     try {
       ayahs = await fetchQuranPage(currentReqPage);
       if (readerPage !== currentReqPage) return;
     } catch (err) {
       if (readerPage !== currentReqPage) return;
-      sheet.innerHTML = `
-        <div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.88rem;">
-          <div>تعذر تحميل نص الصفحة (تأكد من الاتصال بالإنترنت في المرة الأولى لفتح الصفحة).</div>
-          <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="openPageReader(${readerPage})">إعادة المحاولة</button>
-        </div>
-      `;
+      if (sheet) {
+        sheet.innerHTML = `
+          <div class="empty-state" style="font-family:'Cairo',sans-serif;font-size:0.88rem;">
+            <div>تعذر تحميل نص الصفحة (تأكد من الاتصال بالإنترنت في المرة الأولى لفتح الصفحة).</div>
+            <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="openPageReader(${readerPage})">إعادة المحاولة</button>
+          </div>
+        `;
+      }
       return;
     }
   }
@@ -2654,21 +2924,15 @@ export async function openPageReader(pageNum, highlightAyahKey = null, slideDir 
     onKahfSessionPageVisited(currentReqPage, { prevPage: prevReaderPage, isSequentialTurn: true });
   }
   if (audioState.barOpen) syncAudioRangeSelectors(false);
-  if (readerTajweedMode) {
+  if (readerTajweedMode && !readerTajweedMap) {
     loadTajweedForCurrentPage(true);
-  } else if (isQcfPageFontLoaded(currentReqPage)) {
-    // Already cached in memory: silently warm next/prev page fonts
+  } else if (!readerTajweedMode && isQcfPageFontLoaded(currentReqPage)) {
     ensureQcfPageFont(currentReqPage, true);
   }
-  renderReaderSheet();
-  if (slideDir) {
-    _slideAnimParity = !_slideAnimParity;
-    const cls = slideDir > 0
-      ? (_slideAnimParity ? 'slide-next-a' : 'slide-next-b')
-      : (_slideAnimParity ? 'slide-prev-a' : 'slide-prev-b');
-    sheet.classList.add(cls);
-  }
+  renderReaderSheet({ skipNeighborWarm: true });
   if (highlightAyahKey) triggerAyahJumpHighlight(highlightAyahKey, currentReqPage);
+  // Warm adjacent prev/next slots cleanly after curr paints
+  scheduleWarmNeighborSlots(currentReqPage);
 
   // Lightweight pre-hydration of adjacent pages in memory (no DOM/reflow)
   if (currentReqPage < 604) {
@@ -2676,7 +2940,8 @@ export async function openPageReader(pageNum, highlightAyahKey = null, slideDir 
     if (readerTajweedMode) fetchTajweedPage(currentReqPage + 1).catch(() => { });
   }
   if (currentReqPage > 1) {
-    getSyncQuranPage(currentReqPage - 1);
+    if (!getSyncQuranPage(currentReqPage - 1)) fetchQuranPage(currentReqPage - 1).catch(() => { });
+    if (readerTajweedMode) fetchTajweedPage(currentReqPage - 1).catch(() => { });
   }
 }
 
@@ -2698,10 +2963,19 @@ export function closePageReader() {
 
 export function navigateReaderPage(delta) {
   if (!readerPage) return;
-  const next = readerPage + delta;
-  if (next < 1 || next > 604) return;
+  const clamped = clampCarouselDelta(readerPage, delta);
+  if (!clamped) return;
   haptic(8);
-  openPageReader(next, null, delta, { inSessionTurn: Math.abs(delta) === 1 });
+  if (listenerSession.active) {
+    navigateListenerPage(clamped);
+    return;
+  }
+  const track = document.getElementById('mushafCarouselTrack');
+  if (track && Math.abs(clamped) === 1 && !_carouselAnimating) {
+    commitCarouselTurn(clamped, { inSessionTurn: true });
+    return;
+  }
+  openPageReader(readerPage + clamped, null, clamped, { inSessionTurn: Math.abs(clamped) === 1 });
 }
 
 export function formatHizbQuarter(hq) {
@@ -2735,6 +3009,13 @@ export function syncReaderHeader() {
     maskBtn.textContent = readerMaskMode ? 'إظهار الآيات' : 'إخفاء الآيات';
     maskBtn.classList.toggle('btn-primary', readerMaskMode);
     maskBtn.classList.toggle('btn-soft', !readerMaskMode);
+  }
+  const lstMaskBtn = document.getElementById('listenerMaskBtn');
+  if (lstMaskBtn) {
+    lstMaskBtn.textContent = readerMaskMode ? 'إظهار' : 'إخفاء';
+    lstMaskBtn.setAttribute('aria-pressed', readerMaskMode ? 'true' : 'false');
+    lstMaskBtn.classList.toggle('btn-primary', readerMaskMode);
+    lstMaskBtn.classList.toggle('btn-soft', !readerMaskMode);
   }
 
   const hintBox = document.getElementById('hint-reader');
@@ -2821,6 +3102,8 @@ export function setReaderPageStatus(st) {
   const res = applyPageStatusToggle(readerPage, st, true);
   if (!res.changed) return;
   haptic(res.reverted ? 15 : 10);
+  bumpMushafModeEpoch();
+  populateSlotChrome(getMushafSlotEl('curr'), readerPage);
   syncReaderHeader();
   renderGlobalStats();
   if (res.reverted) {
@@ -2858,7 +3141,7 @@ export function toggleReaderMask() {
   haptic(8);
   syncReaderHeader();
   syncTajweedUI();
-  renderReaderSheet();
+  invalidateMushafNeighbors(true);
 }
 
 // === LISTENER / PEER RECITATION MODE (وضع المُسمّع متعدد الصفحات) ===
@@ -2989,7 +3272,6 @@ export function startListenerMode() {
   clearAyahJumpHighlight();
   stopAudioPlayback();
   audioState.barOpen = false;
-  readerMaskMode = false;
   readerRevealStage = Object.create(null);
   readerSelectedKey = null;
   setReaderActiveTjRule(null);
@@ -3010,27 +3292,32 @@ export function startListenerMode() {
   syncReaderHeader();
   syncTajweedUI();
   syncAudioBarUI();
-  renderReaderSheet();
-  fitMushafToViewport(true);
+  invalidateMushafNeighbors(true);
   syncWakeLock();
   haptic(12);
 }
 
 export async function navigateListenerPage(delta) {
   if (!listenerSession.active || !readerPage) return;
-  const targetP = readerPage + delta;
-  if (targetP < 1 || targetP > 604) return;
+  const clamped = clampCarouselDelta(readerPage, delta);
+  if (!clamped) return;
+  const track = document.getElementById('mushafCarouselTrack');
+  if (track && Math.abs(clamped) === 1 && !_carouselAnimating) {
+    commitCarouselTurn(clamped, { fromListener: true });
+    return;
+  }
+  const targetP = readerPage + clamped;
   try {
     const ayahs = await fetchQuranPage(targetP);
     if (!listenerSession.active || !ayahs || !ayahs.length) return;
     readerPage = targetP;
     readerAyahs = ayahs;
+    readerRevealStage = Object.create(null);
     recordListenerVisit(listenerSession, targetP);
     if (!isDemoMode) saveLastReadPage(targetP);
     syncListenerUI();
     syncReaderHeader();
     renderReaderSheet();
-    fitMushafToViewport(true);
     const body = document.getElementById('readerBody');
     if (body) body.scrollTop = 0;
     syncWakeLock();
@@ -3079,8 +3366,7 @@ export function cancelListenerMode(force = false) {
   syncAudioRangeSelectors(false);
   syncReaderHeader();
   syncTajweedUI();
-  renderReaderSheet();
-  fitMushafToViewport(true);
+  invalidateMushafNeighbors(true);
   syncWakeLock();
   showToast('تم الخروج من وضع المُسمّع دون حفظ');
 }
@@ -3584,22 +3870,22 @@ export function buildQcfV2SheetHtml(qcfLines, ayahMetaByKey, pageNum) {
         if (!endGlyph) continue;
         const stageCls = m.stage === 0 ? 'masked-ayah' : (m.stage === 1 ? 'hinted-ayah' : `${m.radarClass} ${m.listenerClass}`);
         const endHtml = m.stage === 2 ? endHtmlFull : endHtmlBase;
-        segsHtml += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} ${stageCls} is-end-only" data-key="${ayahKey}" role="button" tabindex="0" onclick="handleReaderAyahClick('${ayahKey}', event)">${endHtml}</span>`;
+        segsHtml += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} ${stageCls} is-end-only" data-key="${ayahKey}" data-verse-key="${ayahKey}" role="button" tabindex="0" onclick="handleReaderAyahClick('${ayahKey}', event)">${endHtml}</span>`;
         continue;
       }
 
       if (m.stage === 0) {
         const wordsStr = escapeHtml(wordGlyphs.join(''));
-        segsHtml += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} masked-ayah" data-key="${ayahKey}" role="button" tabindex="0" onclick="handleReaderAyahClick('${ayahKey}', event)">${wordsStr}${endHtmlBase}</span>`;
+        segsHtml += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} masked-ayah" data-key="${ayahKey}" data-verse-key="${ayahKey}" role="button" tabindex="0" onclick="handleReaderAyahClick('${ayahKey}', event)">${wordsStr}${endHtmlBase}</span>`;
       } else if (m.stage === 1) {
         const revealCount = Math.max(0, Math.min(wordGlyphs.length, 2 - wordsBefore));
         const vis = revealCount > 0 ? escapeHtml(wordGlyphs.slice(0, revealCount).join('')) : '';
         const hid = revealCount < wordGlyphs.length ? escapeHtml(wordGlyphs.slice(revealCount).join('')) : '';
         const bodyHtml = `${vis}${hid ? `<span class="ayah-hint-rest">${hid}</span>` : ''}${endHtmlBase}`;
-        segsHtml += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} hinted-ayah" data-key="${ayahKey}" role="button" tabindex="0" onclick="handleReaderAyahClick('${ayahKey}', event)">${segRibbonMark}${bodyHtml}</span>`;
+        segsHtml += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} hinted-ayah" data-key="${ayahKey}" data-verse-key="${ayahKey}" role="button" tabindex="0" onclick="handleReaderAyahClick('${ayahKey}', event)">${segRibbonMark}${bodyHtml}</span>`;
       } else {
         const wordsStr = escapeHtml(wordGlyphs.join(''));
-        segsHtml += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.radarClass} ${m.listenerClass} ${m.activeClass} ${m.playClass}" data-key="${ayahKey}" role="button" tabindex="0" onclick="handleReaderAyahClick('${ayahKey}', event)">${segRibbonMark}${wordsStr}${endHtmlFull}</span>`;
+        segsHtml += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.radarClass} ${m.listenerClass} ${m.activeClass} ${m.playClass}" data-key="${ayahKey}" data-verse-key="${ayahKey}" role="button" tabindex="0" onclick="handleReaderAyahClick('${ayahKey}', event)">${segRibbonMark}${wordsStr}${endHtmlFull}</span>`;
       }
     }
 
@@ -3659,7 +3945,7 @@ function build15LineSheetHtml(pageLines, ayahMeta) {
       if (m.stage === 0) {
         const segTxt = formatMushafDisplayHtml(escapeHtml(m.rawWords.slice(startIdx, endIdx).join(' ')));
         const segBody = isLastSeg ? attachAyahEndMarker(segTxt, m.endMarker15Base) : segTxt;
-        segsHtml += `${sep}<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} masked-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${segBody}</span>`;
+        segsHtml += `${sep}<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} masked-ayah" data-key="${a.key}" data-verse-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${segBody}</span>`;
       } else if (m.stage === 1) {
         const revealEnd = Math.max(startIdx, Math.min(endIdx, 2));
         const revealedWords = m.rawWords.slice(startIdx, revealEnd);
@@ -3680,14 +3966,14 @@ function build15LineSheetHtml(pageLines, ayahMeta) {
             ? attachMaskedRestWithEndMarker(restFormatted, m.endMarker15Base)
             : `<span class="ayah-hint-rest">${restFormatted}</span>`;
         }
-        segsHtml += `${sep}<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} hinted-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${segRibbonMark}${stage1Html}</span>`;
+        segsHtml += `${sep}<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} hinted-ayah" data-key="${a.key}" data-verse-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${segRibbonMark}${stage1Html}</span>`;
       } else {
         const rawSegHtml = m.tjWords
           ? m.tjWords.slice(startIdx, endIdx).join(' ')
           : escapeHtml(m.rawWords.slice(startIdx, endIdx).join(' '));
         const formatted = formatMushafDisplayHtml(rawSegHtml);
         const innerHtml = isLastSeg ? attachAyahEndMarker(formatted, m.endMarker15Full) : formatted;
-        segsHtml += `${sep}<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.radarClass} ${m.listenerClass} ${m.activeClass} ${m.playClass}" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${segRibbonMark}${innerHtml}</span>`;
+        segsHtml += `${sep}<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.radarClass} ${m.listenerClass} ${m.activeClass} ${m.playClass}" data-key="${a.key}" data-verse-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${segRibbonMark}${innerHtml}</span>`;
       }
     }
 
@@ -3715,32 +4001,55 @@ function canUse15LineLayout(pageLines, ayahMeta) {
   return true;
 }
 
-export function renderReaderSheet() {
-  const sheet = document.getElementById('mushafSheet');
-  if (!sheet || !readerAyahs.length) return;
+export function renderPageIntoSlot(slotEl, pageNum, opts = {}) {
+  const p = Number(pageNum);
+  const sheet = getMushafSheetEl(slotEl || 'curr');
+  if (!sheet || !isPageNumber(p)) return false;
 
-  const radarLayerOn = Boolean(state.settings.radarLayerEnabled && !readerMaskMode && !listenerSession.active && radarGraphData);
+  const isCurr = !slotEl || slotEl.dataset?.slot === 'curr';
+  const ayahs = opts.ayahs || (isCurr ? readerAyahs : getSyncQuranPage(p));
+  if (!ayahs || !ayahs.length) return false;
+
+  if (slotEl) populateSlotChrome(slotEl, p);
+
+  const isListener = Boolean(listenerSession && listenerSession.active);
+  const tjMap = opts.tajweedMap !== undefined
+    ? opts.tajweedMap
+    : (isCurr ? readerTajweedMap : getCachedTajweedMapSync(p));
+  const useTajweed = Boolean(!isListener && readerTajweedMode && !readerMaskMode && tjMap);
+  const radarLayerOn = Boolean(state.settings.radarLayerEnabled && !readerMaskMode && !isListener && radarGraphData);
   const effectiveRadarScope = radarLayerOn ? resolveEffectiveRadarScope(state.settings, state.pages) : 'all';
-  const useTajweed = Boolean(!listenerSession.active && readerTajweedMode && !readerMaskMode && readerTajweedMap);
+
+  // Sync per-slot Tajweed filter & mask classes so prev/curr/next match identically with zero flash
+  const filterStr = state.settings.tajweedFilter || 'all';
+  if (sheet.dataset) {
+    sheet.dataset.tajweedFilter = filterStr;
+    sheet.dataset.hasTajweed = useTajweed ? '1' : '0';
+  }
+  sheet.classList.toggle('tajweed-on', useTajweed);
+  sheet.classList.toggle('mask-active', Boolean(readerMaskMode));
+  sheet.classList.toggle('paper-cream', (state.settings.theme || 'light') === 'dark' && state.settings.readerPaper === 'cream');
 
   const buildAyahMetaEntry = (a) => {
     const bm = state.ayahBookmarks[a.key];
-    const bmClass = listenerSession.active ? '' : (bm ? `bm-${bm.reason || 'general'}` : '');
-    const listenerMark = listenerSession.active ? (listenerSession.pageMarks[readerPage]?.[a.key]?.mark || '') : '';
+    const bmClass = isListener ? '' : (bm ? `bm-${bm.reason || 'general'}` : '');
+    const listenerMark = isListener ? (listenerSession.pageMarks[p]?.[a.key]?.mark || '') : '';
     const listenerClass = listenerMark === 'mistake' ? 'listener-mistake' : (listenerMark === 'hesitation' ? 'listener-hesitation' : '');
-    const activeClass = (!listenerSession.active && readerSelectedKey === a.key) ? 'active-ayah' : '';
-    const playClass = (!listenerSession.active && audioState.ayahKey === a.key && audioState.page === readerPage) ? 'playing-ayah' : '';
-    const isRibbon = !listenerSession.active && state.readingRibbon && state.readingRibbon.ayahKey === a.key;
+    // Strictly scope active selection & audio playback highlights to [data-slot="curr"]
+    const activeClass = (isCurr && !isListener && readerSelectedKey === a.key) ? 'active-ayah' : '';
+    const playClass = (isCurr && !isListener && audioState.ayahKey === a.key && audioState.page === p) ? 'playing-ayah' : '';
+    const isRibbon = !isListener && state.readingRibbon && state.readingRibbon.ayahKey === a.key;
     const ribbonClass = isRibbon ? 'has-reading-ribbon' : '';
     const ribbonMark = isRibbon ? '<span class="ribbon-inline-mark" title="وصلتُ هنا" aria-label="فاصل وصلتُ هنا">🔖</span>' : '';
     const hasRadar = radarLayerOn ? hasAyahRadarLinks(a.key, radarGraphData, state.pages, effectiveRadarScope) : false;
     const radarClass = hasRadar ? 'has-radar-link' : '';
     const radarDot = hasRadar ? '<span class="radar-end-dot" aria-hidden="true"></span>' : '';
-    const stage = (readerMaskMode && !listenerSession.active) ? (readerRevealStage[a.key] || 0) : 2;
+    // No-Spoiler rule: offscreen prev/next slots ALWAYS render at stage 0 (100% masked) when mask is ON
+    const stage = readerMaskMode ? (isCurr ? (readerRevealStage[a.key] || 0) : 0) : 2;
     const ayahNumAr = toArabicIndic(a.ayah);
     const rawWords = a._rawWords || (a._rawWords = tokenizeMushafAyahWords(a.text, a.surah, a.ayah));
-    const tjHtml = useTajweed && readerTajweedMap[a.key]
-      ? repairTajweedCombiningMarksHtml(readerTajweedMap[a.key])
+    const tjHtml = useTajweed && tjMap[a.key]
+      ? repairTajweedCombiningMarksHtml(tjMap[a.key])
       : '';
     const tjWords = tjHtml ? tokenizeTajweedHtmlWords(tjHtml, rawWords.length) : null;
 
@@ -3764,46 +4073,50 @@ export function renderReaderSheet() {
     };
   };
 
-  const ayahMeta = readerAyahs.map(buildAyahMetaEntry);
+  const ayahMeta = ayahs.map(buildAyahMetaEntry);
+  const sig = computeSlotRenderSignature(p, { tajweedMap: tjMap });
 
   // 1. Primary authentic KFGQPC QCF V2 (1441H Madinah print) when Tajweed mode is OFF and page font is loaded
-  const qcfLines = !readerTajweedMode ? qcfV2Pages?.[String(readerPage)] : null;
+  const qcfLines = !readerTajweedMode ? qcfV2Pages?.[String(p)] : null;
   if (qcfLines) {
     const ayahMetaByKey = new Map(ayahMeta.map(m => [m.ayah.key, m]));
-    // Support rare 1441H page-boundary shifted ayahs (e.g. 79:16 on p.583, 80:41-42 on p.586) from adjacent local pages
     for (let li = 0; li < qcfLines.length; li++) {
       const ln = qcfLines[li];
       if (!Array.isArray(ln) || (ln[0] !== 'a' && ln[0] !== 'c')) continue;
       for (let si = 0; si < ln[1].length; si++) {
         const k = ln[1][si]?.[0];
         if (k && !ayahMetaByKey.has(k)) {
-          const adjPrev = readerPage > 1 ? getSyncQuranPage(readerPage - 1) : null;
-          const adjNext = readerPage < 604 ? getSyncQuranPage(readerPage + 1) : null;
+          const adjPrev = p > 1 ? getSyncQuranPage(p - 1) : null;
+          const adjNext = p < 604 ? getSyncQuranPage(p + 1) : null;
           const found = adjPrev?.find(a => a.key === k) || adjNext?.find(a => a.key === k) || findOfflineAyahByKey(k);
           if (found) ayahMetaByKey.set(k, buildAyahMetaEntry(found));
         }
       }
     }
     if (canUseQcfV2Layout(qcfLines, ayahMetaByKey)) {
-      if (isQcfPageFontLoaded(readerPage)) {
+      if (isQcfPageFontLoaded(p)) {
         sheet.classList.add('is-15line', 'is-qcf');
-        sheet.classList.toggle('has-opening-page', readerPage === 1 || readerPage === 2);
-        sheet.innerHTML = buildQcfV2SheetHtml(qcfLines, ayahMetaByKey, readerPage);
-        fitMushafToViewport();
-        applyActiveAyahJumpHighlightToDom(false);
-        scheduleQcfSmartPrefetch(readerPage);
-        return;
-      }
-      // Font not yet loaded: render UthmanicHafs fallback immediately (zero tofu boxes!) and upgrade cleanly on load
-      const targetPage = readerPage;
-      ensureQcfPageFont(targetPage, true).then((loaded) => {
-        if (loaded && readerPage === targetPage && !readerTajweedMode) {
-          renderReaderSheet();
+        sheet.classList.toggle('has-opening-page', p === 1 || p === 2);
+        sheet.innerHTML = buildQcfV2SheetHtml(qcfLines, ayahMetaByKey, p);
+        fitMushafToViewport(Boolean(opts.forceFit), slotEl, p);
+        if (slotEl) slotEl.dataset.renderSig = sig;
+        if (isCurr) {
+          applyActiveAyahJumpHighlightToDom(false);
+          scheduleQcfSmartPrefetch(p);
         }
-      });
+        return true;
+      }
+      if (isCurr) {
+        const targetPage = p;
+        ensureQcfPageFont(targetPage, true).then((loaded) => {
+          if (loaded && readerPage === targetPage && !readerTajweedMode) {
+            renderReaderSheet({ skipNeighborWarm: true });
+          }
+        });
+      }
     }
-  } else if (!readerTajweedMode && !qcfV2Pages && typeof fetch === 'function') {
-    const targetPage = readerPage;
+  } else if (isCurr && !readerTajweedMode && !qcfV2Pages && typeof fetch === 'function') {
+    const targetPage = p;
     Promise.all([loadBundledQcf(), ensureQcfPageFont(targetPage, true)]).then(([pages, loaded]) => {
       if (pages && loaded && readerPage === targetPage && !readerTajweedMode) {
         renderReaderSheet();
@@ -3812,27 +4125,29 @@ export function renderReaderSheet() {
   }
 
   // 2. Seamless 15-line UthmanicHafs fallback (for Tajweed Mode, offline uncached pages, or while QCF font loads)
-  const pageLines = bundledMushafLines?.[String(readerPage)];
+  const pageLines = bundledMushafLines?.[String(p)];
   if (canUse15LineLayout(pageLines, ayahMeta)) {
     sheet.classList.add('is-15line');
     sheet.classList.remove('is-qcf');
-    sheet.classList.toggle('has-opening-page', readerPage === 1 || readerPage === 2);
+    sheet.classList.toggle('has-opening-page', p === 1 || p === 2);
     sheet.innerHTML = build15LineSheetHtml(pageLines, ayahMeta);
-    fitMushafToViewport();
-    applyActiveAyahJumpHighlightToDom(false);
-    // If UthmanicHafs wasn't loaded yet (e.g. first offline fallback page after QCF V2), re-fit immediately once it loads
-    if (typeof document !== 'undefined' && document.fonts && typeof document.fonts.check === 'function' && typeof document.fonts.load === 'function') {
-      if (!document.fonts.check("1em 'KFGQPC Uthmanic Script HAFS'")) {
-        const targetP = readerPage;
-        document.fonts.load("1em 'KFGQPC Uthmanic Script HAFS'").then(() => {
-          mushafFitCache.clear();
-          if (readerPage === targetP && getActiveTabName() === 'mushaf') {
-            fitMushafToViewport(true);
-          }
-        }).catch(() => {});
+    fitMushafToViewport(Boolean(opts.forceFit), slotEl, p);
+    if (slotEl) slotEl.dataset.renderSig = sig;
+    if (isCurr) {
+      applyActiveAyahJumpHighlightToDom(false);
+      if (typeof document !== 'undefined' && document.fonts && typeof document.fonts.check === 'function' && typeof document.fonts.load === 'function') {
+        if (!document.fonts.check("1em 'KFGQPC Uthmanic Script HAFS'")) {
+          const targetP = p;
+          document.fonts.load("1em 'KFGQPC Uthmanic Script HAFS'").then(() => {
+            mushafFitCache.clear();
+            if (readerPage === targetP && getActiveTabName() === 'mushaf') {
+              invalidateMushafNeighbors(true);
+            }
+          }).catch(() => {});
+        }
       }
     }
-    return;
+    return true;
   }
 
   // 3. Safe fallback: classic continuous flow layout if neither 15-line map is available
@@ -3852,41 +4167,291 @@ export function renderReaderSheet() {
 
     if (m.stage === 0) {
       const bodyHtml = attachAyahEndMarker(formatMushafDisplayHtml(escapeHtml(a.text)), m.endMarkerBase);
-      html += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} masked-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${bodyHtml}</span> `;
+      html += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} masked-ayah" data-key="${a.key}" data-verse-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${bodyHtml}</span> `;
     } else if (m.stage === 1) {
       const parts = splitFirstTwoWords(a.text);
       const headHtml = formatMushafDisplayHtml(escapeHtml(parts.head));
       const stage1Html = parts.rest
         ? `${headHtml} ${attachMaskedRestWithEndMarker(formatMushafDisplayHtml(escapeHtml(parts.rest)), m.endMarkerBase)}`
         : attachAyahEndMarker(headHtml, m.endMarkerBase);
-      html += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} hinted-ayah" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${m.ribbonMark}${stage1Html}</span> `;
+      html += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.activeClass} ${m.playClass} hinted-ayah" data-key="${a.key}" data-verse-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${m.ribbonMark}${stage1Html}</span> `;
     } else {
-      const rawInnerHtml = (useTajweed && readerTajweedMap[a.key])
-        ? repairTajweedCombiningMarksHtml(readerTajweedMap[a.key])
+      const rawInnerHtml = (useTajweed && tjMap[a.key])
+        ? repairTajweedCombiningMarksHtml(tjMap[a.key])
         : escapeHtml(a.text);
       const innerHtml = attachAyahEndMarker(formatMushafDisplayHtml(rawInnerHtml), m.endMarkerFull);
-      html += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.radarClass} ${m.listenerClass} ${m.activeClass} ${m.playClass}" data-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${m.ribbonMark}${innerHtml}</span> `;
+      html += `<span class="ayah-span ${m.bmClass} ${m.ribbonClass} ${m.radarClass} ${m.listenerClass} ${m.activeClass} ${m.playClass}" data-key="${a.key}" data-verse-key="${a.key}" role="button" tabindex="0" onclick="handleReaderAyahClick('${a.key}', event)">${m.ribbonMark}${innerHtml}</span> `;
     }
   });
 
   sheet.innerHTML = html;
-  fitMushafToViewport();
-  applyActiveAyahJumpHighlightToDom(false);
+  fitMushafToViewport(Boolean(opts.forceFit), slotEl, p);
+  if (slotEl) slotEl.dataset.renderSig = sig;
+  if (isCurr) applyActiveAyahJumpHighlightToDom(false);
+  return true;
+}
+
+export function renderReaderSheet(opts = {}) {
+  const currSlot = getMushafSlotEl('curr');
+  if (!readerPage || !readerAyahs.length) return;
+  renderPageIntoSlot(currSlot, readerPage, {
+    ayahs: readerAyahs,
+    tajweedMap: readerTajweedMap,
+    forceFit: Boolean(opts.forceFit)
+  });
+  if (!opts.skipNeighborWarm) {
+    scheduleWarmNeighborSlots(readerPage);
+  }
+}
+
+export function scheduleWarmNeighborSlots(centerPage = readerPage, onlySlot = null) {
+  const cp = Number(centerPage);
+  if (!isPageNumber(cp) || !document.getElementById('mushafCarouselTrack')) return;
+  const gen = ++_neighborWarmGen;
+
+  const targets = onlySlot === 'next'
+    ? [['next', cp + 1]]
+    : (onlySlot === 'prev' ? [['prev', cp - 1]] : [['next', cp + 1], ['prev', cp - 1]]);
+
+  for (const [slotName, np] of targets) {
+    const slotEl = getMushafSlotEl(slotName);
+    if (!slotEl) continue;
+    if (!isPageNumber(np)) {
+      populateSlotChrome(slotEl, null);
+      continue;
+    }
+    const wantSig = computeSlotRenderSignature(np);
+    if (slotEl.dataset.renderSig !== wantSig) {
+      renderSlotShell(slotEl, np);
+    }
+  }
+
+  const warmOne = async (slotName, np) => {
+    if (!isPageNumber(np) || gen !== _neighborWarmGen || readerPage !== cp) return;
+    const slotEl = getMushafSlotEl(slotName);
+    if (!slotEl) return;
+
+    const ayahs = getSyncQuranPage(np) || await fetchQuranPage(np).catch(() => null);
+    if (!ayahs || !ayahs.length || gen !== _neighborWarmGen || readerPage !== cp) return;
+
+    const isListener = Boolean(listenerSession && listenerSession.active);
+    const needTajweed = Boolean(!isListener && readerTajweedMode && !readerMaskMode);
+    let tjMap = needTajweed ? getCachedTajweedMapSync(np) : null;
+
+    if (slotEl.dataset.renderSig !== computeSlotRenderSignature(np, { tajweedMap: tjMap })) {
+      renderPageIntoSlot(slotEl, np, { ayahs, tajweedMap: tjMap });
+    }
+
+    if (needTajweed && !tjMap) {
+      tjMap = await fetchTajweedPage(np).catch(() => null);
+      if (tjMap && gen === _neighborWarmGen && readerPage === cp && readerTajweedMode && !readerMaskMode) {
+        const liveSlot = getMushafSlotEl(slotName);
+        if (liveSlot) renderPageIntoSlot(liveSlot, np, { ayahs, tajweedMap: tjMap });
+      }
+    } else if (!readerTajweedMode && qcfV2Pages?.[String(np)] && !isQcfPageFontLoaded(np)) {
+      const onlineOrCached = (typeof navigator === 'undefined' || navigator.onLine !== false) || (await getCachedQcfPageSet()).has(np);
+      if (onlineOrCached) {
+        const loaded = await ensureQcfPageFont(np, false).catch(() => false);
+        if (loaded && gen === _neighborWarmGen && readerPage === cp && !readerTajweedMode) {
+          const liveSlot = getMushafSlotEl(slotName);
+          if (liveSlot) renderPageIntoSlot(liveSlot, np, { ayahs });
+        }
+      }
+    }
+  };
+
+  const startWarm = () => {
+    if (gen !== _neighborWarmGen || readerPage !== cp) return;
+    for (const [slotName, np] of targets) {
+      warmOne(slotName, np);
+    }
+  };
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => setTimeout(startWarm, 16));
+  } else {
+    setTimeout(startWarm, 16);
+  }
+}
+
+function recycleCarouselSlots(delta) {
+  const track = document.getElementById('mushafCarouselTrack');
+  if (!track) return null;
+  const oldNext = getMushafSlotEl('next');
+  const oldCurr = getMushafSlotEl('curr');
+  const oldPrev = getMushafSlotEl('prev');
+  const gNext = track.querySelector('.mushaf-spine-gutter[data-gutter="next"]');
+  const gPrev = track.querySelector('.mushaf-spine-gutter[data-gutter="prev"]');
+  if (!oldNext || !oldCurr || !oldPrev || !gNext || !gPrev) return null;
+
+  let newNext, newCurr, newPrev, recycledSlotName;
+  if (delta > 0) {
+    newCurr = oldNext;
+    newPrev = oldCurr;
+    newNext = oldPrev;
+    recycledSlotName = 'next';
+  } else {
+    newCurr = oldPrev;
+    newNext = oldCurr;
+    newPrev = oldNext;
+    recycledSlotName = 'prev';
+  }
+
+  newNext.dataset.slot = 'next';
+  newCurr.dataset.slot = 'curr';
+  newPrev.dataset.slot = 'prev';
+  newNext.classList.remove('is-curr');
+  newCurr.classList.add('is-curr');
+  newPrev.classList.remove('is-curr');
+
+  track.style.transition = 'none';
+  track.classList.remove('is-animating');
+  track.append(newNext, gNext, newCurr, gPrev, newPrev);
+  track.style.transform = 'translate3d(0px, 0, 0)';
+  track.style.willChange = '';
+
+  clearOffscreenSlotHighlights();
+  return { newCurr, recycledSlotName };
+}
+
+export async function commitCarouselTurn(delta, opts = {}) {
+  const clamped = clampCarouselDelta(readerPage, delta);
+  if (!clamped) {
+    resetCarouselTrackPosition();
+    return false;
+  }
+  const prevPage = readerPage;
+  const targetP = readerPage + clamped;
+  const track = document.getElementById('mushafCarouselTrack');
+  const viewport = document.getElementById('mushafCarouselViewport');
+
+  if (!track || !viewport) {
+    if (opts.fromListener) return navigateListenerPage(clamped);
+    return openPageReader(targetP, null, clamped, { inSessionTurn: Boolean(opts.inSessionTurn) });
+  }
+
+  const targetSlotName = clamped > 0 ? 'next' : 'prev';
+  const targetSlotEl = getMushafSlotEl(targetSlotName);
+  if (targetSlotEl && (Number(targetSlotEl.dataset.page) !== targetP || !targetSlotEl.dataset.renderSig)) {
+    const syncAyahs = opts.preloadedAyahs || getSyncQuranPage(targetP);
+    if (syncAyahs && syncAyahs.length) {
+      renderPageIntoSlot(targetSlotEl, targetP, { ayahs: syncAyahs });
+    } else {
+      renderSlotShell(targetSlotEl, targetP);
+    }
+  }
+
+  const settle = async () => {
+    if (_carouselSettleTimer) { clearTimeout(_carouselSettleTimer); _carouselSettleTimer = null; }
+    _carouselAnimating = false;
+    clearAyahJumpHighlight();
+
+    const recycled = recycleCarouselSlots(clamped);
+    const newCurr = recycled?.newCurr || getMushafSlotEl('curr');
+    const recycledSlotName = recycled?.recycledSlotName || (clamped > 0 ? 'next' : 'prev');
+
+    if (!opts.fromAudio && audioState && audioState.playing) stopAudioPlayback();
+    readerPage = targetP;
+    readerSelectedKey = null;
+    setReaderActiveTjRule(null);
+    readerRevealStage = Object.create(null);
+    readerMutExpanded = false;
+    if (readerMutSheetOpen) closeReaderMutSheet();
+    setReaderTajweedMap(readerTajweedMode ? getCachedTajweedMapSync(targetP) : null);
+
+    hideAyahEditorBox(true);
+    const tjBox = document.getElementById('tajweedExplainContainer');
+    if (tjBox && tjBox.classList.contains('sheet-open')) { tjBox.innerHTML = ''; tjBox.classList.remove('sheet-open'); }
+    document.getElementById('readerSheetBackdrop')?.classList.remove('open');
+
+    const ayahs = opts.preloadedAyahs || getSyncQuranPage(targetP) || await fetchQuranPage(targetP).catch(() => null);
+    if (ayahs && ayahs.length) {
+      readerAyahs = ayahs;
+    }
+
+    if (!isDemoMode) saveLastReadPage(targetP);
+    if (listenerSession.active) {
+      recordListenerVisit(listenerSession, targetP);
+      syncListenerUI();
+    }
+
+    syncReaderHeader();
+    syncTajweedUI();
+    renderReaderMutBar();
+    if (audioState.barOpen && !opts.fromAudio) syncAudioRangeSelectors(false);
+    if (isMushafDrawerVisible()) {
+      if (dirtyTabs.drawerDataDirty || !document.getElementById('mushafGrid')?.children?.length) renderMushaf();
+      else updateDrawerCurrentRowHighlight(targetP);
+    } else {
+      dirtyTabs.drawerCurrentOnly = true;
+    }
+    if (typeof syncLayerInertState === 'function') syncLayerInertState();
+    syncWakeLock();
+
+    if (!listenerSession.active && !opts.fromAudio) {
+      if (readingSession.active) {
+        onReadingSessionPageVisited(targetP, { prevPage, isSequentialTurn: true });
+      }
+      if (kahfSession.active) {
+        onKahfSessionPageVisited(targetP, { prevPage, isSequentialTurn: true });
+      }
+    }
+
+    const expectedSig = computeSlotRenderSignature(targetP);
+    if (!newCurr || newCurr.dataset.renderSig !== expectedSig) {
+      renderReaderSheet({ skipNeighborWarm: true });
+    } else if (!readerTajweedMode) {
+      scheduleQcfSmartPrefetch(targetP);
+    }
+
+    if (opts.fromAudio) {
+      updatePlayingAyahHighlight();
+    }
+    if (readerTajweedMode && !readerTajweedMap && !listenerSession.active) {
+      loadTajweedForCurrentPage(true);
+    }
+
+    scheduleWarmNeighborSlots(targetP, recycledSlotName);
+  };
+
+  if (prefersReducedMotionNow() || opts.instant) {
+    resetCarouselTrackPosition();
+    await settle();
+    return true;
+  }
+
+  _carouselAnimating = true;
+  const stepPx = (viewport.clientWidth || window.innerWidth || 360) + CAROUSEL_SPINE_PX;
+  const targetX = clamped > 0 ? stepPx : -stepPx;
+  let settled = false;
+  const finishOnce = () => {
+    if (settled) return;
+    settled = true;
+    track.removeEventListener('transitionend', onEnd);
+    settle();
+  };
+  const onEnd = (ev) => {
+    if (ev && ev.target !== track) return;
+    finishOnce();
+  };
+  track.addEventListener('transitionend', onEnd);
+  track.style.willChange = 'transform';
+  track.style.transition = '';
+  track.classList.add('is-animating');
+  track.style.transform = `translate3d(${targetX}px, 0, 0)`;
+  _carouselSettleTimer = setTimeout(finishOnce, 290);
+  return true;
+}
+
+function isOffscreenSlotEvent(ev) {
+  const sn = ev?.target?.closest?.('.mushaf-slot')?.dataset?.slot;
+  return Boolean(sn && sn !== 'curr');
 }
 
 export function handleReaderAyahClick(key, ev, fromKeyboard = false) {
   if (!fromKeyboard && Date.now() < _readerSuppressClickUntil) return;
+  if (isOffscreenSlotEvent(ev)) return;
   clearAyahJumpHighlight();
-  if (listenerSession.active) {
-    resetListenerCancelConfirm();
-    const ayahObj = findReaderAyahObj(key);
-    if (!ayahObj) return;
-    toggleListenerAyahMark(listenerSession, readerPage, ayahObj);
-    haptic(15);
-    syncListenerUI();
-    renderReaderSheet();
-    return;
-  }
+
   if (readerMaskMode) {
     const stage = readerRevealStage[key] || 0;
     if (stage === 0) {
@@ -3894,15 +4459,26 @@ export function handleReaderAyahClick(key, ev, fromKeyboard = false) {
       const parts = splitFirstTwoWords(ayahObj ? ayahObj.text : '');
       readerRevealStage[key] = parts.rest ? 1 : 2;
       haptic(8);
-      renderReaderSheet();
+      renderReaderSheet({ skipNeighborWarm: true });
       return;
     }
     if (stage === 1) {
       readerRevealStage[key] = 2;
       haptic(8);
-      renderReaderSheet();
+      renderReaderSheet({ skipNeighborWarm: true });
       return;
     }
+  }
+
+  if (listenerSession.active) {
+    resetListenerCancelConfirm();
+    const ayahObj = findReaderAyahObj(key);
+    if (!ayahObj) return;
+    toggleListenerAyahMark(listenerSession, readerPage, ayahObj);
+    haptic(15);
+    syncListenerUI();
+    renderReaderSheet({ skipNeighborWarm: true });
+    return;
   }
   // Tap-to-explain when Tajweed mode is active and user tapped a highlighted rule
   if (readerTajweedMode && !readerMaskMode && ev && ev.target) {
@@ -3955,14 +4531,15 @@ let readerMutLinkManualOpen = false;
 let _mutLinkSearchTimer = null;
 
 function updateActiveAyahHighlight(nextKey) {
-  const sheet = document.getElementById('mushafSheet');
-  if (!sheet) return;
-  const prevEls = sheet.querySelectorAll('.ayah-span.active-ayah');
-  for (let i = 0; i < prevEls.length; i++) {
-    if (prevEls[i].dataset.key !== nextKey) {
-      prevEls[i].classList.remove('active-ayah');
-    }
+  if (typeof document !== 'undefined') {
+    document.querySelectorAll('.mushaf-slot-sheet .ayah-span.active-ayah, #mushafSheet .ayah-span.active-ayah').forEach((el) => {
+      if (el.dataset.key !== nextKey || el.closest?.('.mushaf-slot')?.dataset?.slot !== 'curr') {
+        el.classList.remove('active-ayah');
+      }
+    });
   }
+  const sheet = getMushafSheetEl('curr');
+  if (!sheet) return;
   if (nextKey && !listenerSession.active) {
     const escapedKey = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(nextKey) : nextKey;
     const targetEls = sheet.querySelectorAll(`.ayah-span[data-key="${escapedKey}"]`);
@@ -4468,6 +5045,7 @@ export function saveCurrentAyahBookmark() {
 
   saveState();
   haptic(14);
+  bumpMushafModeEpoch();
   renderReaderSheet();
   renderReaderMutBar();
   renderGlobalStats();
@@ -4481,6 +5059,7 @@ export function removeCurrentAyahBookmark() {
   const before = JSON.stringify(state);
   delete state.ayahBookmarks[readerSelectedKey];
   saveState();
+  bumpMushafModeEpoch();
   renderReaderSheet();
   renderGlobalStats();
   if (mushafDeps.getActiveUnit()) mushafDeps.renderUnitModal();
@@ -4568,17 +5147,24 @@ export function closeAyahEditor() {
 }
 
 
-// Mobile Mushaf Gestures: Horizontal RTL Swipe + Long-Press (~400ms) Ayah Editor + Canvas Tap-to-Toggle HUD
+// Mobile Mushaf Gestures: GPU 3-Slot RTL Carousel Swipe + Long-Press (~400ms) Ayah Editor + Canvas Tap-to-Toggle HUD
 let _mushafGesturesBound = false;
 export function bindMushafTouchGestures() {
   if (_mushafGesturesBound || typeof document === 'undefined') return;
   _mushafGesturesBound = true;
   const body = document.getElementById('readerBody');
-  const sheet = document.getElementById('mushafSheet');
+  const viewport = document.getElementById('mushafCarouselViewport');
+  const track = document.getElementById('mushafCarouselTrack');
   const editorBox = document.getElementById('ayahEditorContainer');
   const sheetBackdrop = document.getElementById('readerSheetBackdrop');
-  if (!body || !sheet) return;
-  let startX = 0, startY = 0, tracking = false, moved = false, longPressTimer = null, shieldTimer = null;
+  if (!body || (!viewport && !getMushafSheetEl('curr'))) return;
+
+  let startX = 0, startY = 0, lastX = 0, lastT = 0, vx = 0;
+  let tracking = false, isTouchGesture = false, moved = false;
+  let dragAxis = null; // null | 'x' | 'y'
+  let currentDx = 0;
+  let checkedNeighborDir = 0;
+  let longPressTimer = null, shieldTimer = null, snapTimer = null;
 
   function clearNativeSelection() {
     try { window.getSelection?.()?.removeAllRanges?.(); } catch { }
@@ -4599,11 +5185,18 @@ export function bindMushafTouchGestures() {
 
   function isExcludedSwipeTarget(target) {
     if (!target || typeof target.closest !== 'function') return false;
-    if (target.closest('.tajweed-bar, #tajweedBar, .tajweed-pills, .reader-mut-bar, .first-hint, .listener-helper')) {
+    if (target.closest(
+      '.tajweed-bar, #tajweedBar, .tajweed-pills, .tajweed-pill, ' +
+      '#audioBar, .audio-bar, #audioMiniBar, .audio-mini-bar, ' +
+      '#listenerTopBar, #listenerBottomNav, .listener-top-bar, .listener-bottom-nav, .listener-helper, ' +
+      '.reader-mut-bar, .first-hint, #readerReturnBar, #wirdSessionBar, #readingWirdSessionBar, #kahfSessionBar, ' +
+      '#ayahEditorContainer, #tajweedExplainContainer, #readerToolsSheet, #readerMutSheet, .reader-bottom-sheet, ' +
+      '.modal, input, textarea, select'
+    )) {
       return true;
     }
     let cur = target;
-    while (cur && cur !== body && cur !== document.body) {
+    while (cur && cur !== body && cur !== viewport && cur !== document.body) {
       if (cur.scrollWidth > cur.clientWidth + 2) {
         const ox = typeof getComputedStyle === 'function' ? getComputedStyle(cur).overflowX : '';
         if (ox === 'auto' || ox === 'scroll') return true;
@@ -4613,28 +5206,91 @@ export function bindMushafTouchGestures() {
     return false;
   }
 
-  function startGesture(clientX, clientY, target) {
-    if (!readerPage || listenerSession.active) return;
+  function ensureDragNeighborParity(delta) {
+    if (!track || !delta || delta === checkedNeighborDir) return;
+    checkedNeighborDir = delta;
+    const clamped = clampCarouselDelta(readerPage, delta);
+    if (!clamped) return;
+    const np = readerPage + clamped;
+    const slotName = clamped > 0 ? 'next' : 'prev';
+    const neighborEl = getMushafSlotEl(slotName);
+    if (!neighborEl) return;
+    const wantSig = computeSlotRenderSignature(np);
+    if (neighborEl.dataset.renderSig !== wantSig) {
+      const syncAyahs = getSyncQuranPage(np);
+      const isListener = Boolean(listenerSession && listenerSession.active);
+      const needTj = Boolean(!isListener && readerTajweedMode && !readerMaskMode);
+      const syncTj = needTj ? getCachedTajweedMapSync(np) : null;
+      if (syncAyahs && syncAyahs.length && (!needTj || syncTj)) {
+        renderPageIntoSlot(neighborEl, np, { ayahs: syncAyahs, tajweedMap: syncTj });
+      } else {
+        renderSlotShell(neighborEl, np);
+      }
+    }
+  }
+
+  function snapCarouselBack() {
+    if (!track) return;
+    if (snapTimer) { clearTimeout(snapTimer); snapTimer = null; }
+    if (prefersReducedMotionNow()) {
+      resetCarouselTrackPosition();
+      return;
+    }
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      if (snapTimer) { clearTimeout(snapTimer); snapTimer = null; }
+      track.removeEventListener('transitionend', onEnd);
+      track.classList.remove('is-animating');
+      track.style.transition = '';
+      track.style.willChange = '';
+      track.style.transform = 'translate3d(0px, 0, 0)';
+    };
+    const onEnd = (ev) => {
+      if (ev && ev.target !== track) return;
+      finish();
+    };
+    track.addEventListener('transitionend', onEnd);
+    track.style.willChange = 'transform';
+    track.style.transition = '';
+    track.classList.add('is-animating');
+    track.style.transform = 'translate3d(0px, 0, 0)';
+    snapTimer = setTimeout(finish, 270);
+  }
+
+  function startGesture(clientX, clientY, target, isTouch) {
+    if (!readerPage || _carouselAnimating) return;
+    if (getActiveTopDialog()) return;
     if (isExcludedSwipeTarget(target)) {
       tracking = false;
       moved = false;
+      dragAxis = null;
       clearLongPress();
       return;
     }
+    if (snapTimer) { clearTimeout(snapTimer); snapTimer = null; }
     startX = clientX;
     startY = clientY;
+    lastX = clientX;
+    lastT = Date.now();
+    vx = 0;
+    currentDx = 0;
+    checkedNeighborDir = 0;
     tracking = true;
+    isTouchGesture = Boolean(isTouch);
     moved = false;
+    dragAxis = null;
     clearLongPress();
 
     // Long-press (~400ms) on any ayah in normal mobile mode opens #ayahEditor
-    if (!isDesktopDrawerMode() && !readerMaskMode && !getActiveTopDialog()) {
+    if (!isDesktopDrawerMode() && !listenerSession.active && !readerMaskMode && !getActiveTopDialog()) {
       const ayahEl = target?.closest?.('.ayah-span');
       const key = ayahEl?.dataset?.key;
       if (key && !target.closest('.ayah-end')) {
         longPressTimer = setTimeout(() => {
           longPressTimer = null;
-          if (!tracking || moved) return;
+          if (!tracking || moved || dragAxis) return;
           _readerSuppressClickUntil = Date.now() + 550;
           clearNativeSelection();
           haptic(12);
@@ -4649,17 +5305,67 @@ export function bindMushafTouchGestures() {
     }
   }
 
-  function moveGesture(clientX, clientY) {
+  function moveGesture(clientX, clientY, rawEvent) {
     if (!tracking) return;
     const dx = clientX - startX;
     const dy = clientY - startY;
-    if (Math.hypot(dx, dy) > 14) {
+    const dist = Math.hypot(dx, dy);
+    if (dist > 10) {
       moved = true;
       clearLongPress();
     }
+
+    if (!isTouchGesture || !track || !viewport || isDesktopDrawerMode()) return;
+
+    if (!dragAxis) {
+      if (dist < 7) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+        dragAxis = 'x';
+        clearLongPress();
+        clearNativeSelection();
+        // Dismiss floating Tajweed tooltip or Ayah editor cleanly when a page swipe begins
+        if (readerActiveTjRule) closeTajweedExplain();
+        if (readerSelectedKey) closeAyahEditor();
+        track.classList.remove('is-animating');
+        track.style.transition = 'none';
+        track.style.willChange = 'transform';
+      } else {
+        dragAxis = 'y';
+        tracking = false;
+        clearLongPress();
+        return;
+      }
+    }
+
+    if (dragAxis === 'x') {
+      if (rawEvent && typeof rawEvent.preventDefault === 'function' && rawEvent.cancelable) {
+        rawEvent.preventDefault();
+      }
+      const now = Date.now();
+      const dt = Math.max(1, now - lastT);
+      const instantVx = (clientX - lastX) / dt;
+      vx = vx * 0.35 + instantVx * 0.65;
+      lastX = clientX;
+      lastT = now;
+
+      const delta = dx > 0 ? 1 : -1;
+      ensureDragNeighborParity(delta);
+
+      const vw = viewport.clientWidth || window.innerWidth || 360;
+      const stepPx = vw + CAROUSEL_SPINE_PX;
+      let effectiveDx = dx;
+      if ((readerPage <= 1 && dx < 0) || (readerPage >= 604 && dx > 0)) {
+        // Subtle elastic rubber-band resistance at Mushaf boundaries (p.1 and p.604)
+        effectiveDx = Math.sign(dx) * Math.min(72, Math.abs(dx) * 0.22);
+      } else {
+        effectiveDx = Math.max(-stepPx, Math.min(stepPx, dx));
+      }
+      currentDx = dx;
+      track.style.transform = `translate3d(${effectiveDx.toFixed(1)}px, 0, 0)`;
+    }
   }
 
-  function endGesture(clientX, clientY, isTouch) {
+  function endGesture(clientX, clientY, isTouch, cancelled = false) {
     if (Date.now() < _readerSuppressClickUntil) {
       if (shieldTimer) clearTimeout(shieldTimer);
       shieldTimer = setTimeout(releaseEditorShield, 100);
@@ -4668,50 +5374,113 @@ export function bindMushafTouchGestures() {
       releaseEditorShield();
     }
     if (!tracking) return;
+    const wasHorizontalDrag = dragAxis === 'x';
+    const wasMoved = moved;
+    const finalDx = isTouch ? (clientX - startX) : currentDx;
+    const lastMoveAge = Date.now() - lastT;
+    const finalVx = vx;
     tracking = false;
+    dragAxis = null;
     clearLongPress();
-    const dx = clientX - startX;
-    const dy = clientY - startY;
-    if (isTouch && readerPage && !listenerSession.active && Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.6) {
-      _readerSuppressClickUntil = Date.now() + 450;
-      navigateReaderPage(dx > 0 ? 1 : -1);
+
+    if (wasHorizontalDrag) {
+      // Suppress synthetic tap/click for ~180ms after any horizontal drag past tap slop
+      _readerSuppressClickUntil = Date.now() + 200;
+      if (cancelled || !readerPage || !track || !viewport) {
+        snapCarouselBack();
+        return;
+      }
+      const vw = viewport.clientWidth || window.innerWidth || 360;
+      const absDx = Math.abs(finalDx);
+      const isFlick = lastMoveAge < 110 && Math.abs(finalVx) > 0.35 && Math.sign(finalVx) === Math.sign(finalDx) && absDx > 16;
+      const shouldCommit = (absDx > vw * 0.22) || isFlick;
+      const delta = finalDx > 0 ? 1 : -1;
+      if (shouldCommit && clampCarouselDelta(readerPage, delta) !== 0) {
+        commitCarouselTurn(delta, { fromListener: Boolean(listenerSession && listenerSession.active), inSessionTurn: true });
+      } else {
+        snapCarouselBack();
+      }
       return;
     }
-    if (moved) {
-      _readerSuppressClickUntil = Date.now() + 250;
+
+    if (wasMoved) {
+      _readerSuppressClickUntil = Date.now() + 180;
     }
   }
 
+  // If a Tajweed explanation tooltip is open with backdrop, starting a horizontal swipe dismisses it cleanly
+  // and hands off immediately to the post-drag click guard so swiping never leaves a floating tooltip behind
+  if (sheetBackdrop) {
+    let bdStartX = 0, bdStartY = 0, bdActive = false;
+    sheetBackdrop.addEventListener('touchstart', (e) => {
+      if (!readerActiveTjRule || e.touches.length !== 1) { bdActive = false; return; }
+      bdStartX = e.touches[0].clientX;
+      bdStartY = e.touches[0].clientY;
+      bdActive = true;
+    }, { passive: true });
+    sheetBackdrop.addEventListener('touchmove', (e) => {
+      if (!bdActive || !readerActiveTjRule || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - bdStartX;
+      const dy = e.touches[0].clientY - bdStartY;
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        bdActive = false;
+        _readerSuppressClickUntil = Date.now() + 240;
+        closeTajweedExplain();
+      }
+    }, { passive: true });
+    sheetBackdrop.addEventListener('touchend', () => { bdActive = false; }, { passive: true });
+    sheetBackdrop.addEventListener('touchcancel', () => { bdActive = false; }, { passive: true });
+  }
+
+  // Capture-phase post-drag click guard so swiping never triggers ayah/mask/tajweed clicks
+  body.addEventListener('click', (e) => {
+    if (Date.now() < _readerSuppressClickUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
   body.addEventListener('touchstart', (e) => {
-    if (e.touches.length !== 1) { clearLongPress(); tracking = false; return; }
-    startGesture(e.touches[0].clientX, e.touches[0].clientY, e.target);
+    if (e.touches.length !== 1) {
+      clearLongPress();
+      if (dragAxis === 'x') snapCarouselBack();
+      tracking = false;
+      dragAxis = null;
+      return;
+    }
+    startGesture(e.touches[0].clientX, e.touches[0].clientY, e.target, true);
   }, { passive: true });
   body.addEventListener('touchmove', (e) => {
     if (!tracking || e.touches.length !== 1) return;
-    moveGesture(e.touches[0].clientX, e.touches[0].clientY);
-  }, { passive: true });
+    moveGesture(e.touches[0].clientX, e.touches[0].clientY, e);
+  }, { passive: false });
   body.addEventListener('touchend', (e) => {
     if (!e.changedTouches.length) return;
-    endGesture(e.changedTouches[0].clientX, e.changedTouches[0].clientY, true);
+    endGesture(e.changedTouches[0].clientX, e.changedTouches[0].clientY, true, false);
   }, { passive: true });
-  body.addEventListener('touchcancel', () => { tracking = false; clearLongPress(); releaseEditorShield(); }, { passive: true });
+  body.addEventListener('touchcancel', (e) => {
+    const t = e.changedTouches?.[0];
+    endGesture(t ? t.clientX : startX, t ? t.clientY : startY, true, true);
+    releaseEditorShield();
+  }, { passive: true });
 
   // Pointer/mouse long-press support for desktop DevTools mobile emulation & touchscreens
   body.addEventListener('mousedown', (e) => {
     if (e.button !== 0 || isDesktopDrawerMode()) return;
-    startGesture(e.clientX, e.clientY, e.target);
+    startGesture(e.clientX, e.clientY, e.target, false);
   });
   body.addEventListener('mousemove', (e) => {
     if (!tracking || isDesktopDrawerMode()) return;
-    moveGesture(e.clientX, e.clientY);
+    moveGesture(e.clientX, e.clientY, e);
   });
   body.addEventListener('mouseup', (e) => {
     if (!tracking || isDesktopDrawerMode()) return;
-    endGesture(e.clientX, e.clientY, false);
+    endGesture(e.clientX, e.clientY, false, false);
   });
 
   // Suppress native Android/iOS Copy/Select/Touch-to-Search callout on Mushaf & non-input Ayah Editor chrome
-  sheet.addEventListener('contextmenu', (e) => {
+  const ctxTarget = viewport || getMushafSheetEl('curr') || body;
+  ctxTarget.addEventListener('contextmenu', (e) => {
     if (!isDesktopDrawerMode() && !listenerSession.active) e.preventDefault();
   });
   if (editorBox) {
@@ -4743,7 +5512,7 @@ export function bindDrawerAndViewportListeners() {
   const onFontsSettled = () => {
     mushafFitCache.clear();
     if (readerPage && getActiveTabName() === 'mushaf') {
-      fitMushafToViewport(true);
+      invalidateMushafNeighbors(true);
     }
   };
   if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
@@ -4781,7 +5550,7 @@ export function bindDrawerAndViewportListeners() {
         refreshViewportMetricsCache();
         syncMushafDrawerA11y();
         syncMobileFloatingHud();
-        fitMushafToViewport(true);
+        invalidateMushafNeighbors(true);
       });
     }
   }
@@ -4793,7 +5562,7 @@ export function bindDrawerAndViewportListeners() {
       _fitResizeTimer = setTimeout(() => {
         refreshViewportMetricsCache();
         syncMobileFloatingHud();
-        fitMushafToViewport(true);
+        invalidateMushafNeighbors(true);
       }, 90);
     };
     window.addEventListener('resize', onVpChange, { passive: true });
@@ -4889,7 +5658,7 @@ function buildQcfFontManagerHtml({ active, done, total, bytes, errorMsg }) {
         <div class="qcf-font-progress-fill" style="width:${prog.pct}%"></div>
       </div>
       <div class="qcf-offline-actions">
-        <button type="button" class="btn btn-outline btn-sm" id="qcfPauseDownloadBtn" onclick="cancelQcfFontsDownload()">إيقاف مؤقت</button>
+        <button type="button" class="btn btn-outline btn-sm qcf-pause-download-btn" onclick="cancelQcfFontsDownload()">إيقاف مؤقت</button>
       </div>
     `;
   }
@@ -4910,8 +5679,8 @@ function buildQcfFontManagerHtml({ active, done, total, bytes, errorMsg }) {
     ` : ''}
     ${errorMsg ? `<div class="qcf-offline-error" role="alert">${escapeHtml(errorMsg)}</div>` : ''}
     <div class="qcf-offline-actions">
-      ${!isComplete ? `<button type="button" class="btn btn-primary btn-sm" id="qcfDownloadAllBtn" onclick="downloadAllQcfFonts()">${prog.actionLabel}</button>` : ''}
-      ${prog.done > 0 ? `<button type="button" class="${clearBtnCls}" id="qcfClearFontsBtn" onclick="clearAllQcfFonts()">${clearBtnLabel}</button>` : ''}
+      ${!isComplete ? `<button type="button" class="btn btn-primary btn-sm qcf-download-all-btn" onclick="downloadAllQcfFonts()">${prog.actionLabel}</button>` : ''}
+      ${prog.done > 0 ? `<button type="button" class="${clearBtnCls} qcf-clear-fonts-btn" onclick="clearAllQcfFonts()">${clearBtnLabel}</button>` : ''}
     </div>
   `;
 }

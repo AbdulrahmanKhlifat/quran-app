@@ -98,12 +98,13 @@ import {
   adjustReaderFont, applyAudioTurnedPage, bundledMushafPages, cancelListenerMode,
   cancelQcfFontsDownload, clearAllQcfFonts, clearMobileReaderTray, clearMutLinkTwin,
   closeAyahEditor, closeListenerSummary, closeMobileReaderTray, closeMushafDrawer,
-  closeReaderMutSheet, closeReaderSheets, closeReaderToolsSheet, closeTafsirModal, continueLastRead, copyReaderAyah,
+  closeReaderMutSheet, closeReaderSheets, closeReaderToolsSheet, closeTafsirModal, commitCarouselTurn, continueLastRead, copyReaderAyah,
   downloadAllQcfFonts, fetchQuranPage, finishListenerSession,
   finishMultiPageListenerSession, fitMushafToViewport, getListenerCounts, handleReaderAyahClick,
   initMushafModule, isMushafDrawerVisible, jumpToAyah, jumpToReadingRibbon, listenerSession, loadBundledMushaf,
   loadMutComparePage, markBookmarkFixed, mushafDrawerOpen, mushafFocusMode, mushafMode,
   navigateListenerPage, navigateReaderPage, onMobileLocationPillClick, onMutLinkSearchInput,
+  onTajweedModeOrFilterChanged, onThemeChangedForMushaf,
   openDrawerAndFocusSearch, openListenerSummary, openMushafDrawer, openPageReader,
   openReaderMutCompareFromEditor, openReaderMutSheet, pickBookmarkReason, pickMutLinkManual, pickMutLinkTwin,
   pickTajweedSubtype, prewarmAyahEditor, readerAyahs, readerMaskMode, readerMobileTray,
@@ -235,7 +236,8 @@ initUiModule({
   renderTajweedExplain,
   handleReaderAyahClick,
   navigateReaderPage,
-  toggleReaderMask
+  toggleReaderMask,
+  onThemeChanged: onThemeChangedForMushaf
 });
 
 initTajweedModule({
@@ -244,6 +246,7 @@ initTajweedModule({
   getReaderMaskMode: () => readerMaskMode,
   isListenerActive: () => Boolean(listenerSession && listenerSession.active),
   renderReaderSheet,
+  onTajweedModeOrFilterChanged,
   syncReaderSheetBackdrop,
   closeAyahEditor,
   syncAudioBarUI,
@@ -412,7 +415,7 @@ if (typeof window !== 'undefined') {
     closeDailyQuoteModal, closeFullMapModal, closeGuideModal, closeInstallHelp, closeListenerSummary, closeLivingStepSheet,
     closeMobileReaderTray, closeMoreSheet, closeMushafDrawer, closeQuickFill, closeRadarDiffModal, closeReaderMutSheet, closeReaderSheets,
     closeReaderToolsSheet, closeReadingWirdSettings, closeReviewSettingsSheet, closeShareCardModal, closeTadabburHistorySheet, closeTafsirModal, closeTajweedExplain,
-    closeUnitModal, commitPreviewMutashabihat, completeKahfFriday, completeLivingAyah, completeTodayReadingWird, continueLastRead, copyAnalysisReport, copyAppLink,
+    closeUnitModal, commitCarouselTurn, commitPreviewMutashabihat, completeKahfFriday, completeLivingAyah, completeTodayReadingWird, continueLastRead, copyAnalysisReport, copyAppLink,
     copyReaderAyah, cycleAudioSpeed, cycleDailyQuote, cycleRadarScope, cycleTadabburMoodVerse, deleteMut,
     deleteOfflineSurahAudio, dismissHint, dismissOnboardingBanner, downloadAllQcfFonts,
     downloadCurrentSurahAudio, downloadShareCard, editKhatmahPlan, endKahfSession, endKhatmahPlan, endReadingWirdSession, endWirdSession, enterDemoMode, exitDemoMode,
