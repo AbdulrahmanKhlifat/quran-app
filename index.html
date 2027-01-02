@@ -1247,6 +1247,29 @@
           </span>
           <span>بياناتك ومساحتك</span>
         </div>
+
+        <!-- Optional Full Offline QCF V2 Font Pack Card -->
+        <div class="card qcf-offline-card" id="qcfOfflineCard" role="region" aria-labelledby="qcfOfflineCardTitle">
+          <div class="qcf-offline-head">
+            <span class="more-row-icon-box" aria-hidden="true">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+              </svg>
+            </span>
+            <div class="qcf-offline-head-text">
+              <div class="qcf-offline-title" id="qcfOfflineCardTitle">خطوط المصحف أوفلاين (QCF V2)</div>
+              <div class="qcf-offline-sub">تحميل الـ 604 صفحات للعمل بنفس رسم مصحف المدينة بدون إنترنت (يُنصح بالواي فاي · ~35–45 ميجابايت)</div>
+            </div>
+          </div>
+          <div class="qcf-offline-body" id="qcfOfflineCardBody">
+            <div class="qcf-offline-status-row">
+              <span class="qcf-offline-status">محمّل: <b>0 / 604</b> صفحة</span>
+            </div>
+          </div>
+        </div>
+
         <div class="card more-group-card">
           <button type="button" class="more-nav-row" id="moreRowFonts" onclick="openMoreSheet('fonts')">
             <span class="more-row-icon-box" aria-hidden="true">
@@ -1461,7 +1484,7 @@
               <div class="more-about-name">أتقن</div>
               <div class="more-about-tagline">رفيقك في رحلة إتقان القرآن</div>
               <button type="button" class="more-version-pill" id="aboutVersionPill" onclick="checkForAppUpdates()"
-                title="اضغط للتحقق من وجود تحديثات">الإصدار 1.0.3</button>
+                title="اضغط للتحقق من وجود تحديثات">الإصدار 1.1.0</button>
             </div>
           </div>
 
@@ -1542,7 +1565,7 @@
         <div class="more-footer-verse" id="moreFooterVerse" aria-label="آية كريمة من سورة فاطر">
           <div class="more-footer-verse-text" id="moreFooterVerseText" lang="ar"></div>
           <div class="more-footer-verse-ref">سورة فاطر — ٣٢</div>
-          <div class="more-footer-version" id="moreFooterVersion">أتقن · الإصدار 1.0.3</div>
+          <div class="more-footer-version" id="moreFooterVersion">أتقن · الإصدار 1.1.0</div>
         </div>
       </div>
     </section>
@@ -2212,7 +2235,7 @@
             <div class="more-sheet-row" id="appUpdateRow">
               <div class="more-sheet-row-info">
                 <div class="more-sheet-row-title">إصدار التطبيق</div>
-                <span class="tag" id="appVersionBadge" dir="ltr">1.0.3</span>
+                <span class="tag" id="appVersionBadge" dir="ltr">1.1.0</span>
               </div>
               <button type="button" class="btn btn-outline btn-sm" id="checkUpdatesBtn"
                 onclick="checkForAppUpdates()">التحقق من وجود تحديثات</button>

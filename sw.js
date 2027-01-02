@@ -1,4 +1,4 @@
-const APP_VERSION = '1.0.3';
+const APP_VERSION = '1.1.0';
 const APP_CACHE = `atqin-app-${APP_VERSION}`;
 const STATIC_MEDIA_CACHE = 'atqin-media-v1';
 const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
@@ -161,7 +161,8 @@ self.addEventListener('fetch', (event) => {
         cache.match(url.href, { ignoreSearch: true }).then((cached) => {
           if (cached) return cached;
           return fetch(url.href, { mode: 'cors', credentials: 'omit' }).then((res) => {
-            if (res && res.status === 200 && res.type !== 'opaque') {
+            const ct = String(res?.headers?.get?.('content-type') || '').toLowerCase();
+            if (res && res.status === 200 && res.type !== 'opaque' && !ct.includes('text/html') && !ct.includes('application/json')) {
               cache.put(url.href, res.clone());
             }
             return res;

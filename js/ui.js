@@ -549,6 +549,8 @@ export function switchTab(tab, skipScroll = false, preserveReturn = false) {
       uiDeps.refreshReportPreview();
       uiDeps.renderOfflineAudioManager();
       dirtyTabs.backup = false;
+    } else {
+      uiDeps.renderQcfFontManager?.();
     }
     uiDeps.hydrateMoreFooterVerse?.();
   }

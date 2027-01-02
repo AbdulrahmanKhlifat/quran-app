@@ -9209,3 +9209,111 @@ input[type="search"]::-webkit-search-decoration {
   -webkit-appearance: none;
   appearance: none;
 }
+
+/* Tab 5 («المزيد») Optional Full Offline QCF V2 Font Pack Card */
+.qcf-offline-card {
+  padding: 14px 15px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.qcf-offline-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+.qcf-offline-head-text {
+  min-width: 0;
+  flex: 1;
+}
+.qcf-offline-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.35;
+}
+.qcf-offline-sub {
+  font-size: 0.77rem;
+  color: var(--muted);
+  line-height: 1.5;
+  margin-top: 2px;
+}
+.qcf-offline-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.qcf-offline-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.qcf-offline-status {
+  font-size: 0.82rem;
+  color: var(--text);
+  font-weight: 600;
+}
+.qcf-offline-pct {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+.qcf-offline-done-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: var(--primary-soft, rgba(16, 118, 84, 0.12));
+  color: var(--primary);
+}
+.qcf-offline-error {
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: var(--danger, #b91c1c);
+  background: rgba(185, 28, 28, 0.08);
+  border: 1px solid rgba(185, 28, 28, 0.18);
+  border-radius: 10px;
+  padding: 7px 10px;
+  line-height: 1.45;
+}
+.qcf-offline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+.qcf-offline-actions .btn {
+  touch-action: manipulation;
+}
+.btn-danger-outline {
+  color: var(--danger, #b91c1c);
+  border-color: rgba(185, 28, 28, 0.32);
+}
+.btn-danger-outline:hover {
+  background: rgba(185, 28, 28, 0.07);
+}
+[data-theme="dark"] .qcf-offline-done-badge {
+  background: rgba(60, 196, 144, 0.16);
+  color: #6ce3b2;
+}
+[data-theme="dark"] .qcf-offline-error {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.28);
+}
+[data-theme="dark"] .btn-danger-outline {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+@media (prefers-reduced-motion: reduce) {
+  .qcf-font-progress-fill {
+    transition: none !important;
+  }
+}

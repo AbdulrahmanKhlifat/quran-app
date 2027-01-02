@@ -197,6 +197,7 @@ initUiModule({
   renderMyMutashabihat,
   refreshReportPreview,
   hydrateMoreFooterVerse,
+  renderQcfFontManager,
   renderOfflineAudioManager: () => {
     renderOfflineAudioManager();
     renderQcfFontManager();

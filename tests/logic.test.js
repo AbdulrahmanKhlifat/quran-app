@@ -2664,8 +2664,8 @@ test('Release 1.0.1 QA fixes: Auto-Fit safety valve, jump isolation, update cach
   assert.equal((indexHtml.match(/سورة فاطر — ٣٢/g) || []).length, 2, 'Both #appSplash and #moreFooterVerse must use سورة فاطر — ٣٢');
   assert.ok(indexHtml.includes('id="mutSearch"') && indexHtml.includes('placeholder="ابحث..."'), '#mutSearch placeholder must be shortened for 360px');
   assert.ok(cssSrc.includes('::-webkit-search-cancel-button'), 'Native search cancel button must be hidden in CSS');
-  assert.ok(swSrc.includes("const APP_VERSION = '1.0.3';"), 'sw.js APP_VERSION must be 1.0.3');
-  assert.ok(indexHtml.includes('الإصدار 1.0.3') && indexHtml.includes('id="appVersionBadge" dir="ltr">1.0.3<'), 'index.html version badges must be 1.0.3');
+  assert.ok(swSrc.includes("const APP_VERSION = '1.1.0';"), 'sw.js APP_VERSION must be 1.1.0');
+  assert.ok(indexHtml.includes('الإصدار 1.1.0') && indexHtml.includes('id="appVersionBadge" dir="ltr">1.1.0<'), 'index.html version badges must be 1.1.0');
 });
 
 test('Release 1.0.2 data/diff integrity: Hamza distinction, Uthmani rasm equivalence & unified QCF V2 ayah-to-page navigation', () => {
@@ -2771,4 +2771,138 @@ test('Release 1.0.3 offline 15-line UthmanicHafs fallback: strict nowrap, tighte
   assert.ok(mushafSrc.includes('lnEl.scrollWidth > lnEl.clientWidth + 0.5'), '15-line Auto-Fit must use 0.5px horizontal overflow tolerance');
   assert.ok(mushafSrc.includes("document.fonts.addEventListener('loadingdone'"), 'Mushaf must re-fit when UthmanicHafs finishes loading after initial paint');
   assert.ok(mushafSrc.includes("document.fonts.load(\"1em 'KFGQPC Uthmanic Script HAFS'\")"), '15-line fallback must explicitly trigger re-fit if UthmanicHafs loads asynchronously');
+});
+
+test('Release 1.1.0 smart QCF V2 prefetch & Tab 5 offline font pack: window clamping, cache skip, progress/resume & isolated cache delete', async () => {
+  const root = path.join(__dirname, '..');
+  const htmlSrc = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
+  const swSrc = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+
+  // 1. Tab 5 card markup, copy, reduced-motion & SW version checks
+  assert.ok(htmlSrc.includes('id="qcfOfflineCard"') && htmlSrc.includes('id="qcfOfflineCardBody"'), 'Tab 5 QCF offline card missing');
+  assert.ok(htmlSrc.includes('خطوط المصحف أوفلاين (QCF V2)'), 'Tab 5 QCF card title missing');
+  assert.ok(htmlSrc.includes('تحميل الـ 604 صفحات للعمل بنفس رسم مصحف المدينة بدون إنترنت'), 'Tab 5 QCF card subtitle missing');
+  assert.ok(cssSrc.includes('.qcf-offline-card') && cssSrc.includes('@media (prefers-reduced-motion: reduce)'), 'QCF offline card & reduced-motion CSS missing');
+  assert.ok(swSrc.includes("const APP_VERSION = '1.1.0';") && swSrc.includes("const QCF_FONT_CACHE = 'atqin-qcf-v2-fonts-v1';"), 'SW version/cache constants missing');
+
+  // 2. Behavioral unit tests with mock Cache API & fetch
+  const cacheStores = new Map();
+  const makeCache = (name) => {
+    if (!cacheStores.has(name)) cacheStores.set(name, new Map());
+    const store = cacheStores.get(name);
+    return {
+      async keys() { return Array.from(store.keys()).map((url) => ({ url })); },
+      async match(req) {
+        const u = typeof req === 'string' ? req : req?.url;
+        return store.get(u) || undefined;
+      },
+      async put(req, res) {
+        const u = typeof req === 'string' ? req : req?.url;
+        store.set(u, res);
+      }
+    };
+  };
+  const mockCaches = {
+    async open(name) { return makeCache(name); },
+    async delete(name) { return cacheStores.delete(name); },
+    async keys() { return Array.from(cacheStores.keys()); }
+  };
+
+  // Pre-seed pages 1..5 in QCF_FONT_CACHE + audio entry in AUDIO_OFFLINE_CACHE
+  const dummyFontBuf = new Uint8Array(128).fill(77).buffer;
+  const makeFontRes = () => ({
+    ok: true,
+    status: 200,
+    type: 'cors',
+    headers: { get: (k) => k.toLowerCase() === 'content-length' ? '128' : (k.toLowerCase() === 'content-type' ? 'font/woff2' : null) },
+    async arrayBuffer() { return dummyFontBuf.slice(0); }
+  });
+  const qcfStore = await mockCaches.open('atqin-qcf-v2-fonts-v1');
+  for (const p of [1, 2, 3, 4, 5]) {
+    await qcfStore.put(`https://verses.quran.foundation/fonts/quran/hafs/v2/woff2/p${p}.woff2`, makeFontRes());
+  }
+  const audioStore = await mockCaches.open('atqin-audio-offline-v1');
+  await audioStore.put('https://example.com/surah-11.mp3', { ok: true, status: 200 });
+
+  const fetchedUrls = [];
+  const mockFetch = async (url) => {
+    fetchedUrls.push(String(url));
+    return makeFontRes();
+  };
+
+  const { run, runAsync } = loadApp(
+    { miqyas_hifz_v3: JSON.stringify({ pages: { 1: { status: 'mastered', note: 'keep me', lastReviewed: '2027-01-01' } } }) },
+    { caches: mockCaches, fetch: mockFetch, Response: function (buf, init) {
+      return {
+        ok: true,
+        status: init?.status || 200,
+        type: 'cors',
+        headers: { get: (k) => init?.headers?.[k] || init?.headers?.[k.toLowerCase()] || init?.headers?.['Content-Length'] && k.toLowerCase() === 'content-length' ? init.headers['Content-Length'] : null },
+        async arrayBuffer() { return buf; }
+      };
+    } }
+  );
+
+  // 2a. Prefetch window clamping [p-2, p-1, p+1, p+2, p+3] strictly within 1..604 excluding p
+  const winRes = run(`({
+    p1: computeQcfPrefetchWindow(1).slice().sort((a,b) => a-b),
+    p2: computeQcfPrefetchWindow(2).slice().sort((a,b) => a-b),
+    p578: computeQcfPrefetchWindow(578).slice().sort((a,b) => a-b),
+    p603: computeQcfPrefetchWindow(603).slice().sort((a,b) => a-b),
+    p604: computeQcfPrefetchWindow(604).slice().sort((a,b) => a-b),
+    bad: computeQcfPrefetchWindow(0)
+  })`);
+  assert.deepEqual(winRes.p1, [2, 3, 4], 'p=1 window must clamp cleanly to [2,3,4]');
+  assert.deepEqual(winRes.p2, [1, 3, 4, 5], 'p=2 window must clamp cleanly to [1,3,4,5]');
+  assert.deepEqual(winRes.p578, [576, 577, 579, 580, 581], 'p=578 window must be [p-2,p-1,p+1,p+2,p+3]');
+  assert.deepEqual(winRes.p603, [601, 602, 604], 'p=603 window must clamp cleanly to [601,602,604]');
+  assert.deepEqual(winRes.p604, [602, 603], 'p=604 window must clamp cleanly to [602,603]');
+  assert.deepEqual(winRes.bad, [], 'Invalid page must return empty prefetch window');
+
+  // 2b. Progress/resume counting & button label states + response validator
+  const progRes = run(`({
+    empty: computeQcfDownloadProgress(0, 604),
+    partial: computeQcfDownloadProgress(120, 604),
+    full: computeQcfDownloadProgress(604, 604),
+    urlWoff2: getQcfV2FontUrl(578, 'woff2'),
+    urlTtf: getQcfV2FontUrl(578, 'ttf'),
+    extractedWoff2: extractQcfPageFromUrl(getQcfV2FontUrl(578, 'woff2')),
+    extractedTtf: extractQcfPageFromUrl(getQcfV2FontUrl(578, 'ttf')),
+    validFont: isValidQcfFontResponse({ ok: true, status: 200, type: 'cors', headers: { get: () => 'font/woff2' } }),
+    rejectHtml: isValidQcfFontResponse({ ok: true, status: 200, type: 'cors', headers: { get: () => 'text/html; charset=utf-8' } }),
+    reject404: isValidQcfFontResponse({ ok: false, status: 404, type: 'cors', headers: { get: () => 'font/woff2' } })
+  })`);
+  assert.equal(progRes.empty.actionLabel, 'تحميل الكل أوفلاين');
+  assert.equal(progRes.partial.actionLabel, 'استكمال التحميل');
+  assert.equal(progRes.partial.pct, 20);
+  assert.equal(progRes.full.state, 'complete');
+  assert.equal(progRes.full.pct, 100);
+  assert.equal(progRes.extractedWoff2, 578);
+  assert.equal(progRes.extractedTtf, 578);
+  assert.equal(progRes.validFont, true);
+  assert.equal(progRes.rejectHtml, false);
+  assert.equal(progRes.reject404, false);
+
+  // 2c. Cached page stats & skipping already-cached pages during downloadAllQcfFonts()
+  const statsBefore = await runAsync(`getCachedQcfFontStats()`);
+  assert.equal(statsBefore.count, 5, 'Should count the 5 pre-cached pages');
+  assert.equal(statsBefore.bytes, 5 * 128, 'Should sum Content-Length bytes accurately');
+
+  fetchedUrls.length = 0;
+  await runAsync(`downloadAllQcfFonts()`);
+  // Should skip pages 1..5 and fetch ONLY the remaining 599 pages!
+  assert.equal(fetchedUrls.length, 599, 'Resume must strictly skip already-cached pages (599 fetched, 5 skipped)');
+  assert.ok(!fetchedUrls.some((u) => /\/p[1-5]\.woff2$/.test(u)), 'Pages 1..5 must never be re-fetched');
+  const countAfter = await runAsync(`countCachedQcfFonts()`);
+  assert.equal(countAfter, 604, 'All 604 pages must be cached after completion');
+
+  // 2d. clearAllQcfFonts(true) clears ONLY atqin-qcf-v2-fonts-v1, preserving audio cache & localStorage state
+  await runAsync(`clearAllQcfFonts(true)`);
+  const countAfterClear = await runAsync(`countCachedQcfFonts()`);
+  assert.equal(countAfterClear, 0, 'QCF font cache must be empty after clearAllQcfFonts(true)');
+  assert.equal(cacheStores.has('atqin-audio-offline-v1'), true, 'Offline audio cache must remain intact');
+  assert.equal(cacheStores.get('atqin-audio-offline-v1').size, 1, 'Offline audio entries must remain intact');
+  const savedAfterClear = run(`JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')`);
+  assert.equal(savedAfterClear.pages?.[1]?.note, 'keep me', 'User localStorage state must remain 100% intact');
 });

@@ -1024,12 +1024,265 @@ function registerQcfFontFace(pageNum, face) {
   }
 }
 
+export function getQcfV2FontUrl(pageNum, format = 'woff2') {
+  const p = Number(pageNum);
+  if (!isPageNumber(p)) return '';
+  return format === 'ttf' ? `${QCF_V2_TTF_CDN}/p${p}.ttf` : `${QCF_V2_FONT_CDN}/p${p}.woff2`;
+}
+
+export function extractQcfPageFromUrl(url) {
+  const m = /\/fonts\/quran\/hafs\/v2\/(?:woff2\/p(\d+)\.woff2|ttf\/p(\d+)\.ttf)(?:$|[?#])/i.exec(String(url || ''));
+  if (!m) return null;
+  const p = Number(m[1] || m[2]);
+  return isPageNumber(p) ? p : null;
+}
+
+export function isValidQcfFontResponse(res) {
+  if (!res || !res.ok || res.status !== 200 || res.type === 'opaque') return false;
+  const ct = String(res.headers?.get?.('content-type') || '').toLowerCase();
+  if (ct.includes('text/html') || ct.includes('application/json') || ct.includes('text/plain')) return false;
+  return true;
+}
+
+function isLikelyHtmlBuffer(buf) {
+  if (!buf || buf.byteLength < 16) return true;
+  const bytes = new Uint8Array(buf, 0, Math.min(32, buf.byteLength));
+  let head = '';
+  for (let i = 0; i < bytes.length; i++) {
+    const b = bytes[i];
+    if (b >= 32 && b < 127) head += String.fromCharCode(b);
+  }
+  const trimmed = head.trim().toLowerCase();
+  return trimmed.startsWith('<!doc') || trimmed.startsWith('<html') || trimmed.startsWith('<head') || trimmed.startsWith('<?xml');
+}
+
+export function computeQcfPrefetchWindow(pageNum) {
+  const p = Number(pageNum);
+  if (!isPageNumber(p)) return [];
+  // Nearby pages [p-2, p-1, p+1, p+2, p+3] clamped to 1..604, prioritized forward-first
+  const priorityOffsets = [1, -1, 2, 3, -2];
+  const out = [];
+  const seen = new Set([p]);
+  for (let i = 0; i < priorityOffsets.length; i++) {
+    const cand = p + priorityOffsets[i];
+    if (cand >= 1 && cand <= 604 && !seen.has(cand)) {
+      seen.add(cand);
+      out.push(cand);
+    }
+  }
+  return out;
+}
+
+export async function getCachedQcfPageSet() {
+  const set = new Set();
+  if (typeof caches === 'undefined') return set;
+  try {
+    if (typeof caches.has === 'function' && !(await caches.has(QCF_FONT_CACHE))) return set;
+    const cache = await caches.open(QCF_FONT_CACHE);
+    const keys = await cache.keys();
+    for (let i = 0; i < keys.length; i++) {
+      const p = extractQcfPageFromUrl(keys[i]?.url);
+      if (p) set.add(p);
+    }
+  } catch { }
+  return set;
+}
+
+async function fetchAndCacheQcfFontUrl(url, { signal, retries = 2, cache = null, format = 'woff2' } = {}) {
+  if (typeof fetch !== 'function' || !url) return null;
+  let lastErr = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    if (signal?.aborted) {
+      const abortErr = new Error('Aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+    try {
+      const opts = { mode: 'cors', credentials: 'omit' };
+      if (signal) opts.signal = signal;
+      const res = await fetch(url, opts);
+      if (!isValidQcfFontResponse(res)) {
+        lastErr = new Error(`HTTP ${res?.status || 0}`);
+        if (res && res.status >= 400 && res.status < 500 && res.status !== 429) return null;
+        throw lastErr;
+      }
+      const buf = await res.arrayBuffer();
+      if (!buf || buf.byteLength < 64 || isLikelyHtmlBuffer(buf)) return null;
+      const ct = res.headers?.get?.('content-type') || (format === 'ttf' ? 'font/ttf' : 'font/woff2');
+      if (cache && typeof Response === 'function') {
+        const toStore = new Response(buf.slice(0), {
+          status: 200,
+          headers: {
+            'Content-Type': ct,
+            'Content-Length': String(buf.byteLength)
+          }
+        });
+        await cache.put(url, toStore);
+      }
+      return { buf, bytes: buf.byteLength, url };
+    } catch (err) {
+      if (err && (err.name === 'AbortError' || err.name === 'QuotaExceededError')) throw err;
+      lastErr = err;
+      if (attempt < retries) {
+        const delay = attempt === 0 ? 300 : 750;
+        await new Promise((r) => setTimeout(r, delay));
+      }
+    }
+  }
+  return null;
+}
+
+async function fetchAndCacheQcfPageFont(pageNum, { signal, retries = 2, cache = null } = {}) {
+  const p = Number(pageNum);
+  if (!isPageNumber(p)) return null;
+  const woff2Url = getQcfV2FontUrl(p, 'woff2');
+  const gotWoff2 = await fetchAndCacheQcfFontUrl(woff2Url, { signal, retries, cache, format: 'woff2' });
+  if (gotWoff2) return gotWoff2;
+  const ttfUrl = getQcfV2FontUrl(p, 'ttf');
+  return fetchAndCacheQcfFontUrl(ttfUrl, { signal, retries: Math.min(1, retries), cache, format: 'ttf' });
+}
+
+let _qcfPrefetchGen = 0;
+let _qcfPrefetchTargetPage = null;
+let _qcfPrefetchTimer = null;
+let _qcfPrefetchIdleId = null;
+let _qcfPrefetchAbort = null;
+
+export function cancelQcfSmartPrefetch() {
+  _qcfPrefetchGen++;
+  _qcfPrefetchTargetPage = null;
+  if (_qcfPrefetchTimer) {
+    clearTimeout(_qcfPrefetchTimer);
+    _qcfPrefetchTimer = null;
+  }
+  if (_qcfPrefetchIdleId != null) {
+    try {
+      if (typeof cancelIdleCallback === 'function') cancelIdleCallback(_qcfPrefetchIdleId);
+      else clearTimeout(_qcfPrefetchIdleId);
+    } catch { }
+    _qcfPrefetchIdleId = null;
+  }
+  if (_qcfPrefetchAbort) {
+    try { _qcfPrefetchAbort.abort(); } catch { }
+    _qcfPrefetchAbort = null;
+  }
+}
+
+export function scheduleQcfSmartPrefetch(pageNum) {
+  const p = Number(pageNum);
+  // If already scheduled or running for this exact page, avoid needlessly cancelling & restarting it
+  if (isPageNumber(p) && _qcfPrefetchTargetPage === p && (_qcfPrefetchTimer || _qcfPrefetchIdleId != null || _qcfPrefetchAbort)) {
+    return;
+  }
+  cancelQcfSmartPrefetch();
+  if (!isPageNumber(p) || readerTajweedMode) return;
+  if (qcfBulkDownload && qcfBulkDownload.active) return;
+  if (typeof navigator !== 'undefined') {
+    if (navigator.onLine === false) return;
+    if (navigator.connection && navigator.connection.saveData) return;
+  }
+  if (typeof fetch !== 'function' || typeof caches === 'undefined') return;
+
+  _qcfPrefetchTargetPage = p;
+  const gen = _qcfPrefetchGen;
+  const candidates = computeQcfPrefetchWindow(p);
+  if (!candidates.length) {
+    _qcfPrefetchTargetPage = null;
+    return;
+  }
+
+  const runPrefetch = async () => {
+    _qcfPrefetchIdleId = null;
+    if (gen !== _qcfPrefetchGen || readerPage !== p || readerTajweedMode) return;
+    if (qcfBulkDownload && qcfBulkDownload.active) return;
+    if (typeof navigator !== 'undefined' && (navigator.onLine === false || navigator.connection?.saveData)) return;
+
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    _qcfPrefetchAbort = controller;
+
+    try {
+      const cache = await caches.open(QCF_FONT_CACHE);
+      if (gen !== _qcfPrefetchGen) return;
+      const cachedSet = await getCachedQcfPageSet();
+      if (gen !== _qcfPrefetchGen) return;
+
+      const missing = candidates.filter((cp) => !cachedSet.has(cp) && !loadingQcfPageFonts.has(cp));
+      if (!missing.length) return;
+
+      let idx = 0;
+      const MAX_CONCURRENCY = 2;
+      const worker = async () => {
+        while (gen === _qcfPrefetchGen && !controller?.signal?.aborted) {
+          if (typeof navigator !== 'undefined' && (navigator.onLine === false || navigator.connection?.saveData)) return;
+          if (qcfBulkDownload && qcfBulkDownload.active) return;
+          const nextIdx = idx++;
+          if (nextIdx >= missing.length) return;
+          const targetP = missing[nextIdx];
+          try {
+            await fetchAndCacheQcfPageFont(targetP, {
+              signal: controller?.signal,
+              retries: 1,
+              cache
+            });
+          } catch {
+            // Silently ignore network/abort failures — zero error toasts or console noise
+          }
+        }
+      };
+
+      await Promise.all(Array.from({ length: Math.min(MAX_CONCURRENCY, missing.length) }, () => worker()));
+    } catch {
+      // Silently ignore
+    } finally {
+      if (_qcfPrefetchAbort === controller) _qcfPrefetchAbort = null;
+      if (_qcfPrefetchTargetPage === p) _qcfPrefetchTargetPage = null;
+    }
+  };
+
+  // Debounce slightly after page turn + schedule during idle so active page paint & Auto-Fit are never blocked
+  _qcfPrefetchTimer = setTimeout(() => {
+    _qcfPrefetchTimer = null;
+    if (gen !== _qcfPrefetchGen || readerPage !== p) return;
+    if (typeof requestIdleCallback === 'function') {
+      _qcfPrefetchIdleId = requestIdleCallback(() => { runPrefetch(); }, { timeout: 1200 });
+    } else {
+      _qcfPrefetchIdleId = setTimeout(() => { runPrefetch(); }, 60);
+    }
+  }, 240);
+}
+
 async function loadQcfFontFromBuffer(family, url) {
-  if (typeof fetch !== 'function') return null;
-  const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
-  if (!res || !res.ok) return null;
-  const buf = await res.arrayBuffer();
-  if (!buf || buf.byteLength < 1024) return null;
+  let buf = null;
+  // 1. Check persistent QCF_FONT_CACHE directly first (works 100% offline even before SW controls)
+  if (typeof caches !== 'undefined') {
+    try {
+      const cache = await caches.open(QCF_FONT_CACHE);
+      const cached = await cache.match(url, { ignoreSearch: true });
+      if (isValidQcfFontResponse(cached)) {
+        const b = await cached.arrayBuffer();
+        if (b && b.byteLength >= 64 && !isLikelyHtmlBuffer(b)) buf = b;
+      }
+    } catch { }
+  }
+  // 2. Network fallback with CORS + cache persistence on valid 200 font response
+  if (!buf) {
+    if (typeof fetch !== 'function') return null;
+    const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
+    if (!isValidQcfFontResponse(res)) return null;
+    const b = await res.arrayBuffer();
+    if (!b || b.byteLength < 64 || isLikelyHtmlBuffer(b)) return null;
+    buf = b;
+    if (typeof caches !== 'undefined' && typeof Response === 'function') {
+      try {
+        const cache = await caches.open(QCF_FONT_CACHE);
+        const ct = res.headers?.get?.('content-type') || (url.endsWith('.ttf') ? 'font/ttf' : 'font/woff2');
+        await cache.put(url, new Response(buf.slice(0), {
+          status: 200,
+          headers: { 'Content-Type': ct, 'Content-Length': String(buf.byteLength) }
+        }));
+      } catch { }
+    }
+  }
   const face = new FontFace(family, buf, { style: 'normal', weight: '400', display: 'swap' });
   await face.load();
   return face.status === 'loaded' ? face : null;
@@ -1041,12 +1294,7 @@ export async function ensureQcfPageFont(pageNum, prefetchNeighbors = true) {
 
   const scheduleNeighbors = () => {
     if (!prefetchNeighbors) return;
-    if (p < 604 && !loadedQcfPageFonts.has(p + 1) && !loadingQcfPageFonts.has(p + 1)) {
-      ensureQcfPageFont(p + 1, false).catch(() => false);
-    }
-    if (p > 1 && !loadedQcfPageFonts.has(p - 1) && !loadingQcfPageFonts.has(p - 1)) {
-      ensureQcfPageFont(p - 1, false).catch(() => false);
-    }
+    scheduleQcfSmartPrefetch(p);
   };
 
   if (loadedQcfPageFonts.has(p)) {
@@ -1067,8 +1315,8 @@ export async function ensureQcfPageFont(pageNum, prefetchNeighbors = true) {
   }
 
   const family = `QCF_V2_P${p}`;
-  const woff2Url = `${QCF_V2_FONT_CDN}/p${p}.woff2`;
-  const ttfUrl = `${QCF_V2_TTF_CDN}/p${p}.ttf`;
+  const woff2Url = getQcfV2FontUrl(p, 'woff2');
+  const ttfUrl = getQcfV2FontUrl(p, 'ttf');
 
   const prom = (async () => {
     try {
@@ -3543,6 +3791,7 @@ export function renderReaderSheet() {
         sheet.innerHTML = buildQcfV2SheetHtml(qcfLines, ayahMetaByKey, readerPage);
         fitMushafToViewport();
         applyActiveAyahJumpHighlightToDom(false);
+        scheduleQcfSmartPrefetch(readerPage);
         return;
       }
       // Font not yet loaded: render UthmanicHafs fallback immediately (zero tofu boxes!) and upgrade cleanly on load
@@ -4565,69 +4814,159 @@ export function bindDrawerAndViewportListeners() {
   }
 }
 
-// === OPTIONAL OFFLINE BULK QCF V1 FONT DOWNLOADER (TAB 5 «بياناتي») ===
-let qcfBulkDownload = null; // { active, done, total, failed, controller } | null
+// === OPTIONAL OFFLINE FULL 604-PAGE QCF V2 FONT PACK (TAB 5 «المزيد») ===
+let qcfBulkDownload = null; // { active, done, total, failed, bytes, controller, errorMsg } | null
+let _qcfClearConfirmArmed = false;
+let _qcfClearConfirmTimer = null;
 
-export async function countCachedQcfFonts() {
-  if (typeof caches === 'undefined') return 0;
+export function computeQcfDownloadProgress(done, total = 604) {
+  const safeTotal = Math.max(1, Number(total) || 604);
+  const safeDone = Math.max(0, Math.min(safeTotal, Math.floor(Number(done) || 0)));
+  const pct = Math.round((safeDone / safeTotal) * 100);
+  const stateLabel = safeDone >= safeTotal ? 'complete' : (safeDone > 0 ? 'partial' : 'empty');
+  const actionLabel = stateLabel === 'partial' ? 'استكمال التحميل' : 'تحميل الكل أوفلاين';
+  return { done: safeDone, total: safeTotal, pct, state: stateLabel, actionLabel };
+}
+
+export async function getCachedQcfFontStats() {
+  if (typeof caches === 'undefined') return { count: 0, bytes: 0, cachedPages: new Set() };
   try {
+    if (typeof caches.has === 'function' && !(await caches.has(QCF_FONT_CACHE))) {
+      return { count: 0, bytes: 0, cachedPages: new Set() };
+    }
     const cache = await caches.open(QCF_FONT_CACHE);
     const keys = await cache.keys();
-    let count = 0;
+    const pageReqByNum = new Map();
     for (let i = 0; i < keys.length; i++) {
-      if (/\/fonts\/quran\/hafs\/v2\/woff2\/p\d+\.woff2$/i.test(keys[i].url)) count++;
+      const p = extractQcfPageFromUrl(keys[i]?.url);
+      if (p && !pageReqByNum.has(p)) pageReqByNum.set(p, keys[i]);
     }
-    return Math.min(604, count);
+    let bytes = 0;
+    const reqs = Array.from(pageReqByNum.values());
+    // Fast non-blocking header scan (Content-Length) in small chunks
+    const CHUNK = 40;
+    for (let i = 0; i < reqs.length; i += CHUNK) {
+      const slice = reqs.slice(i, i + CHUNK);
+      const responses = await Promise.all(slice.map((req) => cache.match(req).catch(() => null)));
+      for (let j = 0; j < responses.length; j++) {
+        const cl = Number(responses[j]?.headers?.get?.('content-length') || 0);
+        if (cl > 0) bytes += cl;
+      }
+    }
+    return {
+      count: Math.min(604, pageReqByNum.size),
+      bytes,
+      cachedPages: new Set(pageReqByNum.keys())
+    };
   } catch {
-    return 0;
+    return { count: 0, bytes: 0, cachedPages: new Set() };
   }
 }
 
+export async function countCachedQcfFonts() {
+  const cachedPages = await getCachedQcfPageSet();
+  return Math.min(604, cachedPages.size);
+}
+
+function formatQcfBytesLabel(bytes) {
+  const b = Number(bytes) || 0;
+  if (b <= 0) return '';
+  const mb = b / 1048576;
+  return mb >= 1 ? ` · ~${mb.toFixed(1)} م.ب` : ` · ~${Math.max(1, Math.round(b / 1024))} ك.ب`;
+}
+
+function buildQcfFontManagerHtml({ active, done, total, bytes, errorMsg }) {
+  const prog = computeQcfDownloadProgress(done, total);
+  const sizeStr = formatQcfBytesLabel(bytes);
+
+  if (active) {
+    return `
+      <div class="qcf-offline-status-row">
+        <span class="qcf-offline-status">محمّل: <b>${prog.done} / ${prog.total}</b> صفحة${sizeStr}</span>
+        <span class="qcf-offline-pct" dir="ltr">${prog.pct}%</span>
+      </div>
+      <div class="qcf-font-progress-track" role="progressbar" aria-label="تقدم تحميل خطوط المصحف أوفلاين" aria-valuenow="${prog.pct}" aria-valuemin="0" aria-valuemax="100">
+        <div class="qcf-font-progress-fill" style="width:${prog.pct}%"></div>
+      </div>
+      <div class="qcf-offline-actions">
+        <button type="button" class="btn btn-outline btn-sm" id="qcfPauseDownloadBtn" onclick="cancelQcfFontsDownload()">إيقاف مؤقت</button>
+      </div>
+    `;
+  }
+
+  const isComplete = prog.state === 'complete';
+  const clearBtnLabel = _qcfClearConfirmArmed ? 'تأكيد الحذف؟' : 'حذف الخطوط المحفوظة';
+  const clearBtnCls = _qcfClearConfirmArmed ? 'btn btn-danger btn-sm' : 'btn btn-outline btn-sm btn-danger-outline';
+
+  return `
+    <div class="qcf-offline-status-row">
+      <span class="qcf-offline-status">محمّل: <b>${prog.done} / ${prog.total}</b> صفحة${sizeStr}</span>
+      ${isComplete ? `<span class="qcf-offline-done-badge">✓ مكتمل أوفلاين</span>` : (prog.done > 0 ? `<span class="qcf-offline-pct" dir="ltr">${prog.pct}%</span>` : '')}
+    </div>
+    ${prog.done > 0 && !isComplete ? `
+      <div class="qcf-font-progress-track" role="progressbar" aria-label="تقدم تحميل خطوط المصحف أوفلاين" aria-valuenow="${prog.pct}" aria-valuemin="0" aria-valuemax="100">
+        <div class="qcf-font-progress-fill" style="width:${prog.pct}%"></div>
+      </div>
+    ` : ''}
+    ${errorMsg ? `<div class="qcf-offline-error" role="alert">${escapeHtml(errorMsg)}</div>` : ''}
+    <div class="qcf-offline-actions">
+      ${!isComplete ? `<button type="button" class="btn btn-primary btn-sm" id="qcfDownloadAllBtn" onclick="downloadAllQcfFonts()">${prog.actionLabel}</button>` : ''}
+      ${prog.done > 0 ? `<button type="button" class="${clearBtnCls}" id="qcfClearFontsBtn" onclick="clearAllQcfFonts()">${clearBtnLabel}</button>` : ''}
+    </div>
+  `;
+}
+
+function writeQcfFontManagerHosts(html, summaryPillText) {
+  const cardHost = document.getElementById('qcfOfflineCardBody');
+  const sheetHost = document.getElementById('offlineQcfFontsBody');
+  const fontsPill = document.getElementById('offlineFontsSummaryPill');
+  if (cardHost) cardHost.innerHTML = html;
+  if (sheetHost) sheetHost.innerHTML = html;
+  if (fontsPill && summaryPillText) fontsPill.textContent = summaryPillText;
+}
+
+let _lastQcfRenderError = '';
+
 export async function renderQcfFontManager() {
-  const host = document.getElementById('offlineQcfFontsBody');
-  if (!host) return;
+  const cardHost = document.getElementById('qcfOfflineCardBody');
+  const sheetHost = document.getElementById('offlineQcfFontsBody');
+  if (!cardHost && !sheetHost) return;
+
   if (typeof caches === 'undefined') {
-    host.innerHTML = `<p class="help-text">التخزين المؤقت غير مدعوم في هذا المتصفح.</p>`;
+    writeQcfFontManagerHosts(`<p class="help-text">التخزين المؤقت غير مدعوم في هذا المتصفح.</p>`, 'غير مدعوم');
     return;
   }
 
   if (qcfBulkDownload && qcfBulkDownload.active) {
-    const pct = Math.round((qcfBulkDownload.done / qcfBulkDownload.total) * 100);
-    const fontsPill = document.getElementById('offlineFontsSummaryPill');
-    if (fontsPill) fontsPill.textContent = `جاري التحميل · ${qcfBulkDownload.done} / ${qcfBulkDownload.total}`;
-    host.innerHTML = `
-      <div style="font-size:0.84rem;font-weight:700;color:var(--text);">جاري تحميل خط المصحف أوفلاين: ${qcfBulkDownload.done} / ${qcfBulkDownload.total} صفحة (${pct}%)</div>
-      <div class="qcf-font-progress-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
-        <div class="qcf-font-progress-fill" style="width:${pct}%"></div>
-      </div>
-      <div class="actions-row">
-        <button type="button" class="btn btn-outline btn-sm" onclick="cancelQcfFontsDownload()">إلغاء التحميل</button>
-      </div>
-    `;
+    const html = buildQcfFontManagerHtml({
+      active: true,
+      done: qcfBulkDownload.done,
+      total: qcfBulkDownload.total,
+      bytes: qcfBulkDownload.bytes,
+      errorMsg: ''
+    });
+    writeQcfFontManagerHosts(html, `جاري التحميل · ${qcfBulkDownload.done} / ${qcfBulkDownload.total}`);
     return;
   }
 
-  const cachedCount = await countCachedQcfFonts();
-  const fontsPill = document.getElementById('offlineFontsSummaryPill');
-  if (fontsPill) fontsPill.textContent = cachedCount >= 604 ? 'مكتمل · 604 صفحة' : `${cachedCount} / 604 صفحة`;
-  const pct = Math.round((cachedCount / 604) * 100);
-  const statusLine = cachedCount >= 604
-    ? `جميع صفحات المصحف محمّلة أوفلاين (${cachedCount} / 604 صفحة) ✓`
-    : `${cachedCount} / 604 صفحة محمّلة أوفلاين`;
+  const stats = await getCachedQcfFontStats();
+  // Re-check in case download started while awaiting cache stats
+  if (qcfBulkDownload && qcfBulkDownload.active) {
+    renderQcfFontManager();
+    return;
+  }
 
-  host.innerHTML = `
-    <div style="font-size:0.84rem;font-weight:700;color:var(--text);">${statusLine}</div>
-    <p class="help-text" style="margin-top:4px;">كل صفحة تقرأها تُحفظ تلقائياً على جهازك؛ ويمكنك تحميل كامل الخطوط دفعة واحدة للقراءة بلا إنترنت في أي وقت.</p>
-    ${cachedCount > 0 && cachedCount < 604 ? `
-      <div class="qcf-font-progress-track" aria-hidden="true">
-        <div class="qcf-font-progress-fill" style="width:${pct}%"></div>
-      </div>
-    ` : ''}
-    <div class="actions-row" style="margin-top:10px;">
-      ${cachedCount < 604 ? `<button type="button" class="btn btn-primary btn-sm" onclick="downloadAllQcfFonts()">تحميل خط المصحف كاملاً أوفلاين (~105 MB)</button>` : ''}
-      ${cachedCount > 0 ? `<button type="button" class="btn btn-outline btn-sm" onclick="clearAllQcfFonts()">مسح الخطوط المحفوظة</button>` : ''}
-    </div>
-  `;
+  const html = buildQcfFontManagerHtml({
+    active: false,
+    done: stats.count,
+    total: 604,
+    bytes: stats.bytes,
+    errorMsg: _lastQcfRenderError
+  });
+  const pillText = stats.count >= 604
+    ? `مكتمل · 604 / 604 صفحة`
+    : `${stats.count} / 604 صفحة`;
+  writeQcfFontManagerHosts(html, pillText);
 }
 
 export function cancelQcfFontsDownload() {
@@ -4635,7 +4974,7 @@ export function cancelQcfFontsDownload() {
   qcfBulkDownload.active = false;
   try { qcfBulkDownload.controller?.abort(); } catch { }
   renderQcfFontManager();
-  showToast('تم إيقاف تحميل خطوط المصحف');
+  showToast('تم إيقاف التحميل مؤقتاً — الصفحات المحفوظة باقية ويمكنك الاستكمال لاحقاً');
 }
 
 export async function downloadAllQcfFonts() {
@@ -4644,19 +4983,36 @@ export async function downloadAllQcfFonts() {
     showToast('التخزين المؤقت غير متاح في هذا المتصفح');
     return;
   }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    _lastQcfRenderError = 'أنت غير متصل بالإنترنت حالياً — اتصل بالواي فاي لبدء أو استكمال التحميل.';
+    await renderQcfFontManager();
+    showToast('أنت غير متصل بالإنترنت حالياً');
+    return;
+  }
+
+  // Cancel background prefetch so bulk download owns the connection cleanly
+  cancelQcfSmartPrefetch();
+  _qcfClearConfirmArmed = false;
+  _lastQcfRenderError = '';
+
+  // Best-effort persistent storage request so the OS preserves downloaded fonts
+  try { navigator.storage?.persist?.().catch(() => {}); } catch { }
+
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
-  qcfBulkDownload = { active: true, done: 0, total: 604, failed: 0, controller };
+  qcfBulkDownload = { active: true, done: 0, total: 604, failed: 0, bytes: 0, controller, errorMsg: '' };
   renderQcfFontManager();
+
+  let quotaExceeded = false;
+  let wentOffline = false;
 
   try {
     const cache = await caches.open(QCF_FONT_CACHE);
-    const existingKeys = await cache.keys();
-    const cachedPages = new Set();
-    for (let i = 0; i < existingKeys.length; i++) {
-      const m = /\/fonts\/quran\/hafs\/v2\/woff2\/p(\d+)\.woff2$/i.exec(existingKeys[i].url);
-      if (m) cachedPages.add(Number(m[1]));
-    }
+    const stats = await getCachedQcfFontStats();
+    if (!qcfBulkDownload || !qcfBulkDownload.active) return;
+
+    const cachedPages = stats.cachedPages;
     qcfBulkDownload.done = cachedPages.size;
+    qcfBulkDownload.bytes = stats.bytes;
     renderQcfFontManager();
 
     const missing = [];
@@ -4664,64 +5020,153 @@ export async function downloadAllQcfFonts() {
       if (!cachedPages.has(p)) missing.push(p);
     }
 
+    if (!missing.length) {
+      qcfBulkDownload = null;
+      await renderQcfFontManager();
+      showToast('جميع صفحات المصحف (604 صفحة) محمّلة أوفلاين بالفعل ✓');
+      return;
+    }
+
     let cursor = 0;
     let lastRenderAt = 0;
-    const CONCURRENCY = 6;
+    const CONCURRENCY = 4;
+
+    const onOfflineDrop = () => {
+      if (qcfBulkDownload && qcfBulkDownload.active) {
+        wentOffline = true;
+        qcfBulkDownload.active = false;
+        try { controller?.abort(); } catch { }
+      }
+    };
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('offline', onOfflineDrop, { once: true });
+    }
 
     async function worker() {
       while (qcfBulkDownload && qcfBulkDownload.active) {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          wentOffline = true;
+          qcfBulkDownload.active = false;
+          try { controller?.abort(); } catch { }
+          return;
+        }
         const idx = cursor++;
         if (idx >= missing.length) return;
         const p = missing[idx];
-        const reqUrl = `${QCF_V2_FONT_CDN}/p${p}.woff2`;
         try {
-          const res = await fetch(reqUrl, controller ? { mode: 'cors', signal: controller.signal } : { mode: 'cors' });
-          if (!res || !res.ok) throw new Error(`HTTP ${res?.status || 0}`);
-          await cache.put(reqUrl, res.clone());
-          qcfBulkDownload.done++;
+          const res = await fetchAndCacheQcfPageFont(p, {
+            signal: controller?.signal,
+            retries: 2,
+            cache
+          });
+          if (res) {
+            qcfBulkDownload.done++;
+            qcfBulkDownload.bytes += (res.bytes || 0);
+          } else {
+            qcfBulkDownload.failed++;
+          }
         } catch (err) {
           if (err && err.name === 'AbortError') return;
+          if (err && err.name === 'QuotaExceededError') {
+            quotaExceeded = true;
+            qcfBulkDownload.active = false;
+            try { controller?.abort(); } catch { }
+            return;
+          }
           qcfBulkDownload.failed++;
         }
         const now = Date.now();
-        if (now - lastRenderAt > 200 || idx === missing.length - 1) {
+        if (now - lastRenderAt > 180 || idx === missing.length - 1) {
           lastRenderAt = now;
           renderQcfFontManager();
         }
       }
     }
 
-    await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
+    try {
+      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, missing.length) }, () => worker()));
+    } finally {
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('offline', onOfflineDrop);
+      }
+    }
 
     const wasActive = Boolean(qcfBulkDownload && qcfBulkDownload.active);
     const failed = qcfBulkDownload?.failed || 0;
     const done = qcfBulkDownload?.done || 0;
     qcfBulkDownload = null;
-    await renderQcfFontManager();
-    if (wasActive) {
+
+    if (quotaExceeded) {
+      _lastQcfRenderError = `مساحة التخزين على جهازك ممتلئة — تم حفظ ${done} صفحة ويمكنك استكمال التحميل بعد تفريغ مساحة.`;
+      await renderQcfFontManager();
+      showToast('مساحة التخزين ممتلئة — تم حفظ ما نُزّل ويمكنك المتابعة لاحقاً');
+    } else if (wentOffline) {
+      _lastQcfRenderError = `انقطع الاتصال بالإنترنت — تم حفظ ${done} صفحة ويمكنك استكمال التحميل عند عودة الاتصال.`;
+      await renderQcfFontManager();
+      showToast(`انقطع الاتصال — تم حفظ ${done} صفحة ويمكنك الاستكمال لاحقاً`);
+    } else if (wasActive) {
+      await renderQcfFontManager();
       if (failed === 0 && done >= 604) {
         haptic(14);
-        showToast('تم تحميل خط المصحف كاملاً (604 صفحة) للعمل أوفلاين ✓');
+        showToast('تم تحميل خطوط المصحف كاملاً (604 صفحة) للعمل أوفلاين ✓');
       } else {
-        showToast(`تم تحميل ${done} من 604 صفحة — يمكنك المتابعة لاحقاً`);
+        _lastQcfRenderError = `تم حفظ ${done} من 604 صفحة — اضغط «استكمال التحميل» لإكمال المتبقي.`;
+        await renderQcfFontManager();
+        showToast(`تم تحميل ${done} من 604 صفحة — يمكنك استكمال التحميل لاحقاً`);
       }
+    } else {
+      await renderQcfFontManager();
     }
-  } catch {
+  } catch (err) {
+    const done = qcfBulkDownload?.done || 0;
     qcfBulkDownload = null;
+    if (err && err.name === 'QuotaExceededError') {
+      _lastQcfRenderError = `مساحة التخزين على جهازك ممتلئة — تم حفظ ${done} صفحة.`;
+      showToast('مساحة التخزين ممتلئة — تعذر إكمال التحميل');
+    } else {
+      _lastQcfRenderError = 'تعذر إكمال التحميل حالياً — يمكنك المحاولة مرة أخرى لاحقاً.';
+      showToast('تعذر إكمال تحميل خطوط المصحف');
+    }
     await renderQcfFontManager();
-    showToast('تعذر إكمال تحميل خطوط المصحف');
   }
 }
 
-export async function clearAllQcfFonts() {
-  if (qcfBulkDownload && qcfBulkDownload.active) cancelQcfFontsDownload();
+export async function clearAllQcfFonts(confirmed = false) {
   if (typeof caches === 'undefined') return;
-  try {
-    await caches.delete(QCF_FONT_CACHE);
+  if (!confirmed && !_qcfClearConfirmArmed) {
+    _qcfClearConfirmArmed = true;
+    clearTimeout(_qcfClearConfirmTimer);
+    _qcfClearConfirmTimer = setTimeout(() => {
+      _qcfClearConfirmArmed = false;
+      renderQcfFontManager();
+    }, 4500);
     await renderQcfFontManager();
-    showToast('تم مسح خطوط المصحف المحفوظة (لا يمس حفظك)');
+    showToast('اضغط مرة أخرى لتأكيد حذف خطوط المصحف المحفوظة (لا يمس حفظك أو التلاوات)');
+    return;
+  }
+
+  _qcfClearConfirmArmed = false;
+  clearTimeout(_qcfClearConfirmTimer);
+  _lastQcfRenderError = '';
+  cancelQcfSmartPrefetch();
+  if (qcfBulkDownload && qcfBulkDownload.active) {
+    qcfBulkDownload.active = false;
+    try { qcfBulkDownload.controller?.abort(); } catch { }
+    qcfBulkDownload = null;
+  }
+
+  try {
+    // Strictly delete ONLY atqin-qcf-v2-fonts-v1 (preserves audio, media, app shell, and localStorage!)
+    await caches.delete(QCF_FONT_CACHE);
+    for (const [p, face] of loadedQcfFontFaces.entries()) {
+      try { document.fonts?.delete?.(face); } catch { }
+      loadedQcfFontFaces.delete(p);
+      loadedQcfPageFonts.delete(p);
+    }
+    await renderQcfFontManager();
+    showToast('تم حذف خطوط المصحف المحفوظة (لم تتأثر بيانات حفظك أو التلاوات)');
   } catch {
-    showToast('تعذر مسح الخطوط المحفوظة');
+    showToast('تعذر حذف الخطوط المحفوظة');
   }
 }
 
