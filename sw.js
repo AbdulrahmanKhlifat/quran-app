@@ -1,4 +1,4 @@
-const APP_VERSION = '1.1.3';
+const APP_VERSION = '1.1.4';
 const APP_CACHE = `atqin-app-${APP_VERSION}`;
 const STATIC_MEDIA_CACHE = 'atqin-media-v1';
 const AUDIO_OFFLINE_CACHE = 'atqin-audio-offline-v1';
@@ -51,8 +51,11 @@ async function precacheStaticMediaIfMissing() {
   const cache = await caches.open(STATIC_MEDIA_CACHE);
   await Promise.all(
     STATIC_MEDIA_ASSETS.map(async (url) => {
-      const existing = await cache.match(url, { ignoreSearch: true });
-      if (existing) return;
+      const isIcon = url.includes('/assets/icon');
+      if (!isIcon) {
+        const existing = await cache.match(url, { ignoreSearch: true });
+        if (existing) return;
+      }
       const res = await fetch(new Request(url, { cache: 'no-cache' }));
       if (res && res.ok) await cache.put(url, res);
     })
